@@ -136,6 +136,39 @@ void main() {
     expect(roundTrip?.cityCounts, {'unknown': 1});
   });
 
+  test('an IP address used as a city is not kept in raw rows or summary count keys', () {
+    for (final ip in ['203.0.113.7', 'peer 203.0.113.7', '2001:db8::1', '2001:db8:0:0:0:0:0:1']) {
+      final parsed = parseRawSessionRows({
+        'rows': [
+          {
+            r'$id': 'row-ip',
+            'data': {
+              'sessionStartedAt': '2026-11-01T00:00:00.000Z',
+              'platform': 'web',
+              'osName': 'web',
+              'appVersion': '0.9.2.1',
+              'city': ip,
+            },
+          },
+        ],
+      });
+      expect(parsed.single.city, isNull, reason: ip);
+      expect(parsed.single.appVersion, '0.9.2.1', reason: 'four-part versions are kept');
+    }
+
+    final stored = parseWeeklySummaryRow({
+      'weekStart': DateTime.utc(2026, 11, 2).toIso8601String(),
+      'weekEnd': DateTime.utc(2026, 11, 9).toIso8601String(),
+      'sessionCount': 3,
+      'platformCountsJson': '{"web":3}',
+      'osCountsJson': '{"web":3}',
+      'appVersionCountsJson': '{"0.9.2":3}',
+      'cityCountsJson': '{"203.0.113.7":1,"unknown":1,"US":1}',
+      'rawRowsSummarized': 3,
+    });
+    expect(stored?.cityCounts, {'US': 1, 'unknown': 2});
+  });
+
   test('a failed summary write does not delete that week', () async {
     final store = _MemoryStore()
       ..raw = [
