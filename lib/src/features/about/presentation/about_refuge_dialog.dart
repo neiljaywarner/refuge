@@ -92,6 +92,7 @@ void showAboutRefugeDialog(
                       primaryColor: primaryColor,
                       isContrast: isContrast,
                       communityName: brand.fullName,
+                      includeVersion: !brand.isBema,
                     ),
                     Text(
                       brand.isBema
@@ -147,7 +148,14 @@ void showAboutRefugeDialog(
                   ),
                 ),
                 const Gap(12),
-                AboutBuildStamp(identity: identity, version: versionFuture),
+                if (brand.isBema)
+                  const Text(
+                    'BEMA Discussion Group demo',
+                    key: Key('about_bema_demo_label'),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  )
+                else
+                  AboutBuildStamp(identity: identity, version: versionFuture),
                 const Gap(12),
                 // Dedicated High Contrast Mode Toggle (Issue #277)
                 SwitchListTile(

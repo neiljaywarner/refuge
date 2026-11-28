@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/config/app_flavor.dart';
+import '../../branding/presentation/brand_config_provider.dart';
 import '../../messages/data/direct_message_mailbox.dart';
 import '../../profile/domain/member_profile.dart';
 import '../data/app_launcher_badge_service.dart';
@@ -84,6 +85,46 @@ final List<BelongNotification> kInitialNotifications = [
   ),
 ];
 
+const Set<String> _belongSeedNotificationIds = {
+  'notif-mention-1',
+  'notif-dm-1',
+  'notif-reply-1',
+  'notif-like-1',
+  'notif-following-1',
+};
+
+/// True for the Belong demo bell items (welcome DM, Markan chiasms, and the
+/// other seeded titles). Real notices keep their own ids and wording.
+bool isBelongSeedNotification(BelongNotification notification) {
+  if (_belongSeedNotificationIds.contains(notification.id)) return true;
+  final blob =
+      '${notification.authorName}\n${notification.postTitle}\n${notification.commentSnippet ?? ''}'
+          .toLowerCase();
+  const fingerprints = <String>[
+    'belong',
+    'markan chiasms',
+    'prayer & healing',
+    'sensory friendly worship',
+    'psalm 23 meditations',
+  ];
+  for (final fingerprint in fingerprints) {
+    if (blob.contains(fingerprint)) return true;
+  }
+  return false;
+}
+
+/// Drops Belong demo notices when [bema] is true. Other brands keep [notifications].
+List<BelongNotification> notificationsForBrand({
+  required List<BelongNotification> notifications,
+  required bool bema,
+}) {
+  if (!bema) return notifications;
+  return [
+    for (final notification in notifications)
+      if (!isBelongSeedNotification(notification)) notification,
+  ];
+}
+
 /// StateNotifier / Notifier managing the in-app calm notification collection.
 class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
   BelongNotificationsNotifier({this.badgeService, this.initialList}) {
@@ -143,11 +184,19 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
     }
   }
 
+  bool get _isBemaBrand {
+    try {
+      return ref.read(communityBrandConfigProvider).isBema;
+    } catch (_) {
+      return false;
+    }
+  }
+
   List<BelongNotification> _seededItems() {
     final now = DateTime.now();
     final explicit = _explicitInitialList ?? initialList;
     if (explicit != null) return explicit;
-    if (_isProduction) return const [];
+    if (_isProduction || _isBemaBrand) return const [];
     return [
       kInitialNotifications[0].copyWith(
         id: 'notif-mention-1',
@@ -305,7 +354,10 @@ final notificationActiveFilterProvider = StateProvider<BelongNotificationFilter>
 
 /// Computed provider returning total count of unread notifications.
 final unreadNotificationCountProvider = Provider<int>((ref) {
-  final list = ref.watch(belongNotificationsProvider);
+  final list = notificationsForBrand(
+    notifications: ref.watch(belongNotificationsProvider),
+    bema: ref.watch(communityBrandConfigProvider).isBema,
+  );
   return list.where((n) => !n.isRead).length;
 });
 
@@ -314,7 +366,10 @@ final unreadNotificationsCountProvider = unreadNotificationCountProvider;
 
 /// Computed provider filtering the notification feed according to active filter chip.
 final filteredNotificationsProvider = Provider<List<BelongNotification>>((ref) {
-  final list = ref.watch(belongNotificationsProvider);
+  final list = notificationsForBrand(
+    notifications: ref.watch(belongNotificationsProvider),
+    bema: ref.watch(communityBrandConfigProvider).isBema,
+  );
   final filter = ref.watch(notificationActiveFilterProvider);
 
   return switch (filter) {

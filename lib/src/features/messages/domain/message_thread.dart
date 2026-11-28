@@ -181,3 +181,32 @@ class MessageThread {
     ];
   }
 }
+
+const Set<String> _belongSeedThreadIds = {
+  'thread-welcome',
+  'thread-board-games',
+  'thread-quiet-cowork',
+};
+
+/// True for the Belong demo chats (welcome thread, game night, co-presence).
+bool isBelongSeedThread(MessageThread thread) {
+  if (thread.isSample) return true;
+  if (_belongSeedThreadIds.contains(thread.id)) return true;
+  final blob =
+      '${thread.participantName}\n${thread.subject ?? ''}\n${thread.previewSnippet}\n${thread.groupName ?? ''}'
+          .toLowerCase();
+  const fingerprints = <String>['belong', 'sensory game night', 'silent co-presence'];
+  for (final fingerprint in fingerprints) {
+    if (blob.contains(fingerprint)) return true;
+  }
+  return false;
+}
+
+/// Drops Belong demo chats when [bema] is true. Other brands keep [threads].
+List<MessageThread> threadsForBrand({required List<MessageThread> threads, required bool bema}) {
+  if (!bema) return threads;
+  return [
+    for (final thread in threads)
+      if (!isBelongSeedThread(thread)) thread,
+  ];
+}

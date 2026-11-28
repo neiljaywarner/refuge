@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../branding/presentation/brand_config_provider.dart';
 import '../../messages/data/direct_message_providers.dart';
 import '../../navigation/presentation/belong_bottom_nav_bar.dart';
 import '../../notifications/data/notification_sync_service.dart';
@@ -25,11 +26,16 @@ class CalmNotificationsView extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
+    final brand = ref.watch(communityBrandConfigProvider);
     final currentMode = ref.watch(sensoryThemeModeProvider);
     final isContrast = currentMode == SensoryMode.contrast;
 
     final activeFilter = ref.watch(notificationActiveFilterProvider);
     final notifications = ref.watch(filteredNotificationsProvider);
+    final keptNotifications = notificationsForBrand(
+      notifications: ref.watch(belongNotificationsProvider),
+      bema: brand.isBema,
+    );
     final unreadCount = ref.watch(unreadNotificationsCountProvider);
     final profile = ref.watch(currentUserProfileProvider);
     final mailbox = ref.watch(directMessageMailboxProvider);
@@ -100,17 +106,18 @@ class CalmNotificationsView extends HookConsumerWidget {
               ],
             ),
           ),
-          Semantics(
-            button: true,
-            identifier: 'notification-preferences-button',
-            label: 'Calm Notification Preferences',
-            child: IconButton(
-              key: const Key('notification-preferences-button'),
-              icon: const Icon(Icons.tune_rounded),
-              tooltip: 'Calm Notification Preferences',
-              onPressed: () => CalmNotificationPreferencesSheet.show(context),
+          if (!brand.isBema)
+            Semantics(
+              button: true,
+              identifier: 'notification-preferences-button',
+              label: 'Calm Notification Preferences',
+              child: IconButton(
+                key: const Key('notification-preferences-button'),
+                icon: const Icon(Icons.tune_rounded),
+                tooltip: 'Calm Notification Preferences',
+                onPressed: () => CalmNotificationPreferencesSheet.show(context),
+              ),
             ),
-          ),
         ],
       ),
       body: Column(
@@ -151,6 +158,8 @@ class CalmNotificationsView extends HookConsumerWidget {
                     child: Text(
                       profile.isSignedIn
                           ? 'All notifications are delivered gently without intrusive sound alerts.'
+                          : brand.isBema
+                          ? 'Sign in to see notifications for this group.'
                           : 'Demo Mode · Showing sample interactions. Sign in to receive personal notifications.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: isContrast
@@ -204,7 +213,9 @@ class CalmNotificationsView extends HookConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(32.0),
                       child: Text(
-                        'No notifications in ${activeFilter.label.toLowerCase()} right now.',
+                        brand.isBema && keptNotifications.isEmpty
+                            ? 'No notifications yet'
+                            : 'No notifications in ${activeFilter.label.toLowerCase()} right now.',
                         key: const Key('empty_notifications_placeholder'),
                         style: TextStyle(
                           fontSize: 12,

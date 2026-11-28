@@ -12,6 +12,8 @@ class BemaThisWeekCard extends StatelessWidget {
     required this.isContrast,
     required this.onJoinCall,
     required this.onOpenDiscussion,
+    this.showCalendarDate = false,
+    this.calendarNow,
   });
 
   final BemaWeeklyStudy study;
@@ -19,6 +21,12 @@ class BemaThisWeekCard extends StatelessWidget {
   final bool isContrast;
   final VoidCallback onJoinCall;
   final VoidCallback onOpenDiscussion;
+
+  /// When true, names the next Sunday date above the recurring gathering line.
+  final bool showCalendarDate;
+
+  /// Clock for [showCalendarDate]. Defaults to [DateTime.now].
+  final DateTime? calendarNow;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +73,18 @@ class BemaThisWeekCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
+              if (showCalendarDate)
+                Text(
+                  bemaNextGatheringLabel(calendarNow ?? DateTime.now()),
+                  key: const Key('bema_weekly_gathering_date'),
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: wide ? 18 : 16,
+                    fontWeight: FontWeight.w700,
+                    height: 1.3,
+                  ),
+                ),
+              if (showCalendarDate) const SizedBox(height: 2),
               Text(
                 '${study.subtitle} · ${study.gatheringLabel}',
                 key: const Key('bema_weekly_gathering'),

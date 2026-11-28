@@ -50,6 +50,7 @@ class AboutDialogTitle extends StatelessWidget {
     required this.primaryColor,
     required this.isContrast,
     this.communityName = 'Belong on the Spectrum',
+    this.includeVersion = true,
   });
 
   final Future<AppVersionLabel> version;
@@ -57,11 +58,15 @@ class AboutDialogTitle extends StatelessWidget {
   final bool isContrast;
   final String communityName;
 
+  /// When false, the title is only [communityName]. Used by the Bema demo so
+  /// a placeholder package version is not shown.
+  final bool includeVersion;
+
   @override
   Widget build(BuildContext context) => FutureBuilder<AppVersionLabel>(
     future: version,
     builder: (context, snapshot) {
-      final suffix = snapshot.connectionState == ConnectionState.done
+      final suffix = includeVersion && snapshot.connectionState == ConnectionState.done
           ? snapshot.data?.titleSuffix
           : null;
       final title = suffix == null ? communityName : '$communityName ($suffix)';

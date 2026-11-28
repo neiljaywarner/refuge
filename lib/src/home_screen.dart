@@ -381,6 +381,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                       study: currentBemaWeeklyStudy,
                       primaryColor: primaryColor,
                       isContrast: isContrast,
+                      showCalendarDate: brand.isBema,
                       onJoinCall: () => openGroupCallLobby(
                         context: context,
                         displayName: profile.displayName,
@@ -867,20 +868,25 @@ class RefugeHomeScreen extends HookConsumerWidget {
               },
             ),
           ),
-          Semantics(
-            identifier: 'sensory_theme_toggle_button',
-            child: PopupMenuButton<SensoryMode>(
-              tooltip: 'Sensory Themes',
-              icon: const Icon(Icons.brightness_6_rounded, size: 20),
-              onSelected: setSensoryMode,
-              itemBuilder: (context) => [
-                _sensoryThemeMenuItem(mode: SensoryMode.clean, emoji: '☀️', label: 'Clean'),
-                _sensoryThemeMenuItem(mode: SensoryMode.sage, emoji: '🌿', label: 'Sage'),
-                _sensoryThemeMenuItem(mode: SensoryMode.charcoal, emoji: '🌙', label: 'Dark'),
-                _sensoryThemeMenuItem(mode: SensoryMode.contrast, emoji: '👁️', label: 'Contrast'),
-              ],
+          if (!brand.isBema)
+            Semantics(
+              identifier: 'sensory_theme_toggle_button',
+              child: PopupMenuButton<SensoryMode>(
+                tooltip: 'Sensory Themes',
+                icon: const Icon(Icons.brightness_6_rounded, size: 20),
+                onSelected: setSensoryMode,
+                itemBuilder: (context) => [
+                  _sensoryThemeMenuItem(mode: SensoryMode.clean, emoji: '☀️', label: 'Clean'),
+                  _sensoryThemeMenuItem(mode: SensoryMode.sage, emoji: '🌿', label: 'Sage'),
+                  _sensoryThemeMenuItem(mode: SensoryMode.charcoal, emoji: '🌙', label: 'Dark'),
+                  _sensoryThemeMenuItem(
+                    mode: SensoryMode.contrast,
+                    emoji: '👁️',
+                    label: 'Contrast',
+                  ),
+                ],
+              ),
             ),
-          ),
           // About moves into the home menu at large text. The icon plus the
           // menu button overflow a phone-width bar by a pixel or two.
           if (!largeFont)
