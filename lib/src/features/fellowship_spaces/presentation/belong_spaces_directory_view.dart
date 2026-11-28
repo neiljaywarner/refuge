@@ -183,6 +183,7 @@ class _SpaceRowTile extends StatelessWidget {
         : const Icon(Icons.chevron_right_rounded, size: 18);
     return Semantics(
       button: true,
+      selected: isSelected,
       label: opensLink ? 'Open ${item.title}' : item.title,
       child: InkWell(
         onTap: onTap,
