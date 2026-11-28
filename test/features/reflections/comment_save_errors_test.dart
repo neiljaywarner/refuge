@@ -176,6 +176,24 @@ void main() {
       expect(await repo.getComments(postId: 'p1'), isEmpty);
     });
 
+    test('a timed-out write reports a late non-Firebase error and rolls back', () async {
+      final repo = _HangingWriteRepo();
+      final outcomes = <CommentWriteSettlement>[];
+      final sub = repo.commentWriteSettlements.listen(outcomes.add);
+      addTearDown(sub.cancel);
+
+      await expectLater(repo.addComment(_comment('c-late-odd')), throwsA(isA<TimeoutException>()));
+
+      repo.hang.completeError(StateError('channel codec failure'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(outcomes, hasLength(1));
+      expect(outcomes.single.commentId, 'c-late-odd');
+      expect(outcomes.single.succeeded, isFalse);
+      expect(outcomes.single.error, isA<StateError>());
+      expect(await repo.getComments(postId: 'p1'), isEmpty);
+    });
+
     test('a timed-out write reports the later success for the sheet', () async {
       final repo = _HangingWriteRepo();
       final outcomes = <CommentWriteSettlement>[];
@@ -236,13 +254,14 @@ void main() {
       final replyingTo = ValueNotifier<Comment?>(null);
       final target = _comment('c-target');
 
-      restoreFailedCommentComposer(
+      final restored = restoreFailedCommentComposer(
         textController: controller,
         replyingTo: replyingTo,
         text: _reply,
         replyTarget: target,
       );
 
+      expect(restored, isFalse);
       expect(controller.text, 'Checking in again tomorrow.');
       expect(replyingTo.value, isNull);
       controller.dispose();
@@ -273,6 +292,17 @@ void main() {
       expect(
         commentSendFailedMessage(_permissionDenied()),
         'This reply was not saved (permission-denied). Your words are still here.',
+      );
+    });
+
+    test('does not claim the words are still here when they were not restored', () {
+      expect(
+        commentSendFailedMessage(_permissionDenied(), restored: false),
+        'This reply was not saved (permission-denied).',
+      );
+      expect(
+        commentSendFailedMessage(StateError('x'), restored: false),
+        'This reply was not saved.',
       );
     });
 

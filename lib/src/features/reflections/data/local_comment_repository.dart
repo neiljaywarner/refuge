@@ -248,7 +248,8 @@ class LocalCommentRepository implements CommentRepository {
               _emitWriteSettlement(CommentWriteSettlement(commentId: comment.id));
             },
             onError: (Object error, StackTrace stack) {
-              if (error is! FirebaseException) return;
+              // Any late error means the write did not land, so roll back and
+              // report it, not only FirebaseException (#981).
               _removeLocalComment(comment.id);
               _emitWriteSettlement(CommentWriteSettlement(commentId: comment.id, error: error));
               talker.handle(error, stack, 'Firestore comment write failed after timeout');
