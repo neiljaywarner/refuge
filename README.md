@@ -17,7 +17,7 @@
 - 🧭 **[Careful Maestro Driving Guide (`docs/benchmarks/circle_maestro_driving_guide.md`)](docs/benchmarks/circle_maestro_driving_guide.md)**: Non-destructive, read-only device discovery on Google Pixel 9a (`so.circle.circle`) with Zero-PII clean-framing protocol.
 - 🎨 **[Golden Testing & Visual Regression Guide (`docs/wiki/Golden-Testing-and-Visual-Regression-Guide.md`)](docs/wiki/Golden-Testing-and-Visual-Regression-Guide.md)**: Headless font loading (`TestFontLoader`), Martin Fowler sociable widget goldens, and pixel-fidelity regression verification.
 - 📋 **[Maintainer Review After Session (`docs/archive/human_to_review_after_session.md`)](docs/archive/human_to_review_after_session.md)**: Executive breakdown of Milestones, Live Releases, ADRs (`0001`–`0010`), and verified device metrics.
-- 📡 **[Observability & Analytics (`docs/OBSERVABILITY_AND_ANALYTICS.md`)](docs/OBSERVABILITY_AND_ANALYTICS.md)**: Dual/Triple-observability across Firebase Crashlytics/Analytics & local Firebase/Talker diagnostics.
+- 📡 **[Observability & Analytics (`docs/OBSERVABILITY_AND_ANALYTICS.md`)](docs/OBSERVABILITY_AND_ANALYTICS.md)**: Dual/Triple-observability across Firebase Crashlytics/Analytics & local Firebase/Talker diagnostics. Plain-English overview, including the Appwrite session audit: [`docs/wiki/Analytics-Overview.md`](docs/wiki/Analytics-Overview.md).
 - 🗄️ **[Backend & Database Architecture (`docs/DATABASE_ARCHITECTURE.md`)](docs/DATABASE_ARCHITECTURE.md)**: Under-the-hood map, Firestore collection schemas (`users`, `posts`, `feedback`), indexes, security rules, and Firebase RPC mapping.
 - 🎓 **[Engineering Lessons Learned & Accomplishments](docs/wiki/Engineering-Lessons-Learned-and-Accomplishments.md)**: Mentee reference covering real device testing, MCP tooling, and zero-PII architecture.
 - 🌙 **[Unattended Session Execution Plan & LLM Troubleshooting (`docs/archive/unattended_session_908pm.md`)](docs/archive/unattended_session_908pm.md)**: Live Mini-Milestones tracker, FAQ, and zero-stall troubleshooting guide for lighter LLMs.
@@ -56,6 +56,7 @@ Its flagship community is **[Belong on the Spectrum](https://www.belongonthespec
 
 | Guide | Audience | Description |
 | :--- | :--- | :--- |
+| **[📊 Analytics: what we measure and why](docs/wiki/Analytics-Overview.md)** | **Organizers, partners, and engineers** | What we measure (session audit, city counts, crashes, and product events), why, the privacy stance, and where the data lives. Production stays on Appwrite; PowerSync is demo-only. |
 | **[🧠 Leadership & Pastoral Brainstorms](docs/wiki/Community-Leader-Brainstorms.md)** | **Pastors & Organizers** | Open design questions: church badge placement (Feed vs. Directory), calm notification digests, and icebreaker prompts. |
 | **[📅 After October 31 — solid 1.0](docs/wiki/Non-Technical-Roadmap-to-Oct-31.md)** | **Organizers & Pastors** | Short list still open after the overlap week. Engineering detail: [`docs/solid_1.0_checklist.md`](docs/solid_1.0_checklist.md) and [#765](https://github.com/neiljaywarner/refuge/issues/765). |
 | **[⚖️ Backend Migration & Hybrid Grading (ADR-0009)](docs/wiki/Backend-Migration-Strategy-Appwrite-Firebase.md)** | **Engineers & Architects** | Why Appwrite Core (Auth/DB/Realtime) + Firebase Edge (Hosting/FCM/Audiences) scores **A+ (`9.7/10`)**, and Piece-by-Piece vs. One-Shot grading. |

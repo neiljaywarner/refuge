@@ -38,6 +38,7 @@
 * **[📝 Feedback Forward Function](Feedback-Forward-Function)**
 * **[🔔 Notifications Technical Architecture & State](Notifications-Technical-Architecture)**
 * **[🗄️ Backend & Database Architecture](Backend-and-Database-Architecture)**
+* **[📊 Analytics: what we measure and why](Analytics-Overview)**
 * **[📡 Dual Observability, Analytics & Crash Reporting](Observability-Crashlytics-Analytics-and-Diagnostics)**
 * **[⏸️ Appwrite Free Pause and Session Audit](Appwrite-Free-Tier-Inactivity-and-Session-Audit)**
 * **[🧪 QA, Device Driving & Beta Testing](QA-and-Beta-Testing-Guide)**
