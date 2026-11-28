@@ -55,6 +55,15 @@ void main() {
     expect(bemaKeepsFeedPost(_posts[2]), isTrue);
   });
 
+  test('a real prayer that says belong is kept', () {
+    expect(
+      bemaKeepsFeedPost(
+        _post('belong-here', 'I feel like I belong here this Sunday.', DateTime.utc(2026, 11, 28)),
+      ),
+      isTrue,
+    );
+  });
+
   testWidgets('bema search shows only what the bema feed shows', (tester) async {
     await _pumpSearch(tester, const CommunityBrandConfig.bema());
 

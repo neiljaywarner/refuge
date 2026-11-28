@@ -179,7 +179,8 @@ bool bemaKeepsFeedPost(Post post) {
   }
   if (post.isDemo) return false;
   final blob = '${post.authorName}\n${post.content}\n${post.toneTag}'.toLowerCase();
-  const blocked = ['belong', 'refuge', 'autistic', 'calm tech'];
+  // Do not use the word "belong" — a real post can say it (#1035 CodeRabbit).
+  const blocked = ['belong on the spectrum', 'refuge', 'autistic', 'calm tech'];
   for (final word in blocked) {
     if (blob.contains(word)) return false;
   }
