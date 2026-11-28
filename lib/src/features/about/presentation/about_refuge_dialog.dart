@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../branding/domain/community_brand_config.dart';
 import '../../branding/presentation/brand_config_provider.dart';
 
 import '../../../core/build/build_identity.dart';
@@ -57,7 +58,7 @@ void showAboutRefugeDialog(
   showDialog(
     context: context,
     builder: (ctx) {
-      final brand = ProviderScope.containerOf(ctx).read(communityBrandConfigProvider);
+      final brand = _brandOrBelong(ctx);
       return Semantics(
         namesRoute: true,
         scopesRoute: true,
@@ -316,6 +317,15 @@ void showAboutRefugeDialog(
       );
     },
   );
+}
+
+/// Belong copy when the dialog is opened outside a [ProviderScope] (widget tests).
+CommunityBrandConfig _brandOrBelong(BuildContext context) {
+  try {
+    return ProviderScope.containerOf(context).read(communityBrandConfigProvider);
+  } on StateError {
+    return const CommunityBrandConfig.belong();
+  }
 }
 
 /// Backward-compatible alias for showAboutRefugeDialog.
