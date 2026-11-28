@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'client_session_audit_admission.dart' show sessionAuditLooksLikeIpv6;
+
 /// Raw `client_session_audits` rows kept until this count or [sessionAuditRetentionDays].
 const sessionAuditMaxRawRows = 2000;
 
@@ -281,7 +283,7 @@ WeeklySessionSummary? parseWeeklySummaryRow(Object? row) {
     platformCounts: _counts(data['platformCountsJson']),
     osCounts: _counts(data['osCountsJson']),
     appVersionCounts: _counts(data['appVersionCountsJson']),
-    cityCounts: _counts(data['cityCountsJson']),
+    cityCounts: _counts(data['cityCountsJson'], city: true),
     rawRowsSummarized: _int(data['rawRowsSummarized']),
   );
 }
@@ -305,10 +307,19 @@ String _text(Object? value) {
   return trimmed.isEmpty ? 'unknown' : trimmed;
 }
 
+/// Digit edges only, not `\b`. Underscore and letters are word characters in
+/// Dart, so `peer_203.0.113.7` would miss a word-boundary pattern.
+final _ipv4InText = RegExp(r'(?<!\d)(?:\d{1,3}\.){3}\d{1,3}(?!\d)');
+
+/// True for an IPv4 or IPv6 address, including one embedded in other text.
+/// Only used for the free-text `city` field. App versions can look like
+/// four dotted numbers, so the other count keys are not checked.
+bool _looksLikeIp(String value) => _ipv4InText.hasMatch(value) || sessionAuditLooksLikeIpv6(value);
+
 String? _optionalText(Object? value) {
   if (value is! String) return null;
   final trimmed = value.trim();
-  if (trimmed.isEmpty || trimmed.contains('@')) return null;
+  if (trimmed.isEmpty || trimmed.contains('@') || _looksLikeIp(trimmed)) return null;
   return trimmed;
 }
 
@@ -319,16 +330,19 @@ int _int(Object? value) {
   return 0;
 }
 
-Map<String, int> _counts(Object? raw) {
+Map<String, int> _counts(Object? raw, {bool city = false}) {
   if (raw is! String || raw.isEmpty) return {};
   final decoded = jsonDecode(raw);
   if (decoded is! Map) return {};
   final counts = <String, int>{};
   for (final entry in decoded.entries) {
-    final key = _countKey(entry.key.toString());
+    final text = entry.key.toString();
+    // An address that reached a stored city key is folded into 'unknown'
+    // so it does not persist through later merges.
+    final key = city && _looksLikeIp(text) ? 'unknown' : _countKey(text);
     final value = entry.value;
     if (key == null || value is! num) continue;
-    counts[key] = value.toInt();
+    counts[key] = (counts[key] ?? 0) + value.toInt();
   }
   return counts;
 }

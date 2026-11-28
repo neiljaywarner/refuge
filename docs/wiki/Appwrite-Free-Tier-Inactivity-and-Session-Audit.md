@@ -53,18 +53,20 @@ Database: `belong_community_db`.
 
 Client create and client update must be **off**. `create("any")` lets anyone insert rows, skip the sanitizer, and spend the Free write quota. The weekly prune is not an admission control: it does not run on the write path, and rows can pile up between runs. The admission server below is the writer. API-key writes bypass ordinary client rate limits, so the server applies its own budget before it writes.
 
-| Column | Required | Notes |
-| --- | --- | --- |
-| `city` | no | varchar 128. Country code, or an IANA timezone city when that is all we have. Never GPS. |
-| `timezone` | yes | `DateTime.timeZoneName`, or a UTC offset when the name is blank. |
-| `locale` | no | BCP 47 tag from `PlatformDispatcher`, such as `en-US`. |
-| `osName` | yes | `web`, or `Platform.operatingSystem` on mobile and desktop. |
-| `osVersion` | no | Short OS version. Not a device id. |
-| `appVersion` | yes | `package_info_plus` version name, or `unknown`. |
-| `appBuild` | no | Build number when the platform provides one. |
-| `platform` | yes | `android`, `ios`, or `web`. Desktop Flutter sends `linux`, `macos`, or `windows`. |
-| `sessionStartedAt` | yes | UTC datetime. |
-| `sessionEndedAt` | no | UTC datetime when a later update is allowed. Often empty. |
+| Column | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `city` | string, size 128 | no | Country code, or an IANA timezone city when that is all we have. Never GPS. |
+| `timezone` | string, size 128 | yes | `DateTime.timeZoneName`, or a UTC offset when the name is blank. |
+| `locale` | string, size 64 | no | BCP 47 tag from `PlatformDispatcher`, such as `en-US`. |
+| `osName` | string, size 32 | yes | `web`, or `Platform.operatingSystem` on mobile and desktop. |
+| `osVersion` | string, size 64 | no | Short OS version. Not a device id. |
+| `appVersion` | string, size 32 | yes | `package_info_plus` version name, or `unknown`. |
+| `appBuild` | string, size 32 | no | Build number when the platform provides one. |
+| `platform` | string, size 32 | yes | `android`, `ios`, or `web`. Desktop Flutter sends `linux`, `macos`, or `windows`. |
+| `sessionStartedAt` | datetime | yes | UTC datetime. |
+| `sessionEndedAt` | datetime | no | UTC datetime when a later update is allowed. Often empty. |
+
+The string sizes match `sessionAuditFieldMax` in `client_session_audit_admission.dart`. The client cuts longer values to these sizes and the admission server rejects anything longer, so a live column smaller than these sizes would reject valid rows. When rebuilding the table, create every column above with at least that type and size.
 
 Code: `lib/src/core/appwrite/client_session_audit.dart` posts the snapshot. `lib/src/core/appwrite/client_session_audit_admission.dart` checks fields and the write budget. `tool/client_session_audit_server.dart` writes with the API key. The phone has no second Appwrite client for this table and no API key.
 
@@ -72,18 +74,20 @@ Code: `lib/src/core/appwrite/client_session_audit.dart` posts the snapshot. `lib
 
 Permissions: `read("users")` only. Writes use a server API key, not the guest client.
 
-| Column | Notes |
-| --- | --- |
-| `weekStart` | Monday 00:00 UTC. |
-| `weekEnd` | The next Monday 00:00 UTC. |
-| `sessionCount` | Sessions folded into this week by this summary. |
-| `platformCountsJson` | JSON object of platform to count. |
-| `osCountsJson` | JSON object of OS name to count. |
-| `appVersionCountsJson` | JSON object of app version to count. |
-| `cityCountsJson` | JSON object of coarse city label to count. Missing city is `unknown`. |
-| `rawRowsSummarized` | How many raw rows those counts came from. |
+| Column | Type | Notes |
+| --- | --- | --- |
+| `weekStart` | datetime | Monday 00:00 UTC. |
+| `weekEnd` | datetime | The next Monday 00:00 UTC. |
+| `sessionCount` | integer | Sessions folded into this week by this summary. |
+| `platformCountsJson` | string (JSON) | JSON object of platform to count. |
+| `osCountsJson` | string (JSON) | JSON object of OS name to count. |
+| `appVersionCountsJson` | string (JSON) | JSON object of app version to count. |
+| `cityCountsJson` | string (JSON) | JSON object of coarse city label to count. Missing city is `unknown`. |
+| `rawRowsSummarized` | integer | How many raw rows those counts came from. |
 
 Row id: `week-YYYY-MM-DD` (the Monday). Re-running merges into that row.
+
+The tool writes every column above on each upsert, so each one must exist. Count keys are cut to 64 characters, so size each JSON string column for the number of distinct keys you expect, and check the live column sizes and required flags in the Console. This repository does not read them back.
 
 ## Non-PII rules
 
@@ -182,7 +186,7 @@ The server stores new rows with an empty permission list and `rowId` `unique()`.
 
 ## Retention
 
-Keep raw `client_session_audits` rows until **2000 rows** or **8 weeks (56 days)**, whichever comes first. The weekly prune is not admission control and it is not a cap on new writes.
+Keep raw `client_session_audits` rows until **2000 rows** or **8 weeks (56 days)**, whichever comes first. These are best-effort targets that the weekly tool checks. Nothing enforces them continuously, so the table can hold rows older than 56 days or more than 2000 rows between runs. The weekly prune is not admission control and it is not a cap on new writes.
 
 Every week, or when the raw count passes **1600**, run the tool below. It:
 
