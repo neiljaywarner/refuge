@@ -22,6 +22,7 @@ import 'package:refuge4serverpod/src/features/notifications/domain/belong_notifi
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/presentation/reflection_card.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/post_repository.dart';
 import 'package:refuge4serverpod/src/home_screen.dart';
 
@@ -111,6 +112,51 @@ void main() {
       thread.id,
     ]);
     expect(threadsForBrand(threads: samples, bema: false), samples);
+  });
+
+  test('a real conversation that says belong is not treated as a seed', () {
+    final thread = realThread().copyWith(previewSnippet: 'I feel like I belong here.');
+    expect(isBelongSeedThread(thread), isFalse);
+    expect(threadsForBrand(threads: [thread], bema: true).map((item) => item.id), [thread.id]);
+
+    final notice = realNotice().copyWith(commentSnippet: 'I feel like I belong here.');
+    expect(isBelongSeedNotification(notice), isFalse);
+    expect(notificationsForBrand(notifications: [notice], bema: true).map((item) => item.id), [
+      notice.id,
+    ]);
+  });
+
+  testWidgets('bema weekly post keeps source links when large text hides the card', (tester) async {
+    final post = weeklyDiscussionPost(currentBemaWeeklyStudy);
+    final transcript = Key('bema_post_${post.id}_transcript');
+
+    Future<void> pumpAt(double scale) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.bema()),
+          ],
+          child: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: MaterialApp(
+              home: Scaffold(
+                body: ListView(
+                  children: [
+                    ReflectionCard(post: post, isContrast: false, onAddReaction: (_) {}),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await pumpAt(1);
+    expect(find.byKey(transcript), findsNothing);
+    await pumpAt(2);
+    expect(find.byKey(transcript), findsOneWidget);
   });
 
   test('bema dev starts with an empty bell', () {

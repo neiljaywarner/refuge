@@ -189,17 +189,12 @@ const Set<String> _belongSeedThreadIds = {
 };
 
 /// True for the Belong demo chats (welcome thread, game night, co-presence).
+///
+/// Identified by [MessageThread.isSample] or the known demo thread ids, not
+/// by message text — a real reply can say "belong" (#1035 CodeRabbit).
 bool isBelongSeedThread(MessageThread thread) {
   if (thread.isSample) return true;
-  if (_belongSeedThreadIds.contains(thread.id)) return true;
-  final blob =
-      '${thread.participantName}\n${thread.subject ?? ''}\n${thread.previewSnippet}\n${thread.groupName ?? ''}'
-          .toLowerCase();
-  const fingerprints = <String>['belong', 'sensory game night', 'silent co-presence'];
-  for (final fingerprint in fingerprints) {
-    if (blob.contains(fingerprint)) return true;
-  }
-  return false;
+  return _belongSeedThreadIds.contains(thread.id);
 }
 
 /// Drops Belong demo chats when [bema] is true. Other brands keep [threads].

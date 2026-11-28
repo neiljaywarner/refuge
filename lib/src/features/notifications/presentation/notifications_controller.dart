@@ -94,24 +94,10 @@ const Set<String> _belongSeedNotificationIds = {
 };
 
 /// True for the Belong demo bell items (welcome DM, Markan chiasms, and the
-/// other seeded titles). Real notices keep their own ids and wording.
-bool isBelongSeedNotification(BelongNotification notification) {
-  if (_belongSeedNotificationIds.contains(notification.id)) return true;
-  final blob =
-      '${notification.authorName}\n${notification.postTitle}\n${notification.commentSnippet ?? ''}'
-          .toLowerCase();
-  const fingerprints = <String>[
-    'belong',
-    'markan chiasms',
-    'prayer & healing',
-    'sensory friendly worship',
-    'psalm 23 meditations',
-  ];
-  for (final fingerprint in fingerprints) {
-    if (blob.contains(fingerprint)) return true;
-  }
-  return false;
-}
+/// other seeded titles). Identified by the known demo notification ids, not
+/// by title or snippet text — a real notice can say "belong" (#1035 CodeRabbit).
+bool isBelongSeedNotification(BelongNotification notification) =>
+    _belongSeedNotificationIds.contains(notification.id);
 
 /// Drops Belong demo notices when [bema] is true. Other brands keep [notifications].
 List<BelongNotification> notificationsForBrand({

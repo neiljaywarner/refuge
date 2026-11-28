@@ -9,6 +9,7 @@ import '../../../core/presentation/unbroken_body_text.dart';
 import '../../../core/theme/belong_text_styles.dart';
 
 import '../../bema_weekly/bema_weekly_post_body.dart';
+import '../../navigation/presentation/large_font_home_layout.dart';
 import '../../branding/presentation/brand_config_provider.dart';
 import 'tone_filter_row.dart';
 import '../../bema_weekly/bema_weekly_study.dart';
@@ -340,7 +341,10 @@ class ReflectionCard extends ConsumerWidget {
               study: weeklyStudy,
               postId: post.id,
               isContrast: isContrast,
-              showLinks: !brand.isBema,
+              // On Bema the This Week card already has the links. At large
+              // text that card is hidden, so keep the links on the post.
+              showLinks: !brand.isBema ||
+                  useLargeFontHomeLayout(MediaQuery.textScalerOf(context).scale(1)),
             )
           else
             Semantics(
