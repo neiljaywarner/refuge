@@ -7,6 +7,8 @@
 
 ---
 
+A plain-English overview for organizers and partners, including the Appwrite session audit, city counts, privacy, and the production-vs-demo rule, is in [`docs/wiki/Analytics-Overview.md`](wiki/Analytics-Overview.md) ([Wiki tab](https://github.com/neiljaywarner/refuge/wiki/Analytics-Overview)).
+
 ## 🎯 Architecture Overview: Dual/Triple-Observability
 
 Belong on the Spectrum employs a **fail-safe dual-channel telemetry model**:

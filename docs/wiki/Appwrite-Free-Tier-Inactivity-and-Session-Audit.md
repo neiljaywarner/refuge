@@ -4,6 +4,8 @@
 > **Issue**: [#781](https://github.com/neiljaywarner/refuge/issues/781)
 > **Related**: [Backend migration strategy](Backend-Migration-Strategy-Appwrite-Firebase) · [Observability](Observability-Crashlytics-Analytics-and-Diagnostics)
 
+For the plain-English picture of what Belong measures, why, the privacy stance, and how this audit fits next to Firebase analytics, start at [Analytics: what we measure and why](Analytics-Overview.md). This page is the operator runbook.
+
 ## Client heartbeats do not keep Free alive
 
 Appwrite Free (changelog [2026-02-20](https://appwrite.io/changelog/entry/2026-02-20-1)) pauses a project that has **no Console development activity for 7 consecutive days**.
