@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -88,6 +90,8 @@ void main() {
     );
   }
 
+  // The committed PNG is the Linux CI golden (ubuntu-latest). macOS font
+  // rasterization differs by ~2%; do not regenerate it from macOS.
   testWidgets('golden: preview dialog at text scale 3', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 640);
@@ -117,5 +121,5 @@ void main() {
       find.byType(Dialog),
       matchesGoldenFile('goldens/experimental_preview_scale_3.png'),
     );
-  });
+  }, skip: !Platform.isLinux);
 }

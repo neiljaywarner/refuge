@@ -247,6 +247,12 @@ void main() {
     await $(const Key('preview_mode_switch')).tap();
     await $.pumpAndSettle();
 
+    // The switch opens a modal dialog that covers Save. Users dismiss it
+    // with Got it; this is expected, not a hit-target bug.
+    expect(find.text('Experimental features are on'), findsOneWidget);
+    await $(const Key('experimental_preview_ok')).tap();
+    await $.pumpAndSettle();
+
     await $(const Key('profile_save_sign_in_button')).tap();
     await $.pumpAndSettle();
 
