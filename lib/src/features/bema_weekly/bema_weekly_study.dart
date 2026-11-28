@@ -162,11 +162,16 @@ bool isStaleWeeklyDiscussionPost(Post post) =>
 
 /// Client-side BEMA feed rule. Shared Belong feeds do not use this.
 ///
+/// The first day of the BEMA demo. Older rows in the shared dev rooms are
+/// Belong or test posts, so the BEMA feed and search skip them (#1020).
+final DateTime bemaFeedStartsAt = DateTime.utc(2026, 11, 21);
+
 /// Hides other spaces, earlier weekly posts, demo seeds, and rows whose text
 /// still names Belong. A new post in Weekly Study, Prayer, or Videos stays.
 bool bemaKeepsFeedPost(Post post) {
   const allowed = ['study', 'prayer', 'resources_videos'];
   if (!allowed.contains(post.spaceKey.trim().toLowerCase())) return false;
+  if (post.timestamp.isBefore(bemaFeedStartsAt)) return false;
   if (isStaleWeeklyDiscussionPost(post)) return false;
   final matched = weeklyStudyForPost(post);
   if (matched != null && matched.episodeNumber != currentBemaWeeklyStudy.episodeNumber) {
