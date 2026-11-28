@@ -258,6 +258,10 @@ void main() {
 
     expect(find.text('BEMA Discussion Group'), findsOneWidget);
     expect(find.text('BEMA Discussion Group demo'), findsOneWidget);
+    expect(find.text('Sensory Theme Palettes:'), findsNothing);
+    expect(find.textContaining('Sensory Font Scaling'), findsNothing);
+    expect(find.textContaining('Sensory'), findsNothing);
+    expect(find.text('High Contrast Mode'), findsOneWidget);
     expect(find.textContaining('Source: dev'), findsNothing);
     expect(find.textContaining('Build time: unknown'), findsNothing);
     expect(find.textContaining('v0.9.9'), findsNothing);
@@ -293,6 +297,8 @@ void main() {
 
     expect(find.text('Source: dev'), findsOneWidget);
     expect(find.text('Build time: unknown'), findsOneWidget);
+    expect(find.text('Sensory Theme Palettes:'), findsOneWidget);
+    expect(find.textContaining('Sensory Font Scaling'), findsOneWidget);
     expect(find.text('BEMA Discussion Group demo'), findsNothing);
   });
 

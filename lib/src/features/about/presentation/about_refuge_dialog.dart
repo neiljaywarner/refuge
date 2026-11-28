@@ -175,77 +175,79 @@ void showAboutRefugeDialog(
                     Navigator.pop(ctx);
                   },
                 ),
-                const Gap(6),
-                const Text(
-                  'Sensory Theme Palettes:',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-                const Gap(6),
-                Wrap(
-                  spacing: 8.0,
-                  runSpacing: 4.0,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('☀️ Clean Slate'),
-                      selected: currentMode == SensoryMode.clean,
-                      onSelected: (_) {
-                        onSelectMode?.call(SensoryMode.clean);
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                    ChoiceChip(
-                      label: const Text('🌿 Sage Botanical'),
-                      selected: currentMode == SensoryMode.sage,
-                      onSelected: (_) {
-                        onSelectMode?.call(SensoryMode.sage);
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                    ChoiceChip(
-                      label: const Text('🌙 Dark'),
-                      selected: currentMode == SensoryMode.charcoal,
-                      onSelected: (_) {
-                        onSelectMode?.call(SensoryMode.charcoal);
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                    ChoiceChip(
-                      label: const Text('👁️ High Contrast'),
-                      selected: currentMode == SensoryMode.contrast,
-                      onSelected: (_) {
-                        onSelectMode?.call(SensoryMode.contrast);
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                  ],
-                ),
-                const Gap(12),
-                // Sensory Font Scaling Presets (Issue #277)
-                const Text(
-                  'Sensory Font Scaling (Visual Ergonomics):',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-                const Gap(4),
-                const Text(
-                  'Adjust typography size to relieve visual crowding and reading fatigue:',
-                  style: TextStyle(fontSize: 11),
-                ),
-                const Gap(6),
-                Wrap(
-                  spacing: 8.0,
-                  runSpacing: 4.0,
-                  children: [
-                    for (final scale in SensoryFontScale.values)
+                if (!brand.isBema) ...[
+                  const Gap(6),
+                  const Text(
+                    'Sensory Theme Palettes:',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  const Gap(6),
+                  Wrap(
+                    spacing: 8.0,
+                    runSpacing: 4.0,
+                    children: [
                       ChoiceChip(
-                        label: Text('${scale.label} (${scale.percentage})'),
-                        selected: currentFontScale == scale,
+                        label: const Text('☀️ Clean Slate'),
+                        selected: currentMode == SensoryMode.clean,
                         onSelected: (_) {
-                          onSelectFontScale?.call(scale);
+                          onSelectMode?.call(SensoryMode.clean);
                           Navigator.pop(ctx);
                         },
                       ),
-                  ],
-                ),
+                      ChoiceChip(
+                        label: const Text('🌿 Sage Botanical'),
+                        selected: currentMode == SensoryMode.sage,
+                        onSelected: (_) {
+                          onSelectMode?.call(SensoryMode.sage);
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                      ChoiceChip(
+                        label: const Text('🌙 Dark'),
+                        selected: currentMode == SensoryMode.charcoal,
+                        onSelected: (_) {
+                          onSelectMode?.call(SensoryMode.charcoal);
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                      ChoiceChip(
+                        label: const Text('👁️ High Contrast'),
+                        selected: currentMode == SensoryMode.contrast,
+                        onSelected: (_) {
+                          onSelectMode?.call(SensoryMode.contrast);
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    ],
+                  ),
+                  const Gap(12),
+                  // Sensory Font Scaling Presets (Issue #277)
+                  const Text(
+                    'Sensory Font Scaling (Visual Ergonomics):',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  const Gap(4),
+                  const Text(
+                    'Adjust typography size to relieve visual crowding and reading fatigue:',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  const Gap(6),
+                  Wrap(
+                    spacing: 8.0,
+                    runSpacing: 4.0,
+                    children: [
+                      for (final scale in SensoryFontScale.values)
+                        ChoiceChip(
+                          label: Text('${scale.label} (${scale.percentage})'),
+                          selected: currentFontScale == scale,
+                          onSelected: (_) {
+                            onSelectFontScale?.call(scale);
+                            Navigator.pop(ctx);
+                          },
+                        ),
+                    ],
+                  ),
+                ],
                 const Divider(height: 20),
                 Text(
                   brand.isBema ? 'About ${brand.fullName}:' : 'About Belong on the Spectrum:',
