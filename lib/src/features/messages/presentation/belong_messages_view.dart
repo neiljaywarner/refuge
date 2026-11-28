@@ -406,11 +406,20 @@ class BelongMessagesView extends HookConsumerWidget {
                         searchQuery.value.isNotEmpty
                             ? 'No messages matching "${searchQuery.value}".'
                             : brand.isBema
-                            ? 'No messages yet'
+                            ? 'No messages yet\nStart one with the button above when you are ready.'
                             : 'No conversations yet.\nTap the message icon above to start one.',
                         key: const Key('empty_messages_placeholder'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(
+                          fontSize: brand.isBema && searchQuery.value.isEmpty ? 20 : 12,
+                          height: 1.35,
+                          fontWeight: brand.isBema && searchQuery.value.isEmpty
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                          color: brand.isBema && searchQuery.value.isEmpty
+                              ? theme.colorScheme.onSurface
+                              : Colors.grey.shade600,
+                        ),
                       ),
                     ),
                   )

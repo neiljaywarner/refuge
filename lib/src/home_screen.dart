@@ -17,6 +17,7 @@ import 'features/admin/presentation/account_paused_banner.dart';
 import 'features/about/presentation/about_refuge_dialog.dart';
 import 'features/auth/presentation/simple_auth.dart';
 import 'features/bema_weekly/bema_this_week_card.dart';
+import 'features/bema_weekly/bema_weekly_source_links.dart';
 import 'features/bema_weekly/bema_weekly_study.dart';
 import 'features/group_call/presentation/group_call_flow.dart';
 import 'features/auth/presentation/unverified_email_banner.dart';
@@ -432,6 +433,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                     ),
                   ),
                 if (!largeFont &&
+                    !brand.isBema &&
                     quietDigestSnapshot.hasData &&
                     quietDigestSnapshot.data != null &&
                     quietDigestSnapshot.data!.isNotEmpty)
@@ -497,15 +499,25 @@ class RefugeHomeScreen extends HookConsumerWidget {
                             ),
                           )
                         : Center(
-                            child: Text(
-                              profile.isSignedIn ? 'No community reflections yet in this space.' : 'Space is quiet right now.\nBe the first to share an unhurried thought.',
-                              key: const Key('empty_reflections_placeholder'),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context).textTheme.bodySmall?.color
-                                    ?.withValues(alpha: 0.6),
-                              ),
+                            child: Padding(
+                              padding: const .symmetric(horizontal: 28),
+                              child: brand.isBema
+                                  ? _BemaEmptyRoom(
+                                      spaceKey: selectedSpace.value,
+                                      signedIn: profile.isSignedIn,
+                                    )
+                                  : Text(
+                                      profile.isSignedIn
+                                          ? 'No community reflections yet in this space.'
+                                          : 'Space is quiet right now.\nBe the first to share an unhurried thought.',
+                                      key: const Key('empty_reflections_placeholder'),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(context).textTheme.bodySmall?.color
+                                            ?.withValues(alpha: 0.6),
+                                      ),
+                                    ),
                             ),
                           ),
                   ),
@@ -637,7 +649,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               showWelcome: remoteConfig.bannerEnabled,
               welcomeTitle: remoteConfig.welcomeTitle,
               welcomeMessage: remoteConfig.welcomeMessage,
-              gatheringSummary: quietDigestSnapshot.data,
+              gatheringSummary: brand.isBema ? null : quietDigestSnapshot.data,
               onSelectFeed: () {
                 activeBottomTab.value = BelongBottomTab.home;
                 homeSubView.value = BelongHomeSubView.feed;
@@ -848,12 +860,16 @@ class RefugeHomeScreen extends HookConsumerWidget {
         ),
         actions: [
           Semantics(
-            // The name stays here without a tooltip. A tooltip hit region was
-            // remaining over Vote & Feedback after the pointer passed this icon.
-            label: isContrast ? 'Switch to Sage Theme' : 'Switch to High Contrast',
+            // The name stays here without a tooltip on Belong. A tooltip hit
+            // region was remaining over Vote & Feedback after the pointer
+            // passed this icon. Bema has no Vote button, so the tooltip is safe.
+            label: brand.isBema
+                ? (isContrast ? 'Standard contrast' : 'High contrast')
+                : (isContrast ? 'Switch to Sage Theme' : 'Switch to High Contrast'),
             excludeSemantics: true,
             child: IconButton(
               key: const Key('home_high_contrast_toggle_button'),
+              tooltip: brand.isBema ? (isContrast ? 'Standard contrast' : 'High contrast') : '',
               icon: Icon(
                 isContrast ? Icons.contrast_rounded : Icons.circle_outlined,
                 color: isContrast ? Colors.yellow : null,
@@ -893,7 +909,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
             Semantics(
               identifier: 'about_belong_info_button',
               child: IconButton(
-                tooltip: kIsWeb ? '' : (brand.isBema ? 'About this group' : 'About Belong'),
+                tooltip: brand.isBema ? 'About this group' : (kIsWeb ? '' : 'About Belong'),
                 icon: const Icon(Icons.info_outline_rounded, size: 18),
                 visualDensity: VisualDensity.compact,
                 onPressed: openAbout,
@@ -1470,4 +1486,60 @@ class _BannedSessionLockoutState extends ConsumerState<_BannedSessionLockout> {
 
   @override
   Widget build(BuildContext context) => const AccountPausedLockout();
+}
+
+class _BemaEmptyRoom extends StatelessWidget {
+  const _BemaEmptyRoom({required this.spaceKey, required this.signedIn});
+
+  final String spaceKey;
+  final bool signedIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final resources = spaceKey == 'resources_videos';
+    final title = resources ? 'Nothing here yet' : 'Nothing in this room yet';
+    final hint = resources
+        ? 'This week’s episode and discussion video are below.'
+        : signedIn
+        ? 'A post in this room will show up here.'
+        : 'Sign in when you want to post in this room.';
+    return Column(
+      key: const Key('empty_reflections_placeholder'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 22, height: 1.3, fontWeight: FontWeight.w700, color: ink),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          hint,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 16, height: 1.4, color: ink.withValues(alpha: 0.85)),
+        ),
+        if (resources) ...[
+          const SizedBox(height: 16),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                key: const Key('bema_resources_listen'),
+                onPressed: () => openBemaLink(currentBemaWeeklyStudy.listenUrl),
+                child: const Text('Listen & show notes'),
+              ),
+              OutlinedButton(
+                key: const Key('bema_resources_video'),
+                onPressed: () => openBemaLink(currentBemaWeeklyStudy.discussionVideoUrl),
+                child: const Text('Discussion video'),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
 }

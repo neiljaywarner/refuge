@@ -6,6 +6,10 @@ import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/features/about/presentation/about_build_stamp.dart';
 import 'package:refuge4serverpod/src/features/about/presentation/about_refuge_dialog.dart';
 import 'package:refuge4serverpod/src/features/bema_weekly/bema_this_week_card.dart';
+import 'package:refuge4serverpod/src/features/fellowship_spaces/domain/fellowship_space.dart';
+import 'package:refuge4serverpod/src/features/group_call/presentation/group_call_lobby.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/direct_message_push_policy.dart';
+import 'package:refuge4serverpod/src/features/reflections/presentation/tone_filter_row.dart';
 import 'package:refuge4serverpod/src/features/bema_weekly/bema_weekly_study.dart';
 import 'package:refuge4serverpod/src/features/branding/domain/community_brand_config.dart';
 import 'package:refuge4serverpod/src/features/branding/presentation/brand_config_provider.dart';
@@ -60,6 +64,17 @@ void main() {
     previewSnippet: 'See you Sunday for the episode.',
     lastActivity: DateTime.utc(2026, 11, 28, 18),
   );
+
+  test('bema tone filters, spaces, and push stay brand-specific', () {
+    final tones = toneFiltersForBrand(bema: true);
+    expect(tones, isNot(contains('[Special Interest Infodump]')));
+    expect(tones, isNot(contains('[Autism & Faith Meme]')));
+    expect(toneTagLabel('[Question]', bema: true), 'Question');
+    expect(toneTagLabel('[Question]', bema: false), '[Question]');
+    expect(toneFiltersForBrand(bema: false), contains('[Autism & Faith Meme]'));
+    expect(bemaFeedSpaces().map((item) => item.slug), ['prayer', 'study', 'resources_videos']);
+    expect(directMessagePushEnabledForBrand(bema: true), isFalse);
+  });
 
   test('the next gathering names this Sunday and rolls after 7:30 PM CT', () {
     expect(
@@ -134,7 +149,7 @@ void main() {
     await tester.pumpWidget(_notificationsApp(brand: const CommunityBrandConfig.bema()));
     await tester.pumpAndSettle();
 
-    expect(find.text('No notifications yet'), findsOneWidget);
+    expect(find.textContaining('No notifications yet'), findsOneWidget);
     expect(find.byKey(const Key('notification-preferences-button')), findsNothing);
     for (final snippet in _belongNotificationSnippets) {
       expect(find.textContaining(snippet), findsNothing, reason: snippet);
@@ -152,7 +167,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Revelation — Let the Games Begin'), findsOneWidget);
-    expect(find.text('No notifications yet'), findsNothing);
+    expect(find.textContaining('No notifications yet'), findsNothing);
     for (final snippet in _belongNotificationSnippets) {
       expect(find.textContaining(snippet), findsNothing, reason: snippet);
     }
@@ -165,14 +180,14 @@ void main() {
     expect(find.textContaining('Markan Chiasms'), findsOneWidget);
     expect(find.textContaining('Welcome to Belong'), findsWidgets);
     expect(find.byTooltip('Calm Notification Preferences'), findsOneWidget);
-    expect(find.text('No notifications yet'), findsNothing);
+    expect(find.textContaining('No notifications yet'), findsNothing);
   });
 
   testWidgets('bema messages show an empty state without belong seeds', (tester) async {
     await tester.pumpWidget(_messagesApp(brand: const CommunityBrandConfig.bema()));
     await tester.pumpAndSettle();
 
-    expect(find.text('No messages yet'), findsOneWidget);
+    expect(find.textContaining('No messages yet'), findsOneWidget);
     for (final snippet in _belongMessageSnippets) {
       expect(find.textContaining(snippet), findsNothing, reason: snippet);
     }
@@ -190,7 +205,7 @@ void main() {
 
     expect(find.text('Fellow Member'), findsWidgets);
     expect(find.textContaining('See you Sunday for the episode.'), findsOneWidget);
-    expect(find.text('No messages yet'), findsNothing);
+    expect(find.textContaining('No messages yet'), findsNothing);
     for (final snippet in _belongMessageSnippets) {
       expect(find.textContaining(snippet), findsNothing, reason: snippet);
     }
@@ -224,7 +239,9 @@ void main() {
     await tester.pump();
 
     expect(find.text('Sunday, Nov 29, 7:30 PM CT'), findsOneWidget);
-    expect(find.textContaining('Sundays, 7:30 PM CT'), findsOneWidget);
+    expect(find.text('The Olympic Format · Sundays, 7:30 PM CT'), findsNothing);
+    expect(find.text('Listen & show notes'), findsOneWidget);
+    expect(find.text('Apple Podcasts'), findsNothing);
     expect(find.text('THIS WEEK · BEMA 184'), findsOneWidget);
   });
 
@@ -257,7 +274,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('BEMA Discussion Group'), findsOneWidget);
-    expect(find.text('BEMA Discussion Group demo'), findsOneWidget);
+    expect(find.text('A small group that discusses the BEMA podcast together.'), findsOneWidget);
+    expect(find.textContaining('fearfully and wonderfully made'), findsNothing);
+    expect(find.textContaining('Vote & Feedback'), findsNothing);
+    expect(find.text('Diagnostics & Logs'), findsNothing);
     expect(find.text('Sensory Theme Palettes:'), findsNothing);
     expect(find.textContaining('Sensory Font Scaling'), findsNothing);
     expect(find.textContaining('Sensory'), findsNothing);
@@ -299,7 +319,44 @@ void main() {
     expect(find.text('Build time: unknown'), findsOneWidget);
     expect(find.text('Sensory Theme Palettes:'), findsOneWidget);
     expect(find.textContaining('Sensory Font Scaling'), findsOneWidget);
-    expect(find.text('BEMA Discussion Group demo'), findsNothing);
+    expect(find.text('Diagnostics & Logs'), findsOneWidget);
+    expect(find.textContaining('fearfully and wonderfully made'), findsOneWidget);
+    expect(find.text('A small group that discusses the BEMA podcast together.'), findsNothing);
+  });
+
+  testWidgets('bema weekly call hides the engineering preview', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.bema()),
+        ],
+        child: MaterialApp(
+          home: GroupCallLobbyPage(
+            displayName: 'Fellow Member',
+            initialCallId: 'bema-weekly',
+            tokenClientFactory: () => null,
+            onReady: (
+              context, {
+              required room,
+              required credentials,
+              required displayName,
+              required tokenClient,
+            }) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Weekly call'), findsOneWidget);
+    expect(find.textContaining('Sunday discussion, about an hour'), findsOneWidget);
+    expect(find.text('Join'), findsOneWidget);
+    expect(find.byKey(const Key('group_call_name_field')), findsNothing);
+    expect(find.textContaining('40-minute'), findsNothing);
+    expect(find.text('Revoke my guest links for this call'), findsNothing);
+    await tester.tap(find.text('Host options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Revoke my guest links for this call'), findsOneWidget);
   });
 
   testWidgets('bema home hides Sensory Themes and shows the gathering date', (tester) async {
@@ -326,8 +383,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Sensory Themes'), findsNothing);
+    expect(find.byTooltip('High contrast'), findsOneWidget);
+    expect(find.byTooltip('About this group'), findsOneWidget);
     expect(find.byKey(const Key('bema_weekly_gathering_date')), findsOneWidget);
-    expect(find.textContaining('7:30 PM CT'), findsWidgets);
+    expect(find.text('The Olympic Format · Sundays, 7:30 PM CT'), findsNothing);
+    expect(find.text('Listen & show notes'), findsOneWidget);
+    expect(find.text('Apple Podcasts'), findsNothing);
+    expect(find.text('[Question]'), findsNothing);
+    expect(find.text('Question'), findsWidgets);
+    expect(find.textContaining('Gathered in peace'), findsNothing);
   });
 }
 

@@ -23,6 +23,7 @@ class BemaWeeklySourceLinks extends StatelessWidget {
     required this.study,
     required this.idPrefix,
     this.includeApple = true,
+    this.mergeListenAndNotes = false,
     this.onOpenDiscussion,
     this.foregroundColor = const Color(0xFF14211C),
   });
@@ -33,6 +34,9 @@ class BemaWeeklySourceLinks extends StatelessWidget {
   /// The feed card and the discussion post both offer Apple Podcasts.
   final bool includeApple;
 
+  /// One control when show notes and the episode page are the same address.
+  final bool mergeListenAndNotes;
+
   /// When set, the last control opens this week's discussion post.
   final VoidCallback? onOpenDiscussion;
 
@@ -41,15 +45,27 @@ class BemaWeeklySourceLinks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final links = <_LabeledLink>[
-      _LabeledLink('Show notes', '${idPrefix}_show_notes', () => openBemaLink(study.showNotesUrl)),
+      if (mergeListenAndNotes)
+        _LabeledLink(
+          'Listen & show notes',
+          '${idPrefix}_listen',
+          () => openBemaLink(study.listenUrl),
+        )
+      else
+        _LabeledLink(
+          'Show notes',
+          '${idPrefix}_show_notes',
+          () => openBemaLink(study.showNotesUrl),
+        ),
       _LabeledLink('Transcript', '${idPrefix}_transcript', () => openBemaLink(study.transcriptUrl)),
-      if (includeApple && (study.applePodcastsUrl?.isNotEmpty ?? false))
+      if (!mergeListenAndNotes && includeApple && (study.applePodcastsUrl?.isNotEmpty ?? false))
         _LabeledLink(
           'Apple Podcasts',
           '${idPrefix}_apple_podcasts',
           () => openBemaLink(study.applePodcastsUrl!),
         ),
-      _LabeledLink('Listen', '${idPrefix}_listen', () => openBemaLink(study.listenUrl)),
+      if (!mergeListenAndNotes)
+        _LabeledLink('Listen', '${idPrefix}_listen', () => openBemaLink(study.listenUrl)),
       _LabeledLink(
         'Discussion video',
         '${idPrefix}_discussion_video',

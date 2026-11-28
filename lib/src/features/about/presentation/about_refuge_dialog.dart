@@ -94,19 +94,18 @@ void showAboutRefugeDialog(
                       communityName: brand.fullName,
                       includeVersion: !brand.isBema,
                     ),
-                    Text(
-                      brand.isBema
-                          ? 'bemadiscipleship.com'
-                          : 'belongonthespectrum.com • Partnered with DFW Church',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).textTheme.bodySmall?.color,
+                    if (!brand.isBema)
+                      Text(
+                        'belongonthespectrum.com • Partnered with DFW Church',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).textTheme.bodySmall?.color,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
-              const OtherSiteInfoButton(),
+              if (!brand.isBema) const OtherSiteInfoButton(),
             ],
           ),
           content: SizedBox(
@@ -117,42 +116,43 @@ void showAboutRefugeDialog(
               crossAxisAlignment: .start,
               mainAxisSize: .min,
               children: [
-                Container(
-                  padding: const .all(10),
-                  decoration: BoxDecoration(
-                    color: isContrast
-                        ? Colors.yellow.withValues(alpha: 0.1)
-                        : primaryColor.withValues(alpha: 0.08),
-                    borderRadius: .circular(8),
-                    border: Border.all(
-                      color: isContrast ? Colors.yellow : primaryColor.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    children: [
-                      Text(
-                        '"I praise you because I am fearfully and wonderfully made; your works are wonderful, I know that full well."',
-                        style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic),
+                if (!brand.isBema)
+                  Container(
+                    padding: const .all(10),
+                    decoration: BoxDecoration(
+                      color: isContrast
+                          ? Colors.yellow.withValues(alpha: 0.1)
+                          : primaryColor.withValues(alpha: 0.08),
+                      borderRadius: .circular(8),
+                      border: Border.all(
+                        color: isContrast ? Colors.yellow : primaryColor.withValues(alpha: 0.25),
                       ),
-                      SizedBox(height: 4),
-                      Semantics(
-                        label: 'Psalm 139:14',
-                        excludeSemantics: true,
-                        child: Text(
-                          '— Psalm 139:14',
+                    ),
+                    child: Column(
+                      crossAxisAlignment: .start,
+                      children: [
+                        Text(
+                          '"I praise you because I am fearfully and wonderfully made; your works are wonderful, I know that full well."',
                           style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic),
                         ),
-                      ),
-                    ],
+                        SizedBox(height: 4),
+                        Semantics(
+                          label: 'Psalm 139:14',
+                          excludeSemantics: true,
+                          child: Text(
+                            '— Psalm 139:14',
+                            style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const Gap(12),
+                if (!brand.isBema) const Gap(12),
                 if (brand.isBema)
                   const Text(
-                    'BEMA Discussion Group demo',
+                    'A small group that discusses the BEMA podcast together.',
                     key: Key('about_bema_demo_label'),
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 16, height: 1.35, fontWeight: FontWeight.w600),
                   )
                 else
                   AboutBuildStamp(identity: identity, version: versionFuture),
@@ -248,56 +248,58 @@ void showAboutRefugeDialog(
                     ],
                   ),
                 ],
-                const Divider(height: 20),
-                Text(
-                  brand.isBema ? 'About ${brand.fullName}:' : 'About Belong on the Spectrum:',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-                const Gap(4),
-                Text(
-                  brand.isBema
-                      ? '• A small group that discusses the BEMA podcast together.\n'
-                            '• This week’s episode, show notes, and call stay at the top of Weekly Study.\n'
-                            '• Quiet on purpose: no auto-playing media.'
-                      : '• A welcoming Christian & neurodivergent/autistic fellowship community.\n'
-                            '• Designed with calm-tech principles: zero surprise pop-ups, zero auto-playing media, and clear conversational intent tags.\n'
-                            '• Community announcements and guidance are updated unhurriedly by organizers.',
-                  style: const TextStyle(fontSize: 11.5, height: 1.4),
-                ),
-                const Gap(8),
-                Text(
-                  key: const Key('about_giphy_line'),
-                  brand.isBema ? 'GIF features are gratefully powered by GIPHY.' : 'GIF features are gratefully powered by GIPHY. GIPHY does not endorse Belong.',
-                  style: const TextStyle(fontSize: 11.5, height: 1.4),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    key: const Key('about_giphy_link'),
-                    style: TextButton.styleFrom(
-                      padding: .zero,
-                      minimumSize: const Size(0, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: _openGiphyHome,
-                    child: const Text('giphy.com', style: TextStyle(fontSize: 11.5)),
+                if (!brand.isBema) ...[
+                  const Divider(height: 20),
+                  Text(
+                    'About Belong on the Spectrum:',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
-                ),
-                const Divider(height: 20),
-                const Text(
-                  'Community Support & Feedback:',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-                const Gap(4),
-                // Soft launch (#495): help is in-app Vote & Feedback only.
-                // Do not add a public support address here.
-                const Text(
-                  key: Key('about_support_copy'),
-                  '• Use in-app Vote & Feedback only. Tap Vote & Feedback on the Home screen.\n'
-                  '• Share help, an idea, or a quirk there.',
-                  style: TextStyle(fontSize: 11.5, height: 1.4),
-                ),
+                  const Gap(4),
+                  Text(
+                    brand.isBema
+                        ? '• A small group that discusses the BEMA podcast together.\n'
+                              '• This week’s episode, show notes, and call stay at the top of Weekly Study.\n'
+                              '• Quiet on purpose: no auto-playing media.'
+                        : '• A welcoming Christian & neurodivergent/autistic fellowship community.\n'
+                              '• Designed with calm-tech principles: zero surprise pop-ups, zero auto-playing media, and clear conversational intent tags.\n'
+                              '• Community announcements and guidance are updated unhurriedly by organizers.',
+                    style: const TextStyle(fontSize: 11.5, height: 1.4),
+                  ),
+                  const Gap(8),
+                  Text(
+                    key: const Key('about_giphy_line'),
+                    brand.isBema ? 'GIF features are gratefully powered by GIPHY.' : 'GIF features are gratefully powered by GIPHY. GIPHY does not endorse Belong.',
+                    style: const TextStyle(fontSize: 11.5, height: 1.4),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const Key('about_giphy_link'),
+                      style: TextButton.styleFrom(
+                        padding: .zero,
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: _openGiphyHome,
+                      child: const Text('giphy.com', style: TextStyle(fontSize: 11.5)),
+                    ),
+                  ),
+                  const Divider(height: 20),
+                  const Text(
+                    'Community Support & Feedback:',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  const Gap(4),
+                  // Soft launch (#495): help is in-app Vote & Feedback only.
+                  // Do not add a public support address here.
+                  const Text(
+                    key: Key('about_support_copy'),
+                    '• Use in-app Vote & Feedback only. Tap Vote & Feedback on the Home screen.\n'
+                    '• Share help, an idea, or a quirk there.',
+                    style: TextStyle(fontSize: 11.5, height: 1.4),
+                  ),
+                ],
               ],
             ),
           ),
@@ -312,15 +314,16 @@ void showAboutRefugeDialog(
                 icon: const Icon(Icons.how_to_vote_outlined, size: 16),
                 label: const Text('Vote & Feedback', style: TextStyle(fontSize: 12)),
               ),
-            OutlinedButton.icon(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => TalkerScreen(talker: talker)));
-              },
-              icon: const Icon(Icons.receipt_long_rounded, size: 16),
-              label: const Text('Diagnostics & Logs', style: TextStyle(fontSize: 12)),
-            ),
+            if (!brand.isBema)
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => TalkerScreen(talker: talker)));
+                },
+                icon: const Icon(Icons.receipt_long_rounded, size: 16),
+                label: const Text('Diagnostics & Logs', style: TextStyle(fontSize: 12)),
+              ),
             TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
           ],
         ),

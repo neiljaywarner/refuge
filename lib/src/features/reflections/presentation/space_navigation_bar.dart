@@ -241,7 +241,7 @@ class SpaceNavigationBar extends ConsumerWidget {
     bool effectiveContrast,
   ) => Semantics(
     button: true,
-    label: 'Return to Prayer Sanctuary',
+    label: ref.watch(communityBrandConfigProvider).isBema ? 'Prayer' : 'Return to Prayer Sanctuary',
     child: InkWell(
       key: const Key('return_to_prayer_sanctuary_button'),
       borderRadius: BorderRadius.circular(8),
@@ -312,47 +312,49 @@ class SpaceNavigationBar extends ConsumerWidget {
             onSelectSpace(spaceKey);
           });
         },
-        itemBuilder: (context) => kFellowshipSpaces.entries
-            .where((entry) {
-              final allowed = brand.visibleSpaceSlugs;
-              return allowed == null || allowed.contains(entry.key);
-            })
-            .map((entry) {
-              final isSelected = selectedSpace == entry.key;
-              return PopupMenuItem<String>(
-                key: Key('space_chip_${entry.key}'),
-                value: entry.key,
-                child: Semantics(
-                  identifier: 'space_chip_${entry.key}',
-                  button: true,
-                  selected: isSelected,
-                  label: brand.isBema ? bemaSpaceTitle(entry.key) : entry.value,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          brand.isBema ? bemaSpaceTitle(entry.key) : entry.value,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            color: isSelected
-                                ? (effectiveContrast ? Colors.yellow : primary)
-                                : null,
-                          ),
+        itemBuilder: (context) {
+          final rooms = brand.isBema
+              ? bemaFeedSpaces()
+                    .map((item) => MapEntry(item.slug, bemaSpaceTitle(item.slug)))
+                    .toList()
+              : kFellowshipSpaces.entries.where((entry) {
+                  final allowed = brand.visibleSpaceSlugs;
+                  return allowed == null || allowed.contains(entry.key);
+                }).toList();
+          return rooms.map((entry) {
+            final isSelected = selectedSpace == entry.key;
+            return PopupMenuItem<String>(
+              key: Key('space_chip_${entry.key}'),
+              value: entry.key,
+              child: Semantics(
+                identifier: 'space_chip_${entry.key}',
+                button: true,
+                selected: isSelected,
+                label: brand.isBema ? bemaSpaceTitle(entry.key) : entry.value,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        brand.isBema ? bemaSpaceTitle(entry.key) : entry.value,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected ? (effectiveContrast ? Colors.yellow : primary) : null,
                         ),
                       ),
-                      if (isSelected)
-                        Icon(
-                          Icons.check_rounded,
-                          size: 16,
-                          color: effectiveContrast ? Colors.yellow : primary,
-                        ),
-                    ],
-                  ),
+                    ),
+                    if (isSelected)
+                      Icon(
+                        Icons.check_rounded,
+                        size: 16,
+                        color: effectiveContrast ? Colors.yellow : primary,
+                      ),
+                  ],
                 ),
-              );
-            })
-            .toList(),
+              ),
+            );
+          }).toList();
+        },
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 4, vertical: minControlHeight == null ? 3 : 16),
           child: Row(
@@ -401,14 +403,13 @@ class SpaceNavigationBar extends ConsumerWidget {
     double? minControlHeight,
   }) {
     if (onSelectFilter == null) return null;
+    final bema = ref.watch(communityBrandConfigProvider).isBema;
     final isFiltered = activeFilter != 'All';
-    final shortFilterLabel = isFiltered
-        ? activeFilter.replaceAll('[', '').replaceAll(']', '')
-        : 'All';
+    final shortFilterLabel = isFiltered ? toneTagLabel(activeFilter, bema: bema) : 'All';
     return Semantics(
       identifier: 'tone_filter_popup_button',
       button: true,
-      label: 'Filter by tone ($activeFilter)',
+      label: 'Filter by tone ($shortFilterLabel)',
       child: PopupMenuButton<String>(
         key: const Key('tone_filter_popup_button'),
         tooltip: 'Filter reflections by tone',
@@ -424,40 +425,44 @@ class SpaceNavigationBar extends ConsumerWidget {
             onSelectFilter!(filter);
           });
         },
-        itemBuilder: (context) => kToneFilters.map((f) {
-          final isSelected = activeFilter == f;
-          final semanticsId = toneFilterSemanticsId(f);
-          return PopupMenuItem<String>(
-            key: Key(semanticsId),
-            value: f,
-            child: Semantics(
-              identifier: semanticsId,
-              button: true,
-              selected: isSelected,
-              label: f,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      f,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        color: isSelected ? (effectiveContrast ? Colors.yellow : primary) : null,
+        itemBuilder: (context) {
+          final bema = ref.watch(communityBrandConfigProvider).isBema;
+          return toneFiltersForBrand(bema: bema).map((f) {
+            final isSelected = activeFilter == f;
+            final semanticsId = toneFilterSemanticsId(f);
+            final label = toneTagLabel(f, bema: bema);
+            return PopupMenuItem<String>(
+              key: Key(semanticsId),
+              value: f,
+              child: Semantics(
+                identifier: semanticsId,
+                button: true,
+                selected: isSelected,
+                label: label,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                          color: isSelected ? (effectiveContrast ? Colors.yellow : primary) : null,
+                        ),
                       ),
                     ),
-                  ),
-                  if (isSelected)
-                    Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: effectiveContrast ? Colors.yellow : primary,
-                    ),
-                ],
+                    if (isSelected)
+                      Icon(
+                        Icons.check_rounded,
+                        size: 16,
+                        color: effectiveContrast ? Colors.yellow : primary,
+                      ),
+                  ],
+                ),
               ),
-            ),
-          );
-        }).toList(),
+            );
+          }).toList();
+        },
         child: _CompactPopupPill(
           icon: Icons.filter_list_rounded,
           prefix: showPrefix ? 'Filter: ' : null,
@@ -498,65 +503,69 @@ class SpaceNavigationBar extends ConsumerWidget {
         ),
         initialValue: activeSort,
         onSelected: (opt) => selectFeedSortAfterFrame(context, () => onSelectSort!(opt)),
-        itemBuilder: (context) => FeedSortOption.values.map((opt) {
-          final isSelected = opt == activeSort;
-          return PopupMenuItem<FeedSortOption>(
-            key: Key('feed_sort_menu_item_${opt.name}'),
-            value: opt,
-            child: Semantics(
-              identifier: 'feed_sort_menu_item_${opt.name}',
-              button: true,
-              selected: isSelected,
-              label: opt.label,
-              child: SizedBox(
-                width: 240,
-                child: Row(
-                  children: [
-                    Text(opt.emoji, style: const TextStyle(fontSize: 16)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            opt.label,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected
-                                  ? (effectiveContrast ? Colors.yellow : primary)
-                                  : null,
+        itemBuilder: (context) {
+          final bema = ref.watch(communityBrandConfigProvider).isBema;
+          return FeedSortOption.values.map((opt) {
+            final isSelected = opt == activeSort;
+            return PopupMenuItem<FeedSortOption>(
+              key: Key('feed_sort_menu_item_${opt.name}'),
+              value: opt,
+              child: Semantics(
+                identifier: 'feed_sort_menu_item_${opt.name}',
+                button: true,
+                selected: isSelected,
+                label: bema ? opt.label : '${opt.label}. ${opt.description}',
+                child: SizedBox(
+                  width: 240,
+                  child: Row(
+                    children: [
+                      Text(opt.emoji, style: const TextStyle(fontSize: 16)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              opt.label,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                color: isSelected
+                                    ? (effectiveContrast ? Colors.yellow : primary)
+                                    : null,
+                              ),
                             ),
-                          ),
-                          Text(
-                            opt.description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.brightness == Brightness.dark
-                                  ? MonasticChrome.label
-                                  : theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        ],
+                            if (!bema)
+                              Text(
+                                opt.description,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.brightness == Brightness.dark
+                                      ? MonasticChrome.label
+                                      : theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    if (isSelected) ...[
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.check_rounded,
-                        size: 16,
-                        color: effectiveContrast ? Colors.yellow : primary,
-                      ),
+                      if (isSelected) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: effectiveContrast ? Colors.yellow : primary,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-          );
-        }).toList(),
+            );
+          }).toList();
+        },
         child: _CompactPopupPill(
           icon: Icons.sort_rounded,
           prefix: showPrefix ? 'Sort: ' : null,

@@ -4,6 +4,22 @@ import 'package:gap/gap.dart';
 
 import 'reflections_providers.dart';
 
+/// Visible label. The Bema build drops the literal square brackets.
+String toneTagLabel(String tag, {required bool bema}) {
+  if (!bema || tag == 'All') return tag;
+  return tag.replaceAll('[', '').replaceAll(']', '').trim();
+}
+
+/// Tone menu for the active brand. Bema hides Belong-only tags.
+List<String> toneFiltersForBrand({required bool bema}) {
+  if (!bema) return kToneFilters;
+  const hidden = {'[Special Interest Infodump]', '[Autism & Faith Meme]', '[Autism & Faith Memes]'};
+  return [
+    for (final filter in kToneFilters)
+      if (!hidden.contains(filter)) filter,
+  ];
+}
+
 const List<String> kToneFilters = [
   'All',
   '[General Chat]',

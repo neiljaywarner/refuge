@@ -212,16 +212,27 @@ class CalmNotificationsView extends HookConsumerWidget {
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(32.0),
-                      child: Text(
-                        brand.isBema && keptNotifications.isEmpty
-                            ? 'No notifications yet'
-                            : 'No notifications in ${activeFilter.label.toLowerCase()} right now.',
-                        key: const Key('empty_notifications_placeholder'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.6),
-                        ),
-                      ),
+                      child: brand.isBema && keptNotifications.isEmpty
+                          ? Text(
+                              'No notifications yet\nThey show up here when someone writes to you.',
+                              key: const Key('empty_notifications_placeholder'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 20,
+                                height: 1.35,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            )
+                          : Text(
+                              'No notifications in ${activeFilter.label.toLowerCase()} right now.',
+                              key: const Key('empty_notifications_placeholder'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.6),
+                              ),
+                            ),
                     ),
                   )
                 : ListView.separated(

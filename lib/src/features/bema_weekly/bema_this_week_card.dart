@@ -84,17 +84,18 @@ class BemaThisWeekCard extends StatelessWidget {
                     height: 1.3,
                   ),
                 ),
-              if (showCalendarDate) const SizedBox(height: 2),
-              Text(
-                '${study.subtitle} · ${study.gatheringLabel}',
-                key: const Key('bema_weekly_gathering'),
-                style: TextStyle(
-                  color: ink,
-                  fontSize: wide ? 18 : 16,
-                  fontWeight: FontWeight.w600,
-                  height: 1.3,
+              if (!showCalendarDate) const SizedBox(height: 2),
+              if (!showCalendarDate)
+                Text(
+                  '${study.subtitle} · ${study.gatheringLabel}',
+                  key: const Key('bema_weekly_gathering'),
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: wide ? 18 : 16,
+                    fontWeight: FontWeight.w600,
+                    height: 1.3,
+                  ),
                 ),
-              ),
             ],
           );
           final join = FilledButton(
@@ -114,6 +115,8 @@ class BemaThisWeekCard extends StatelessWidget {
           final links = BemaWeeklySourceLinks(
             study: study,
             idPrefix: 'bema_card',
+            mergeListenAndNotes: showCalendarDate,
+            includeApple: !showCalendarDate,
             onOpenDiscussion: onOpenDiscussion,
             foregroundColor: ink,
           );

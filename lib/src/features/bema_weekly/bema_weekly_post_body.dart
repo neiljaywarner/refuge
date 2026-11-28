@@ -14,11 +14,15 @@ class BemaWeeklyPostBody extends StatelessWidget {
     required this.study,
     required this.postId,
     required this.isContrast,
+    this.showLinks = true,
   });
 
   final BemaWeeklyStudy study;
   final String postId;
   final bool isContrast;
+
+  /// The This Week card already has the links. The pinned post hides them.
+  final bool showLinks;
 
   @override
   Widget build(BuildContext context) {
@@ -42,9 +46,16 @@ class BemaWeeklyPostBody extends StatelessWidget {
             'It follows episode ${study.followsEpisodeNumber}, ${study.followsTitle}.',
             style: intro.copyWith(fontWeight: FontWeight.w500),
           ),
-          const SizedBox(height: 10),
-          BemaWeeklySourceLinks(study: study, idPrefix: 'bema_post_$postId', foregroundColor: ink),
-          const SizedBox(height: 12),
+          if (showLinks) ...[
+            const SizedBox(height: 10),
+            BemaWeeklySourceLinks(
+              study: study,
+              idPrefix: 'bema_post_$postId',
+              foregroundColor: ink,
+            ),
+            const SizedBox(height: 12),
+          ] else
+            const SizedBox(height: 10),
           Text('Discussion questions', style: intro.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           for (var i = 0; i < study.questions.length; i++) ...[

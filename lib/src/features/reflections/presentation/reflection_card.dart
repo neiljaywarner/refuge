@@ -9,6 +9,8 @@ import '../../../core/presentation/unbroken_body_text.dart';
 import '../../../core/theme/belong_text_styles.dart';
 
 import '../../bema_weekly/bema_weekly_post_body.dart';
+import '../../branding/presentation/brand_config_provider.dart';
+import 'tone_filter_row.dart';
 import '../../bema_weekly/bema_weekly_study.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
 import '../../auth/data/auth_repository.dart';
@@ -42,6 +44,7 @@ class ReflectionCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final brand = ref.watch(communityBrandConfigProvider);
     final isMeme = post.toneTag.contains('Meme');
     final text = BelongTextStyles.of(context);
 
@@ -180,7 +183,7 @@ class ReflectionCard extends ConsumerWidget {
                             borderRadius: .circular(6.0),
                           ),
                           child: Text(
-                            post.toneTag,
+                            toneTagLabel(post.toneTag, bema: brand.isBema),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -333,7 +336,12 @@ class ReflectionCard extends ConsumerWidget {
           ],
           const SizedBox(height: 8),
           if (weeklyStudy != null)
-            BemaWeeklyPostBody(study: weeklyStudy, postId: post.id, isContrast: isContrast)
+            BemaWeeklyPostBody(
+              study: weeklyStudy,
+              postId: post.id,
+              isContrast: isContrast,
+              showLinks: !brand.isBema,
+            )
           else
             Semantics(
               container: true,
