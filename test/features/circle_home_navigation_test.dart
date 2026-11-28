@@ -83,7 +83,7 @@ void main() {
       await $.tester.tapAt(const Offset(20, 20));
       await $.pumpAndSettle();
       await $(const Key('subnav_feed_tab')).tap();
-      expect($('Feed'), findsWidgets);
+      expect($('This space · Prayer Sanctuary'), findsWidgets);
     },
   );
 

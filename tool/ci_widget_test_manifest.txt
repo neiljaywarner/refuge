@@ -89,6 +89,7 @@ test/features/concurrency/multi_user_concurrency_bdd_test.dart
 test/features/direct_messages_and_events_test.dart
 test/features/feed/feed_stream_resilience_test.dart
 test/features/feed_spaces_round_trip_test.dart
+test/features/navigation/this_space_vs_all_spaces_test.dart
 test/features/feedback/belong_feedback_draft_protection_test.dart
 test/features/feedback/feature_voting_unit_test.dart
 test/features/feedback/feature_voting_widget_test.dart

@@ -15,7 +15,7 @@ appId: com.belongonthespectrum.refuge.dev
           text: ".*Sign [Ii]n.*"
           index: 0
       - extendedWaitUntil:
-          visible: ".*(Save & Enter Belong|Feed|Vote & Feedback).*"
+          visible: ".*(Save & Enter Belong|This space|Vote & Feedback).*"
           timeout: 60000
 
 - runFlow:
@@ -28,9 +28,9 @@ appId: com.belongonthespectrum.refuge.dev
       - tapOn: "I am not a member of an ICOC church"
       - tapOn: "Save & Enter Belong"
       - extendedWaitUntil:
-          visible: ".*(Feed|Vote & Feedback).*"
+          visible: ".*(This space|Vote & Feedback).*"
           timeout: 30000
 
 - extendedWaitUntil:
-    visible: ".*(Feed|Vote & Feedback|Notifications tab).*"
+    visible: ".*(This space|Vote & Feedback|Notifications tab).*"
     timeout: 45000

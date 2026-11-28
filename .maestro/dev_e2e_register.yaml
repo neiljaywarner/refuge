@@ -28,7 +28,7 @@ tags:
     below: "Confirm your password|Confirm password"
     index: 0
 - extendedWaitUntil:
-    visible: ".*(Feed|Save & Enter Belong|Check your email).*"
+    visible: ".*(This space|Save & Enter Belong|Check your email).*"
     timeout: 60000
 - runFlow:
     when:
@@ -40,5 +40,5 @@ tags:
       - tapOn: "I am not a member of an ICOC church"
       - tapOn: "Save & Enter Belong"
       - extendedWaitUntil:
-          visible: ".*\\bFeed\\b.*"
+          visible: ".*This space.*"
           timeout: 30000

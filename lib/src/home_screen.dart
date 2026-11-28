@@ -266,7 +266,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
           emoji: item.emoji,
           description: item.subtitle,
           trackedIssueNumber: item.trackedIssueNumber,
-          onBackToFeed: () => homeSubView.value = BelongHomeSubView.spaces,
+          onBackToSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
         );
       }
 
@@ -311,6 +311,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   SliverToBoxAdapter(
                     child: _BelongSubHeaderBar(
                       activeSubView: homeSubView.value,
+                      spaceTitle: getBelongSpaceInfo(selectedSpace.value).title,
                       onSelectFeed: () => homeSubView.value = BelongHomeSubView.feed,
                       onSelectSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
                       primaryColor: primaryColor,
@@ -530,6 +531,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               if (pinChrome)
                 _BelongSubHeaderBar(
                   activeSubView: homeSubView.value,
+                  spaceTitle: getBelongSpaceInfo(selectedSpace.value).title,
                   onSelectFeed: () => homeSubView.value = BelongHomeSubView.feed,
                   onSelectSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
                   primaryColor: primaryColor,
@@ -1123,6 +1125,7 @@ typedef SanctuaryHomeScreen = RefugeHomeScreen;
 class _BelongSubHeaderBar extends StatelessWidget {
   const _BelongSubHeaderBar({
     required this.activeSubView,
+    required this.spaceTitle,
     required this.onSelectFeed,
     required this.onSelectSpaces,
     required this.primaryColor,
@@ -1130,6 +1133,9 @@ class _BelongSubHeaderBar extends StatelessWidget {
   });
 
   final BelongHomeSubView activeSubView;
+
+  /// Name of the space whose posts [onSelectFeed] shows.
+  final String spaceTitle;
   final VoidCallback onSelectFeed;
   final VoidCallback onSelectSpaces;
   final Color primaryColor;
@@ -1139,6 +1145,7 @@ class _BelongSubHeaderBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isFeed = activeSubView == BelongHomeSubView.feed;
     final isSpaces = activeSubView == BelongHomeSubView.spaces;
+    final postsLabel = thisSpaceSectionLabel(spaceTitle);
 
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
@@ -1148,15 +1155,15 @@ class _BelongSubHeaderBar extends StatelessWidget {
     }
 
     final feedChip = _webSemanticsTarget(
-      label: 'Feed',
+      label: postsLabel,
       identifier: 'feed_tab',
       selected: isFeed,
       onTap: onSelectFeed,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: 48, maxWidth: 280),
         child: ChoiceChip(
           key: const Key('subnav_feed_tab'),
-          label: const Text('Feed'),
+          label: Text(postsLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
           selected: isFeed,
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           onSelected: (_) => onSelectFeed(),
@@ -1164,7 +1171,7 @@ class _BelongSubHeaderBar extends StatelessWidget {
       ),
     );
     final spacesChip = _webSemanticsTarget(
-      label: 'Spaces',
+      label: allSpacesSectionLabel,
       identifier: 'spaces_tab',
       selected: isSpaces,
       onTap: onSelectSpaces,
@@ -1172,7 +1179,7 @@ class _BelongSubHeaderBar extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         child: ChoiceChip(
           key: const Key('subnav_spaces_tab'),
-          label: const Text('Spaces'),
+          label: const Text(allSpacesSectionLabel),
           selected: isSpaces,
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           onSelected: (_) => onSelectSpaces(),

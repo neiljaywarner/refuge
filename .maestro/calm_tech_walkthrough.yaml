@@ -62,6 +62,6 @@ appId: com.belongonthespectrum.refuge.dev
 - assertVisible: ".*Refuge.*"
 
 # Read-only. Do not type a reflection or tap Publish Reflection.
-- tapOn: ".*\\bFeed\\b.*"
+- tapOn: ".*This space.*"
 - assertVisible: ".*Share an unhurried thought.*"
 - assertVisible: ".*Add Meme / GIF.*"

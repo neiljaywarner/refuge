@@ -19,8 +19,8 @@ void main() {
       expect($(find.textContaining('Calm Tech')), findsWidgets);
 
       // Verify Tab navigation
-      expect($('Feed'), findsOneWidget);
-      expect($('Spaces'), findsOneWidget);
+      expect($('This space · Prayer Sanctuary'), findsOneWidget);
+      expect($('All Spaces'), findsOneWidget);
       expect($('Vote & Feedback'), findsOneWidget);
 
       // Verify bottom navigation bar items

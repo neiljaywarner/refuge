@@ -74,8 +74,9 @@ void main() {
       await settleLargeText(tester);
 
       expect(find.text('Vote & Feedback'), findsOneWidget);
-      expect(find.text('Feed'), findsOneWidget);
-      expect(find.text('Spaces'), findsOneWidget);
+      expect(find.text('This space · Prayer Sanctuary'), findsOneWidget);
+      expect(find.text('All Spaces'), findsOneWidget);
+      expect(find.text('Feed'), findsNothing);
       expect(find.text('About'), findsOneWidget);
       final drawerScroll = find.descendant(
         of: find.byKey(const Key('large_font_home_drawer')),

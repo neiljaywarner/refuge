@@ -20,12 +20,12 @@ tags:
 - extendedWaitUntil:
     visible: ".*Vote & Feedback.*"
     timeout: 45000
-- tapOn: "Spaces"
+- tapOn: "All Spaces"
 - extendedWaitUntil:
     visible: ".*LINKS.*"
     timeout: 20000
 - assertVisible: ".*Community Guidelines.*"
-- tapOn: "Feed"
+- tapOn: "This space"
 - scrollUntilVisible:
     element:
       id: "reflection_composer"

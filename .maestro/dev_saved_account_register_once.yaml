@@ -24,7 +24,7 @@ tags:
     below: "Confirm your password|Confirm password"
     index: 0
 - extendedWaitUntil:
-    visible: ".*(Save & Enter Belong|Feed|Vote & Feedback|already exists|already in use|network error).*"
+    visible: ".*(Save & Enter Belong|This space|Vote & Feedback|already exists|already in use|network error).*"
     timeout: 90000
 - runFlow:
     when:
@@ -46,5 +46,5 @@ tags:
       - tapOn: "I am not a member of an ICOC church"
       - tapOn: "Save & Enter Belong"
       - extendedWaitUntil:
-          visible: ".*(Feed|Vote & Feedback).*"
+          visible: ".*(This space|Vote & Feedback).*"
           timeout: 30000

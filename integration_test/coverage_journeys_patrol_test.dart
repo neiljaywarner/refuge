@@ -74,7 +74,7 @@ void main() {
     expect($(const Key('subnav_spaces_tab')), findsOneWidget);
     await $(const Key('subnav_spaces_tab')).tap();
     expect($(const Key('belong_spaces_directory_list')), findsOneWidget);
-    await $('Feed').tap();
+    await $('This space · Prayer Sanctuary').tap();
 
     await $.tester.scrollUntilVisible(
       find.byKey(const Key('reflection_composer_input')),
