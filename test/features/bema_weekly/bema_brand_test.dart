@@ -66,6 +66,8 @@ void main() {
     expect(find.textContaining('BEMA Discussion Group'), findsWidgets);
     expect(find.text('Vote & Feedback'), findsNothing);
     expect(find.text('Weekly Study'), findsWidgets);
+    expect(find.textContaining('This week is BEMA 184'), findsWidgets);
+    expect(find.textContaining('This week is BEMA 183'), findsNothing);
     await expectClean('home');
   });
 

@@ -12,7 +12,13 @@ import 'package:refuge4serverpod/src/home_screen.dart';
 void main() {
   test('episode 183 keeps the links published on the episode page', () {
     const study = bemaEpisode183;
-    expect(currentBemaWeeklyStudy.episodeNumber, 183);
+    expect(currentBemaWeeklyStudy.episodeNumber, 184);
+    expect(currentBemaWeeklyStudy.title, 'Revelation — Let the Games Begin');
+    expect(
+      currentBemaWeeklyStudy.discussionVideoUrl,
+      'https://www.youtube.com/watch?v=aVsWx6MfMjc',
+    );
+    expect(weeklyDiscussionPost(currentBemaWeeklyStudy).id, 'bema-week-184');
     expect(study.title, 'Revelation — Seals from Scripture');
     expect(study.subtitle, 'The Return of the Horses');
     expect(study.listenUrl, 'https://www.bemadiscipleship.com/183');
@@ -49,22 +55,73 @@ void main() {
     final repo = LocalPostRepository(isDevMode: false);
     final first = await repo.getPosts(spaceKey: 'study');
     final second = await repo.getPosts(spaceKey: 'study');
-    expect(first.where((post) => post.id == 'bema-week-183'), hasLength(1));
-    expect(second.where((post) => post.id == 'bema-week-183'), hasLength(1));
+    expect(first.where((post) => post.id == 'bema-week-184'), hasLength(1));
+    expect(first.where((post) => post.id == 'bema-week-183'), isEmpty);
+    expect(second.where((post) => post.id == 'bema-week-184'), hasLength(1));
 
     repo.retainAuthoritativeSpace(spaceKey: 'study', cloudIds: const {}, pendingIds: const {});
-    expect(repo.findPost('bema-week-183'), isNotNull);
+    expect(repo.findPost('bema-week-184'), isNotNull);
     final kept = await repo.getPosts(spaceKey: 'study');
-    expect(kept.map((post) => post.id), contains('bema-week-183'));
+    expect(kept.map((post) => post.id), contains('bema-week-184'));
+    expect(kept.map((post) => post.id), isNot(contains('bema-week-183')));
 
     repo.absorbCloudPosts([
-      weeklyDiscussionPost(bemaEpisode183).copyWith(
+      weeklyDiscussionPost(bemaEpisode183),
+      weeklyDiscussionPost(bemaEpisode184).copyWith(
         content:
-            'Show notes: ${bemaEpisode183.showNotesUrl} Transcript: ${bemaEpisode183.transcriptUrl}',
+            'Show notes: ${bemaEpisode184.showNotesUrl} Transcript: ${bemaEpisode184.transcriptUrl}',
       ),
     ]);
-    expect(repo.findPost('bema-week-183')!.content, isNot(contains('https://')));
-    expect(repo.findPost('bema-week-183')!.content, contains('Discussion questions'));
+    expect(repo.findPost('bema-week-183'), isNull);
+    expect(repo.findPost('bema-week-184')!.content, isNot(contains('https://')));
+    expect(repo.findPost('bema-week-184')!.content, contains('Let the Games Begin'));
+  });
+
+  test('the bema feed keeps this week and drops belong-only rows', () {
+    expect(bemaKeepsFeedPost(weeklyDiscussionPost(bemaEpisode184)), isTrue);
+    expect(bemaKeepsFeedPost(weeklyDiscussionPost(bemaEpisode183)), isFalse);
+    expect(
+      bemaKeepsFeedPost(
+        Post(
+          id: 'belong-prayer',
+          authorName: 'Fellow Member',
+          spaceKey: 'prayer',
+          toneTag: '[Support]',
+          content: 'Welcome to Belong on the Spectrum',
+          timestamp: DateTime.utc(2026, 11, 28),
+          reactions: const {},
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      bemaKeepsFeedPost(
+        Post(
+          id: 'quiet-prayer',
+          authorName: 'Fellow Member',
+          spaceKey: 'prayer',
+          toneTag: '[Support]',
+          content: 'A quiet prayer for the group.',
+          timestamp: DateTime.utc(2026, 11, 28),
+          reactions: const {},
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      bemaKeepsFeedPost(
+        Post(
+          id: 'general-chat-row',
+          authorName: 'Fellow Member',
+          spaceKey: 'general_chat',
+          toneTag: '[Support]',
+          content: 'Hello from another room.',
+          timestamp: DateTime.utc(2026, 11, 28),
+          reactions: const {},
+        ),
+      ),
+      isFalse,
+    );
   });
 
   testWidgets('the This Week card fits a phone and a desktop width', (tester) async {
@@ -260,11 +317,9 @@ Apple Podcasts: https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('This week is BEMA'), findsWidgets);
+      expect(find.textContaining('This week is BEMA 184'), findsWidgets);
       expect(find.textContaining('Listen: https://'), findsNothing);
       expect(find.textContaining('BEMA 183 —'), findsNothing);
-      expect(find.byKey(const Key('bema_post_firestore-week-183_show_notes')), findsOneWidget);
-      expect(find.byKey(const Key('bema_post_firestore-week-183_listen')), findsOneWidget);
 
       final notes = tester.getSize(find.byKey(const Key('bema_card_show_notes')));
       final apple = tester.getSize(find.byKey(const Key('bema_card_apple_podcasts')));

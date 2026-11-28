@@ -153,6 +153,14 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   void absorbCloudPosts(Iterable<Post> posts) {
     var changed = false;
     for (final raw in posts) {
+      if (isStaleWeeklyDiscussionPost(raw)) {
+        final index = _store.indexWhere((existing) => existing.id == raw.id);
+        if (index != -1) {
+          _store.removeAt(index);
+          changed = true;
+        }
+        continue;
+      }
       final incoming = _withReadableWeeklyBody(raw);
       final saved = _savedPostIds.contains(incoming.id) || incoming.isSaved;
       if (saved) _savedPostIds.add(incoming.id);
@@ -356,6 +364,11 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   /// tests stay in control of their rows.
   void _ensureWeeklyDiscussion() {
     if (_suppressOrganizerStarters) return;
+    final removed = _store.where(isStaleWeeklyDiscussionPost).length;
+    if (removed > 0) {
+      _store.removeWhere(isStaleWeeklyDiscussionPost);
+      _notify();
+    }
     final post = weeklyDiscussionPost(currentBemaWeeklyStudy);
     final index = _store.indexWhere((existing) => existing.id == post.id);
     if (index == -1) {

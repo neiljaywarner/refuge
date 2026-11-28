@@ -39,10 +39,10 @@ class const BemaWeeklyStudy({
 }
 
 /// Change this line for next week's episode.
-const BemaWeeklyStudy currentBemaWeeklyStudy = bemaEpisode183;
+const BemaWeeklyStudy currentBemaWeeklyStudy = bemaEpisode184;
 
 /// Every episode the weekly post can still link, including past weeks.
-const List<BemaWeeklyStudy> kBemaWeeklyStudies = [bemaEpisode183];
+const List<BemaWeeklyStudy> kBemaWeeklyStudies = [bemaEpisode184, bemaEpisode183];
 
 /// Study record for a seeded discussion post, matched by episode number.
 BemaWeeklyStudy? weeklyStudyForPostId(String id) {
@@ -73,12 +73,76 @@ BemaWeeklyStudy? weeklyStudyForPost(Post post) {
 
 bool _cloudRowMatchesStudy(Post post, BemaWeeklyStudy study) {
   if (post.spaceKey.trim().toLowerCase() != study.spaceKey) return false;
-  if (post.authorName.trim().toLowerCase() == 'weekly study') return true;
   final content = post.content;
-  return content.contains('BEMA ${study.episodeNumber}') &&
-      content.contains(study.title) &&
-      (content.contains('Listen:') || content.contains('This week is BEMA'));
+  if (content.contains('BEMA ${study.episodeNumber}') && content.contains(study.title)) {
+    return true;
+  }
+  final namedEpisode = RegExp(r'BEMA (\d+)').firstMatch(content);
+  if (namedEpisode != null && namedEpisode.group(1) != '${study.episodeNumber}') {
+    return false;
+  }
+  return study.episodeNumber == currentBemaWeeklyStudy.episodeNumber &&
+      post.authorName.trim().toLowerCase() == 'weekly study';
 }
+
+/// True when [post] is an earlier week's auto-post. Only the current episode
+/// stays in the feed, so last week does not keep saying "This week".
+bool isStaleWeeklyDiscussionPost(Post post) =>
+    isWeeklyDiscussionPostId(post.id) && post.id != currentBemaWeeklyStudy.discussionPostId;
+
+/// Client-side BEMA feed rule. Shared Belong feeds do not use this.
+///
+/// Hides other spaces, earlier weekly posts, demo seeds, and rows whose text
+/// still names Belong. A new post in Weekly Study, Prayer, or Videos stays.
+bool bemaKeepsFeedPost(Post post) {
+  const allowed = ['study', 'prayer', 'resources_videos'];
+  if (!allowed.contains(post.spaceKey.trim().toLowerCase())) return false;
+  if (isStaleWeeklyDiscussionPost(post)) return false;
+  final matched = weeklyStudyForPost(post);
+  if (matched != null && matched.episodeNumber != currentBemaWeeklyStudy.episodeNumber) {
+    return false;
+  }
+  if (post.isDemo) return false;
+  final blob = '${post.authorName}\n${post.content}\n${post.toneTag}'.toLowerCase();
+  const blocked = ['belong', 'refuge', 'autistic', 'calm tech'];
+  for (final word in blocked) {
+    if (blob.contains(word)) return false;
+  }
+  return true;
+}
+
+/// BEMA 184, verified 28 Nov 2026 from https://www.bemadiscipleship.com/184.
+///
+/// Show notes are the episode page. The page has no presentation PDF. The
+/// Apple Podcasts control opens the show, not an episode id. Subtitle is the
+/// page description "The Olympic Format".
+const BemaWeeklyStudy bemaEpisode184 = BemaWeeklyStudy(
+  episodeNumber: 184,
+  title: 'Revelation — Let the Games Begin',
+  subtitle: 'The Olympic Format',
+  publishedLabel: '3 September 2020',
+  durationLabel: '28 min',
+  gatheringLabel: 'Sundays, 7:30 PM CT',
+  listenUrl: 'https://www.bemadiscipleship.com/184',
+  showNotesUrl: 'https://www.bemadiscipleship.com/184',
+  transcriptUrl: 'https://docs.google.com/document/d/e/2PACX-1vSryhq5gxCQ9SpkgWMODu3h00arXASl18huJTnq7UQfkC6dHjr8DqWtZ4xQN_rvoUFxcYblzYTBA_XA/pub',
+  discussionVideoUrl: 'https://www.youtube.com/watch?v=aVsWx6MfMjc',
+  applePodcastsUrl: 'https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115183',
+  followsEpisodeNumber: 183,
+  followsTitle: 'Revelation — Seals from Scripture',
+  followsUrl: 'https://www.bemadiscipleship.com/183',
+  callRoom: 'bema-weekly',
+  spaceKey: 'study',
+  standardQuestions: [
+    'What are the problems I see in this story? What sticks out to me?',
+    'Is there anything that radically changes by viewing this with eastern eyes?',
+    'What new truth did I learn in this podcast?',
+  ],
+  episodeQuestions: [
+    'The episode uses the ancient Olympic Games as the cultural picture setting up John\'s Apocalypse. What stood out in that picture?',
+    'The conversation wrestles with John\'s intent for the letter of Revelation. What do you think he wanted the readers to do with it?',
+  ],
+);
 
 /// BEMA 183, verified 22 Nov 2026 from https://www.bemadiscipleship.com/183.
 ///
@@ -141,7 +205,7 @@ Post weeklyDiscussionPost(BemaWeeklyStudy study) => Post(
   spaceKey: study.spaceKey,
   toneTag: '[Question]',
   content: weeklyDiscussionBody(study),
-  timestamp: DateTime.utc(2026, 11, 22, 15),
+  timestamp: DateTime.utc(2026, 11, 29, 15),
   reactions: const {},
   isDemo: false,
 );

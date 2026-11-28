@@ -353,7 +353,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               }
 
               final allPosts = postsSnapshot.data!;
-              final posts = FeedQuery.apply(
+              final queried = FeedQuery.apply(
                 posts: allPosts,
                 toneFilter: activeFilter.value,
                 sort: activeSort.value,
@@ -366,6 +366,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   tagline: profile.tagline,
                 ),
               );
+              final posts = brand.isBema ? queried.where(bemaKeepsFeedPost).toList() : queried;
 
               final showInlineComposer =
                   (kIsWeb || !isDesktop) &&
