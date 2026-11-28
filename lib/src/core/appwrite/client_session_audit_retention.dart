@@ -307,7 +307,9 @@ String _text(Object? value) {
   return trimmed.isEmpty ? 'unknown' : trimmed;
 }
 
-final _ipv4InText = RegExp(r'\b(?:\d{1,3}\.){3}\d{1,3}\b');
+/// Digit edges only, not `\b`. Underscore and letters are word characters in
+/// Dart, so `peer_203.0.113.7` would miss a word-boundary pattern.
+final _ipv4InText = RegExp(r'(?<!\d)(?:\d{1,3}\.){3}\d{1,3}(?!\d)');
 
 /// True for an IPv4 or IPv6 address, including one embedded in other text.
 /// Only used for the free-text `city` field. App versions can look like
