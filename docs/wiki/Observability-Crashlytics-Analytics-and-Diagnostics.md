@@ -8,7 +8,7 @@
 
 ---
 
-For a non-technical overview of **all** analytics (Firebase journeys plus the Appwrite session audit, privacy, and where the data lives), see [Analytics: what we measure and why](Analytics-Overview.md). This page stays on crash reporting, Firebase events, and local diagnostics.
+For a non-technical overview of **all** analytics (Firebase journeys plus the Appwrite session audit, privacy, and where the data lives), see [Analytics: what we measure and why](https://github.com/neiljaywarner/refuge/wiki/Analytics-Overview) ([source](https://github.com/neiljaywarner/refuge/blob/main/docs/wiki/Analytics-Overview.md)). This page stays on crash reporting, Firebase events, and local diagnostics.
 
 ## 💡 Why Dual / Triple Observability Matters
 When deploying a community application for autistic and neurodivergent adults, **reliability and calm responsiveness are paramount**:

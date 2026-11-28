@@ -4,7 +4,7 @@
 > **Issue**: [#781](https://github.com/neiljaywarner/refuge/issues/781)
 > **Related**: [Backend migration strategy](Backend-Migration-Strategy-Appwrite-Firebase) · [Observability](Observability-Crashlytics-Analytics-and-Diagnostics)
 
-For the plain-English picture of what Belong measures, why, the privacy stance, and how this audit fits next to Firebase analytics, start at [Analytics: what we measure and why](Analytics-Overview.md). This page is the operator runbook.
+For the plain-English picture of what Belong measures, why, the privacy stance, and how this audit fits next to Firebase analytics, start at [Analytics: what we measure and why](https://github.com/neiljaywarner/refuge/wiki/Analytics-Overview) ([source](https://github.com/neiljaywarner/refuge/blob/main/docs/wiki/Analytics-Overview.md)). This page is the operator runbook.
 
 ## Client heartbeats do not keep Free alive
 
