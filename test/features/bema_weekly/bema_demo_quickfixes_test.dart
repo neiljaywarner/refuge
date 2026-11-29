@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/core/build/build_identity.dart';
@@ -6,6 +7,7 @@ import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/features/about/presentation/about_build_stamp.dart';
 import 'package:refuge4serverpod/src/features/about/presentation/about_refuge_dialog.dart';
 import 'package:refuge4serverpod/src/features/bema_weekly/bema_this_week_card.dart';
+import 'package:refuge4serverpod/src/features/bema_weekly/bema_weekly_post_body.dart';
 import 'package:refuge4serverpod/src/features/fellowship_spaces/domain/fellowship_space.dart';
 import 'package:refuge4serverpod/src/features/group_call/presentation/group_call_lobby.dart';
 import 'package:refuge4serverpod/src/features/notifications/domain/direct_message_push_policy.dart';
@@ -141,9 +143,7 @@ void main() {
             child: MaterialApp(
               home: Scaffold(
                 body: ListView(
-                  children: [
-                    ReflectionCard(post: post, isContrast: false, onAddReaction: (_) {}),
-                  ],
+                  children: [ReflectionCard(post: post, isContrast: false, onAddReaction: (_) {})],
                 ),
               ),
             ),
@@ -157,6 +157,43 @@ void main() {
     expect(find.byKey(transcript), findsNothing);
     await pumpAt(2);
     expect(find.byKey(transcript), findsOneWidget);
+  });
+
+  testWidgets('the weekly post is announced once', (tester) async {
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: BemaWeeklyPostBody(
+                study: bemaEpisode184,
+                postId: 'bema-week-184',
+                isContrast: false,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // The test binding still publishes semantics on this owner.
+    // ignore: deprecated_member_use
+    final root = tester.binding.pipelineOwner.semanticsOwner?.rootSemanticsNode;
+      var mentions = 0;
+      void visit(SemanticsNode node) {
+        if (node.label.contains('This week is BEMA 184')) mentions++;
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(root!);
+      expect(mentions, 1);
+      expect(find.textContaining('This week is BEMA 184'), findsOneWidget);
+    } finally {
+      handle.dispose();
+    }
   });
 
   test('bema dev starts with an empty bell', () {
@@ -196,6 +233,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No notifications yet'), findsOneWidget);
+    expect(find.text('Mark all read'), findsNothing);
+    expect(find.textContaining('delivered gently'), findsNothing);
     expect(find.byKey(const Key('notification-preferences-button')), findsNothing);
     for (final snippet in _belongNotificationSnippets) {
       expect(find.textContaining(snippet), findsNothing, reason: snippet);
@@ -234,6 +273,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No messages yet'), findsOneWidget);
+    expect(find.textContaining('0 conversation'), findsNothing);
+    expect(find.text('Conversations'), findsOneWidget);
     for (final snippet in _belongMessageSnippets) {
       expect(find.textContaining(snippet), findsNothing, reason: snippet);
     }

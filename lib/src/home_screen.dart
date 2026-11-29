@@ -17,7 +17,6 @@ import 'features/admin/presentation/account_paused_banner.dart';
 import 'features/about/presentation/about_refuge_dialog.dart';
 import 'features/auth/presentation/simple_auth.dart';
 import 'features/bema_weekly/bema_this_week_card.dart';
-import 'features/bema_weekly/bema_weekly_source_links.dart';
 import 'features/bema_weekly/bema_weekly_study.dart';
 import 'features/group_call/presentation/group_call_flow.dart';
 import 'features/auth/presentation/unverified_email_banner.dart';
@@ -871,7 +870,9 @@ class RefugeHomeScreen extends HookConsumerWidget {
               key: const Key('home_high_contrast_toggle_button'),
               tooltip: brand.isBema ? (isContrast ? 'Standard contrast' : 'High contrast') : '',
               icon: Icon(
-                isContrast ? Icons.contrast_rounded : Icons.circle_outlined,
+                brand.isBema
+                    ? Icons.contrast
+                    : (isContrast ? Icons.contrast_rounded : Icons.circle_outlined),
                 color: isContrast ? Colors.yellow : null,
                 size: 20,
               ),
@@ -1497,49 +1498,16 @@ class _BemaEmptyRoom extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = Theme.of(context).colorScheme.onSurface;
-    final resources = spaceKey == 'resources_videos';
-    final title = resources ? 'Nothing here yet' : 'Nothing in this room yet';
-    final hint = resources
-        ? 'This week’s episode and discussion video are below.'
-        : signedIn
-        ? 'A post in this room will show up here.'
-        : 'Sign in when you want to post in this room.';
-    return Column(
+    final message = switch (spaceKey) {
+      'resources_videos' => 'Nothing here yet. This week’s episode is on the card above.',
+      _ when signedIn => 'Nothing in this room yet. A post here will show up in this list.',
+      _ => 'Nothing in this room yet. Sign in when you want to post.',
+    };
+    return Text(
+      message,
       key: const Key('empty_reflections_placeholder'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 22, height: 1.3, fontWeight: FontWeight.w700, color: ink),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          hint,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16, height: 1.4, color: ink.withValues(alpha: 0.85)),
-        ),
-        if (resources) ...[
-          const SizedBox(height: 16),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton(
-                key: const Key('bema_resources_listen'),
-                onPressed: () => openBemaLink(currentBemaWeeklyStudy.listenUrl),
-                child: const Text('Listen & show notes'),
-              ),
-              OutlinedButton(
-                key: const Key('bema_resources_video'),
-                onPressed: () => openBemaLink(currentBemaWeeklyStudy.discussionVideoUrl),
-                child: const Text('Discussion video'),
-              ),
-            ],
-          ),
-        ],
-      ],
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 18, height: 1.4, fontWeight: FontWeight.w600, color: ink),
     );
   }
 }

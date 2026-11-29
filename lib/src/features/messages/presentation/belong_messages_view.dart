@@ -374,24 +374,27 @@ class BelongMessagesView extends HookConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: brand.isBema ? 16 : null,
                       fontWeight: FontWeight.bold,
-                      color: Colors.grey.shade600,
+                      color: brand.isBema ? theme.colorScheme.onSurface : Colors.grey.shade600,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    '${filteredThreads.length} conversation${filteredThreads.length == 1 ? '' : 's'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 11,
-                      color: Colors.grey.shade500,
+                if (!(brand.isBema && filteredThreads.isEmpty)) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${filteredThreads.length} conversation${filteredThreads.length == 1 ? '' : 's'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: brand.isBema ? 16 : 11,
+                        color: brand.isBema ? theme.colorScheme.onSurface : Colors.grey.shade500,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
