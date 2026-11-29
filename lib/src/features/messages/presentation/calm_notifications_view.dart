@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../branding/presentation/brand_config_provider.dart';
 import '../../messages/data/direct_message_providers.dart';
 import '../../navigation/presentation/belong_bottom_nav_bar.dart';
 import '../../notifications/data/notification_sync_service.dart';
@@ -25,11 +26,16 @@ class CalmNotificationsView extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
+    final brand = ref.watch(communityBrandConfigProvider);
     final currentMode = ref.watch(sensoryThemeModeProvider);
     final isContrast = currentMode == SensoryMode.contrast;
 
     final activeFilter = ref.watch(notificationActiveFilterProvider);
     final notifications = ref.watch(filteredNotificationsProvider);
+    final keptNotifications = notificationsForBrand(
+      notifications: ref.watch(belongNotificationsProvider),
+      bema: brand.isBema,
+    );
     final unreadCount = ref.watch(unreadNotificationsCountProvider);
     final profile = ref.watch(currentUserProfileProvider);
     final mailbox = ref.watch(directMessageMailboxProvider);
@@ -62,110 +68,116 @@ class CalmNotificationsView extends HookConsumerWidget {
               )
             : null,
         actions: [
-          // Checkbox in upper right to mark all as read (greyed out if unreadCount == 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Checkbox(
-                  key: const Key('mark_all_read_checkbox'),
-                  value: unreadCount == 0,
-                  activeColor: isContrast ? Colors.yellow : primary,
-                  checkColor: isContrast ? Colors.black : Colors.white,
-                  onChanged: unreadCount == 0
-                      ? null
-                      : (_) => ref.read(notificationSyncServiceProvider).syncMarkAllAsRead(),
-                ),
-                InkWell(
-                  key: const Key('mark_all_notifications_as_read_button'),
-                  borderRadius: BorderRadius.circular(4),
-                  onTap: unreadCount == 0
-                      ? null
-                      : () => ref.read(notificationSyncServiceProvider).syncMarkAllAsRead(),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 6.0),
-                    child: Text(
-                      'Mark all read',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: unreadCount == 0
-                            ? (isContrast ? Colors.white38 : theme.disabledColor)
-                            : (isContrast ? Colors.yellow : primary),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Semantics(
-            button: true,
-            identifier: 'notification-preferences-button',
-            label: 'Calm Notification Preferences',
-            child: IconButton(
-              key: const Key('notification-preferences-button'),
-              icon: const Icon(Icons.tune_rounded),
-              tooltip: 'Calm Notification Preferences',
-              onPressed: () => CalmNotificationPreferencesSheet.show(context),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Gentle banner
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: isContrast
-                    ? Colors.black
-                    : (theme.brightness == Brightness.dark
-                          ? const Color(0xFF202723)
-                          : const Color(0xFFF3F7F5)),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isContrast
-                      ? Colors.white
-                      : (theme.brightness == Brightness.dark
-                            ? const Color(0xFF3E5446)
-                            : const Color(0xFFDCECE4)),
-                ),
-              ),
+          // Checkbox in upper right to mark all as read (greyed out if unreadCount == 0).
+          // An empty Bema inbox has nothing to mark, so the control stays off the bar.
+          if (!(brand.isBema && keptNotifications.isEmpty))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.notifications_paused_outlined,
-                    color: isContrast
-                        ? Colors.yellow
-                        : (theme.brightness == Brightness.dark
-                              ? const Color(0xFF8CD4A2)
-                              : const Color(0xFF2E6B56)),
-                    size: 18,
+                  Checkbox(
+                    key: const Key('mark_all_read_checkbox'),
+                    value: unreadCount == 0,
+                    activeColor: isContrast ? Colors.yellow : primary,
+                    checkColor: isContrast ? Colors.black : Colors.white,
+                    onChanged: unreadCount == 0
+                        ? null
+                        : (_) => ref.read(notificationSyncServiceProvider).syncMarkAllAsRead(),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      profile.isSignedIn
-                          ? 'All notifications are delivered gently without intrusive sound alerts.'
-                          : 'Demo Mode · Showing sample interactions. Sign in to receive personal notifications.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: isContrast
-                            ? Colors.white
-                            : (theme.brightness == Brightness.dark
-                                  ? const Color(0xFFE2E8F0)
-                                  : const Color(0xFF1E4638)),
-                        fontSize: 11,
+                  InkWell(
+                    key: const Key('mark_all_notifications_as_read_button'),
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: unreadCount == 0
+                        ? null
+                        : () => ref.read(notificationSyncServiceProvider).syncMarkAllAsRead(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 6.0),
+                      child: Text(
+                        'Mark all read',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: unreadCount == 0
+                              ? (isContrast ? Colors.white38 : theme.disabledColor)
+                              : (isContrast ? Colors.yellow : primary),
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+          if (!brand.isBema)
+            Semantics(
+              button: true,
+              identifier: 'notification-preferences-button',
+              label: 'Calm Notification Preferences',
+              child: IconButton(
+                key: const Key('notification-preferences-button'),
+                icon: const Icon(Icons.tune_rounded),
+                tooltip: 'Calm Notification Preferences',
+                onPressed: () => CalmNotificationPreferencesSheet.show(context),
+              ),
+            ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (!brand.isBema)
+            // Gentle banner
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isContrast
+                      ? Colors.black
+                      : (theme.brightness == Brightness.dark
+                            ? const Color(0xFF202723)
+                            : const Color(0xFFF3F7F5)),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isContrast
+                        ? Colors.white
+                        : (theme.brightness == Brightness.dark
+                              ? const Color(0xFF3E5446)
+                              : const Color(0xFFDCECE4)),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.notifications_paused_outlined,
+                      color: isContrast
+                          ? Colors.yellow
+                          : (theme.brightness == Brightness.dark
+                                ? const Color(0xFF8CD4A2)
+                                : const Color(0xFF2E6B56)),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        profile.isSignedIn
+                            ? 'All notifications are delivered gently without intrusive sound alerts.'
+                            : brand.isBema
+                            ? 'Sign in to see notifications for this group.'
+                            : 'Demo Mode · Showing sample interactions. Sign in to receive personal notifications.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: isContrast
+                              ? Colors.white
+                              : (theme.brightness == Brightness.dark
+                                    ? const Color(0xFFE2E8F0)
+                                    : const Color(0xFF1E4638)),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
           // Filter Chips Row: Inbox, Mentions, Threads, Following
           SingleChildScrollView(
@@ -203,14 +215,27 @@ class CalmNotificationsView extends HookConsumerWidget {
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(32.0),
-                      child: Text(
-                        'No notifications in ${activeFilter.label.toLowerCase()} right now.',
-                        key: const Key('empty_notifications_placeholder'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.6),
-                        ),
-                      ),
+                      child: brand.isBema && keptNotifications.isEmpty
+                          ? Text(
+                              'No notifications yet\nThey show up here when someone writes to you.',
+                              key: const Key('empty_notifications_placeholder'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 20,
+                                height: 1.35,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            )
+                          : Text(
+                              'No notifications in ${activeFilter.label.toLowerCase()} right now.',
+                              key: const Key('empty_notifications_placeholder'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.6),
+                              ),
+                            ),
                     ),
                   )
                 : ListView.separated(

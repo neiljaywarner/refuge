@@ -1,3 +1,6 @@
+/// The Bema demo does not send direct-message push. Belong still does.
+bool directMessagePushEnabledForBrand({required bool bema}) => !bema;
+
 /// Whether an opted-in device should get an OS notification for a new direct message.
 ///
 /// Push is off until the member turns it on in Settings. A muted schedule

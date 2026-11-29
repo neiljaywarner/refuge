@@ -3,6 +3,11 @@ import 'package:refuge4serverpod/src/features/notifications/data/direct_message_
 import 'package:refuge4serverpod/src/features/notifications/domain/direct_message_push_policy.dart';
 
 void main() {
+  test('the bema brand does not call the push function', () {
+    expect(directMessagePushEnabledForBrand(bema: true), isFalse);
+    expect(directMessagePushEnabledForBrand(bema: false), isTrue);
+  });
+
   test('a turned-off or muted member does not get a push', () {
     expect(
       shouldSendDirectMessagePush(
