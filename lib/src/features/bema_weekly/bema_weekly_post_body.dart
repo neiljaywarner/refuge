@@ -14,19 +14,26 @@ class BemaWeeklyPostBody extends StatelessWidget {
     required this.study,
     required this.postId,
     required this.isContrast,
+    this.showLinks = true,
   });
 
   final BemaWeeklyStudy study;
   final String postId;
   final bool isContrast;
 
+  /// The This Week card already has the links. The pinned post hides them.
+  final bool showLinks;
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final ink = isContrast || dark ? Colors.white : const Color(0xFF14211C);
     final intro = TextStyle(color: ink, fontSize: 16, height: 1.4, fontWeight: FontWeight.w600);
-    return Semantics(
+    final prose = Semantics(
       container: true,
+      // The visible lines say the same words as this label. Exclude them so
+      // a screen reader announces the weekly post once.
+      excludeSemantics: true,
       label: weeklyDiscussionBody(study),
       child: Column(
         crossAxisAlignment: .start,
@@ -43,8 +50,6 @@ class BemaWeeklyPostBody extends StatelessWidget {
             style: intro.copyWith(fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 10),
-          BemaWeeklySourceLinks(study: study, idPrefix: 'bema_post_$postId', foregroundColor: ink),
-          const SizedBox(height: 12),
           Text('Discussion questions', style: intro.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           for (var i = 0; i < study.questions.length; i++) ...[
@@ -56,6 +61,15 @@ class BemaWeeklyPostBody extends StatelessWidget {
           ],
         ],
       ),
+    );
+    if (!showLinks) return prose;
+    return Column(
+      crossAxisAlignment: .start,
+      children: [
+        prose,
+        const SizedBox(height: 12),
+        BemaWeeklySourceLinks(study: study, idPrefix: 'bema_post_$postId', foregroundColor: ink),
+      ],
     );
   }
 }

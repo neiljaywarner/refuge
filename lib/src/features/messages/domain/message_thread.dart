@@ -181,3 +181,27 @@ class MessageThread {
     ];
   }
 }
+
+const Set<String> _belongSeedThreadIds = {
+  'thread-welcome',
+  'thread-board-games',
+  'thread-quiet-cowork',
+};
+
+/// True for the Belong demo chats (welcome thread, game night, co-presence).
+///
+/// Identified by [MessageThread.isSample] or the known demo thread ids, not
+/// by message text — a real reply can say "belong" (#1035 CodeRabbit).
+bool isBelongSeedThread(MessageThread thread) {
+  if (thread.isSample) return true;
+  return _belongSeedThreadIds.contains(thread.id);
+}
+
+/// Drops Belong demo chats when [bema] is true. Other brands keep [threads].
+List<MessageThread> threadsForBrand({required List<MessageThread> threads, required bool bema}) {
+  if (!bema) return threads;
+  return [
+    for (final thread in threads)
+      if (!isBelongSeedThread(thread)) thread,
+  ];
+}

@@ -68,6 +68,8 @@ void main() {
     expect(find.text('Weekly Study'), findsWidgets);
     expect(find.textContaining('This week is BEMA 184'), findsWidgets);
     expect(find.textContaining('This week is BEMA 183'), findsNothing);
+    expect(find.byTooltip('Sensory Themes'), findsNothing);
+    expect(find.byKey(const Key('bema_weekly_gathering_date')), findsOneWidget);
     await expectClean('home');
   });
 

@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/config/app_flavor.dart';
+import '../../branding/presentation/brand_config_provider.dart';
 import '../../../core/presentation/system_insets.dart';
 import '../../notifications/presentation/notifications_controller.dart';
 import '../data/direct_message_mailbox.dart';
@@ -39,8 +40,9 @@ class BelongMessagesView extends HookConsumerWidget {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
     final flavor = ref.watch(appFlavorProvider);
+    final brand = ref.watch(communityBrandConfigProvider);
     final includeSamples = ref.watch(messageRecipientIncludeSamplesProvider);
-    final allowSamples = includeSamples && !flavor.isProduction;
+    final allowSamples = includeSamples && !flavor.isProduction && !brand.isBema;
 
     final baseThreads =
         initialThreads ?? (allowSamples ? MessageThread.sampleThreads() : const <MessageThread>[]);
@@ -112,7 +114,7 @@ class BelongMessagesView extends HookConsumerWidget {
     final replyController = useTextEditingController();
 
     // Filter threads by search query across sender name, group name, subject, and preview
-    final filteredThreads = threads.value.where((t) {
+    final filteredThreads = threadsForBrand(threads: threads.value, bema: brand.isBema).where((t) {
       final q = searchQuery.value.trim().toLowerCase();
       if (q.isEmpty) return true;
       final nameMatch =
@@ -322,43 +324,44 @@ class BelongMessagesView extends HookConsumerWidget {
             ),
           ),
 
-          // Calm Digest Banner
-          Container(
-            margin: const .fromLTRB(14, 6, 14, 6),
-            padding: const .symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: theme.brightness == Brightness.dark
-                  ? theme.colorScheme.surfaceContainerHighest
-                  : const Color(0xFFF3F7F5),
-              borderRadius: .circular(10),
-              border: Border.all(
+          if (!brand.isBema)
+            // Calm Digest Banner
+            Container(
+              margin: const .fromLTRB(14, 6, 14, 6),
+              padding: const .symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
                 color: theme.brightness == Brightness.dark
-                    ? theme.dividerColor
-                    : const Color(0xFFDCECE4),
+                    ? theme.colorScheme.surfaceContainerHighest
+                    : const Color(0xFFF3F7F5),
+                borderRadius: .circular(10),
+                border: Border.all(
+                  color: theme.brightness == Brightness.dark
+                      ? theme.dividerColor
+                      : const Color(0xFFDCECE4),
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.spa_outlined, color: theme.colorScheme.primary, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Calm Batched Digest is ${calmDigestEnabled.value ? "Active (quiet daily summary)" : "Disabled (realtime alerts)"}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurface,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+              child: Row(
+                children: [
+                  Icon(Icons.spa_outlined, color: theme.colorScheme.primary, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Calm Batched Digest is ${calmDigestEnabled.value ? "Active (quiet daily summary)" : "Disabled (realtime alerts)"}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurface,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-                Switch.adaptive(
-                  value: calmDigestEnabled.value,
-                  activeTrackColor: theme.colorScheme.primary,
-                  onChanged: (val) => calmDigestEnabled.value = val,
-                ),
-              ],
+                  Switch.adaptive(
+                    value: calmDigestEnabled.value,
+                    activeTrackColor: theme.colorScheme.primary,
+                    onChanged: (val) => calmDigestEnabled.value = val,
+                  ),
+                ],
+              ),
             ),
-          ),
 
           // Conversation List Header
           Padding(
@@ -371,24 +374,27 @@ class BelongMessagesView extends HookConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: brand.isBema ? 16 : null,
                       fontWeight: FontWeight.bold,
-                      color: Colors.grey.shade600,
+                      color: brand.isBema ? theme.colorScheme.onSurface : Colors.grey.shade600,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    '${filteredThreads.length} conversation${filteredThreads.length == 1 ? '' : 's'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 11,
-                      color: Colors.grey.shade500,
+                if (!(brand.isBema && filteredThreads.isEmpty)) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${filteredThreads.length} conversation${filteredThreads.length == 1 ? '' : 's'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: brand.isBema ? 16 : 11,
+                        color: brand.isBema ? theme.colorScheme.onSurface : Colors.grey.shade500,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -402,10 +408,21 @@ class BelongMessagesView extends HookConsumerWidget {
                       child: Text(
                         searchQuery.value.isNotEmpty
                             ? 'No messages matching "${searchQuery.value}".'
+                            : brand.isBema
+                            ? 'No messages yet\nStart one with the button above when you are ready.'
                             : 'No conversations yet.\nTap the message icon above to start one.',
                         key: const Key('empty_messages_placeholder'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(
+                          fontSize: brand.isBema && searchQuery.value.isEmpty ? 20 : 12,
+                          height: 1.35,
+                          fontWeight: brand.isBema && searchQuery.value.isEmpty
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                          color: brand.isBema && searchQuery.value.isEmpty
+                              ? theme.colorScheme.onSurface
+                              : Colors.grey.shade600,
+                        ),
                       ),
                     ),
                   )

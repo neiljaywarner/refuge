@@ -381,6 +381,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                       study: currentBemaWeeklyStudy,
                       primaryColor: primaryColor,
                       isContrast: isContrast,
+                      showCalendarDate: brand.isBema,
                       onJoinCall: () => openGroupCallLobby(
                         context: context,
                         displayName: profile.displayName,
@@ -431,6 +432,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                     ),
                   ),
                 if (!largeFont &&
+                    !brand.isBema &&
                     quietDigestSnapshot.hasData &&
                     quietDigestSnapshot.data != null &&
                     quietDigestSnapshot.data!.isNotEmpty)
@@ -496,15 +498,25 @@ class RefugeHomeScreen extends HookConsumerWidget {
                             ),
                           )
                         : Center(
-                            child: Text(
-                              profile.isSignedIn ? 'No community reflections yet in this space.' : 'Space is quiet right now.\nBe the first to share an unhurried thought.',
-                              key: const Key('empty_reflections_placeholder'),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context).textTheme.bodySmall?.color
-                                    ?.withValues(alpha: 0.6),
-                              ),
+                            child: Padding(
+                              padding: const .symmetric(horizontal: 28),
+                              child: brand.isBema
+                                  ? _BemaEmptyRoom(
+                                      spaceKey: selectedSpace.value,
+                                      signedIn: profile.isSignedIn,
+                                    )
+                                  : Text(
+                                      profile.isSignedIn
+                                          ? 'No community reflections yet in this space.'
+                                          : 'Space is quiet right now.\nBe the first to share an unhurried thought.',
+                                      key: const Key('empty_reflections_placeholder'),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(context).textTheme.bodySmall?.color
+                                            ?.withValues(alpha: 0.6),
+                                      ),
+                                    ),
                             ),
                           ),
                   ),
@@ -636,7 +648,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               showWelcome: remoteConfig.bannerEnabled,
               welcomeTitle: remoteConfig.welcomeTitle,
               welcomeMessage: remoteConfig.welcomeMessage,
-              gatheringSummary: quietDigestSnapshot.data,
+              gatheringSummary: brand.isBema ? null : quietDigestSnapshot.data,
               onSelectFeed: () {
                 activeBottomTab.value = BelongBottomTab.home;
                 homeSubView.value = BelongHomeSubView.feed;
@@ -847,14 +859,20 @@ class RefugeHomeScreen extends HookConsumerWidget {
         ),
         actions: [
           Semantics(
-            // The name stays here without a tooltip. A tooltip hit region was
-            // remaining over Vote & Feedback after the pointer passed this icon.
-            label: isContrast ? 'Switch to Sage Theme' : 'Switch to High Contrast',
+            // The name stays here without a tooltip on Belong. A tooltip hit
+            // region was remaining over Vote & Feedback after the pointer
+            // passed this icon. Bema has no Vote button, so the tooltip is safe.
+            label: brand.isBema
+                ? (isContrast ? 'Standard contrast' : 'High contrast')
+                : (isContrast ? 'Switch to Sage Theme' : 'Switch to High Contrast'),
             excludeSemantics: true,
             child: IconButton(
               key: const Key('home_high_contrast_toggle_button'),
+              tooltip: brand.isBema ? (isContrast ? 'Standard contrast' : 'High contrast') : '',
               icon: Icon(
-                isContrast ? Icons.contrast_rounded : Icons.circle_outlined,
+                brand.isBema
+                    ? Icons.contrast
+                    : (isContrast ? Icons.contrast_rounded : Icons.circle_outlined),
                 color: isContrast ? Colors.yellow : null,
                 size: 20,
               ),
@@ -867,27 +885,32 @@ class RefugeHomeScreen extends HookConsumerWidget {
               },
             ),
           ),
-          Semantics(
-            identifier: 'sensory_theme_toggle_button',
-            child: PopupMenuButton<SensoryMode>(
-              tooltip: 'Sensory Themes',
-              icon: const Icon(Icons.brightness_6_rounded, size: 20),
-              onSelected: setSensoryMode,
-              itemBuilder: (context) => [
-                _sensoryThemeMenuItem(mode: SensoryMode.clean, emoji: '☀️', label: 'Clean'),
-                _sensoryThemeMenuItem(mode: SensoryMode.sage, emoji: '🌿', label: 'Sage'),
-                _sensoryThemeMenuItem(mode: SensoryMode.charcoal, emoji: '🌙', label: 'Dark'),
-                _sensoryThemeMenuItem(mode: SensoryMode.contrast, emoji: '👁️', label: 'Contrast'),
-              ],
+          if (!brand.isBema)
+            Semantics(
+              identifier: 'sensory_theme_toggle_button',
+              child: PopupMenuButton<SensoryMode>(
+                tooltip: 'Sensory Themes',
+                icon: const Icon(Icons.brightness_6_rounded, size: 20),
+                onSelected: setSensoryMode,
+                itemBuilder: (context) => [
+                  _sensoryThemeMenuItem(mode: SensoryMode.clean, emoji: '☀️', label: 'Clean'),
+                  _sensoryThemeMenuItem(mode: SensoryMode.sage, emoji: '🌿', label: 'Sage'),
+                  _sensoryThemeMenuItem(mode: SensoryMode.charcoal, emoji: '🌙', label: 'Dark'),
+                  _sensoryThemeMenuItem(
+                    mode: SensoryMode.contrast,
+                    emoji: '👁️',
+                    label: 'Contrast',
+                  ),
+                ],
+              ),
             ),
-          ),
           // About moves into the home menu at large text. The icon plus the
           // menu button overflow a phone-width bar by a pixel or two.
           if (!largeFont)
             Semantics(
               identifier: 'about_belong_info_button',
               child: IconButton(
-                tooltip: kIsWeb ? '' : (brand.isBema ? 'About this group' : 'About Belong'),
+                tooltip: brand.isBema ? 'About this group' : (kIsWeb ? '' : 'About Belong'),
                 icon: const Icon(Icons.info_outline_rounded, size: 18),
                 visualDensity: VisualDensity.compact,
                 onPressed: openAbout,
@@ -1464,4 +1487,27 @@ class _BannedSessionLockoutState extends ConsumerState<_BannedSessionLockout> {
 
   @override
   Widget build(BuildContext context) => const AccountPausedLockout();
+}
+
+class _BemaEmptyRoom extends StatelessWidget {
+  const _BemaEmptyRoom({required this.spaceKey, required this.signedIn});
+
+  final String spaceKey;
+  final bool signedIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final message = switch (spaceKey) {
+      'resources_videos' => 'Nothing here yet. This week’s episode is on the card above.',
+      _ when signedIn => 'Nothing in this room yet. A post here will show up in this list.',
+      _ => 'Nothing in this room yet. Sign in when you want to post.',
+    };
+    return Text(
+      message,
+      key: const Key('empty_reflections_placeholder'),
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 18, height: 1.4, fontWeight: FontWeight.w600, color: ink),
+    );
+  }
 }

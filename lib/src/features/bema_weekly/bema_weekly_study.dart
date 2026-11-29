@@ -44,6 +44,76 @@ const BemaWeeklyStudy currentBemaWeeklyStudy = bemaEpisode184;
 /// Every episode the weekly post can still link, including past weeks.
 const List<BemaWeeklyStudy> kBemaWeeklyStudies = [bemaEpisode184, bemaEpisode183];
 
+/// Upcoming Sunday gathering in America/Chicago, for example
+/// `Sunday, Nov 29, 7:30 PM CT`.
+///
+/// [BemaWeeklyStudy.gatheringLabel] stays the recurring "Sundays, 7:30 PM CT"
+/// line. This names the next calendar date, and moves to the following Sunday
+/// after 7:30 PM Central.
+String bemaNextGatheringLabel(DateTime now) {
+  final meeting = _nextSundayEveningChicago(now.toUtc());
+  const months = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return 'Sunday, ${months[meeting.month - 1]} ${meeting.day}, 7:30 PM CT';
+}
+
+/// Wall-clock Sunday 7:30 PM in Chicago, stored as UTC calendar fields.
+DateTime _nextSundayEveningChicago(DateTime utc) {
+  final wall = _chicagoWallClock(utc);
+  final daysSinceSunday = wall.weekday % 7;
+  final thisSunday = DateTime.utc(
+    wall.year,
+    wall.month,
+    wall.day,
+  ).subtract(Duration(days: daysSinceSunday));
+  var meeting = DateTime.utc(thisSunday.year, thisSunday.month, thisSunday.day, 19, 30);
+  if (wall.isAfter(meeting)) {
+    meeting = meeting.add(const Duration(days: 7));
+  }
+  return meeting;
+}
+
+DateTime _chicagoWallClock(DateTime utc) {
+  final shifted = utc.add(_chicagoOffset(utc));
+  return DateTime.utc(
+    shifted.year,
+    shifted.month,
+    shifted.day,
+    shifted.hour,
+    shifted.minute,
+    shifted.second,
+    shifted.millisecond,
+    shifted.microsecond,
+  );
+}
+
+/// America/Chicago offset. Daylight time runs from 08:00 UTC on the second
+/// Sunday in March until 07:00 UTC on the first Sunday in November.
+Duration _chicagoOffset(DateTime utc) {
+  final start = _nthWeekday(utc.year, 3, DateTime.sunday, 2).add(const Duration(hours: 8));
+  final end = _nthWeekday(utc.year, 11, DateTime.sunday, 1).add(const Duration(hours: 7));
+  final isDaylight = !utc.isBefore(start) && utc.isBefore(end);
+  return Duration(hours: isDaylight ? -5 : -6);
+}
+
+DateTime _nthWeekday(int year, int month, int weekday, int n) {
+  final first = DateTime.utc(year, month, 1);
+  final delta = (weekday - first.weekday) % 7;
+  return DateTime.utc(year, month, 1 + delta + 7 * (n - 1));
+}
+
 /// Study record for a seeded discussion post, matched by episode number.
 BemaWeeklyStudy? weeklyStudyForPostId(String id) {
   if (!isWeeklyDiscussionPostId(id)) return null;
@@ -92,11 +162,16 @@ bool isStaleWeeklyDiscussionPost(Post post) =>
 
 /// Client-side BEMA feed rule. Shared Belong feeds do not use this.
 ///
+/// The first day of the BEMA demo. Older rows in the shared dev rooms are
+/// Belong or test posts, so the BEMA feed and search skip them (#1020).
+final DateTime bemaFeedStartsAt = DateTime.utc(2026, 11, 21);
+
 /// Hides other spaces, earlier weekly posts, demo seeds, and rows whose text
 /// still names Belong. A new post in Weekly Study, Prayer, or Videos stays.
 bool bemaKeepsFeedPost(Post post) {
   const allowed = ['study', 'prayer', 'resources_videos'];
   if (!allowed.contains(post.spaceKey.trim().toLowerCase())) return false;
+  if (post.timestamp.isBefore(bemaFeedStartsAt)) return false;
   if (isStaleWeeklyDiscussionPost(post)) return false;
   final matched = weeklyStudyForPost(post);
   if (matched != null && matched.episodeNumber != currentBemaWeeklyStudy.episodeNumber) {
@@ -104,7 +179,8 @@ bool bemaKeepsFeedPost(Post post) {
   }
   if (post.isDemo) return false;
   final blob = '${post.authorName}\n${post.content}\n${post.toneTag}'.toLowerCase();
-  const blocked = ['belong', 'refuge', 'autistic', 'calm tech'];
+  // Do not use the word "belong" — a real post can say it (#1035 CodeRabbit).
+  const blocked = ['belong on the spectrum', 'refuge', 'autistic', 'calm tech'];
   for (final word in blocked) {
     if (blob.contains(word)) return false;
   }

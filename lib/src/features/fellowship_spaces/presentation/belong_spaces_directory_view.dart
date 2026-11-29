@@ -173,6 +173,17 @@ class _SpaceRowTile extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  String _spaceSubtitle(BuildContext context, BelongSpaceItem item) {
+    final bema = ProviderScope.containerOf(context).read(communityBrandConfigProvider).isBema;
+    if (!bema) return item.subtitle;
+    return switch (item.slug) {
+      'resources_videos' => 'This week’s episode, discussion video, and transcript.',
+      'prayer' => 'A quiet place to pray with the group.',
+      'study' => 'This week’s episode and discussion questions.',
+      _ => item.subtitle,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
@@ -189,7 +200,7 @@ class _SpaceRowTile extends StatelessWidget {
           fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
         ),
       ),
-      subtitle: Text(item.subtitle, style: const TextStyle(fontSize: 11.5)),
+      subtitle: Text(_spaceSubtitle(context, item), style: const TextStyle(fontSize: 11.5)),
       trailing: item.externalUrl != null
           ? Icon(Icons.open_in_new_rounded, size: 16, color: primary)
           : item.phoneInstallFocus != null
