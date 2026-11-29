@@ -1,0 +1,34 @@
+url: https://bemademo.web.app
+name: BEMA sign in, sign out, sign back in
+---
+# Uses BEMA_AUTH_EMAIL and BEMA_AUTH_PASSWORD from the environment.
+# This file must not contain a password.
+- launchApp
+- extendedWaitUntil:
+    visible: "Sign in to BEMA Discussion Group"
+    timeout: 60000
+- tapOn: "Email"
+- inputText: ${BEMA_AUTH_EMAIL}
+- tapOn: "Password"
+- inputText: ${BEMA_AUTH_PASSWORD}
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: ".*Weekly Study.*|.*Member Profile.*"
+    timeout: 40000
+- takeScreenshot: bema-auth-05-signed-in
+- tapOn: ".*Member Profile.*"
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign in to BEMA Discussion Group"
+    timeout: 30000
+- assertNotVisible: "Belong on the Spectrum"
+- takeScreenshot: bema-auth-05-signed-out-again
+- tapOn: "Email"
+- inputText: ${BEMA_AUTH_EMAIL}
+- tapOn: "Password"
+- inputText: ${BEMA_AUTH_PASSWORD}
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: ".*Weekly Study.*|.*Member Profile.*"
+    timeout: 40000
+- takeScreenshot: bema-auth-05-signed-in-again

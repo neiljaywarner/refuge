@@ -5,8 +5,10 @@ import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:firebase_ui_auth/firebase_ui_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../features/branding/domain/community_brand_config.dart';
 import '../config/app_flavor.dart';
 import '../logging/app_logger.dart';
+import 'bema_firebase_options.dart';
 import 'firebase_installations_service.dart';
 import 'in_app_messaging/in_app_messaging_service.dart';
 
@@ -22,7 +24,7 @@ class FirebaseInitializer {
 
   static bool get isInitialized => _initialized || Firebase.apps.isNotEmpty;
 
-  /// Default public configuration for Belong on the Spectrum Firebase project (Web PWA).
+  /// Web client for the Belong Firebase project. BEMA builds do not use this.
   static const FirebaseOptions webOptions = FirebaseOptions(
     apiKey: 'AIzaSyBtW8uQckI88rT1TPng459EVC9ynnm2twU',
     appId: '1:207506875171:web:5a5917af04e2540ab96296',
@@ -52,7 +54,17 @@ class FirebaseInitializer {
     }
 
     try {
-      if (kIsWeb) {
+      if (kIsBemaBrand) {
+        if (!BemaFirebaseOptions.hasWebAppId) {
+          talker.warning(
+            '⚠️ [FirebaseInitializer] BEMA web app id is unset. '
+            'Pass --dart-define=BEMA_FIREBASE_APP_ID from the bemademo Web app. '
+            'Refusing the Belong Firebase project.',
+          );
+          return false;
+        }
+        await Firebase.initializeApp(options: BemaFirebaseOptions.web);
+      } else if (kIsWeb) {
         await Firebase.initializeApp(options: webOptions);
       } else if (defaultTargetPlatform == TargetPlatform.android) {
         // Native Android reads google-services.json or falls back to verified androidOptions.
@@ -101,7 +113,10 @@ class FirebaseInitializer {
       // 2. Configure Analytics
       await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
       await FirebaseAnalytics.instance.setUserProperty(name: 'flavor', value: flavor.slug);
-      await FirebaseAnalytics.instance.setUserProperty(name: 'app_variant', value: 'belong_refuge');
+      await FirebaseAnalytics.instance.setUserProperty(
+        name: 'app_variant',
+        value: kIsBemaBrand ? 'bema_discussion' : 'belong_refuge',
+      );
       await FirebaseAnalytics.instance.setUserProperty(
         name: 'is_debug_mode',
         value: kDebugMode ? 'true' : 'false',
