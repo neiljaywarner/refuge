@@ -264,8 +264,6 @@ String weeklyDiscussionBody(BemaWeeklyStudy study) {
     ..writeln('This week is BEMA ${study.episodeNumber}, ${study.title}.')
     ..writeln('${study.subtitle}. We gather ${study.gatheringLabel}.')
     ..writeln()
-    ..writeln('It follows episode ${study.followsEpisodeNumber}, ${study.followsTitle}.')
-    ..writeln()
     ..writeln('Discussion questions');
   for (var i = 0; i < study.questions.length; i++) {
     buffer.writeln('${i + 1}. ${study.questions[i]}');

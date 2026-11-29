@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/config/app_flavor.dart';
+import '../../../core/firebase/bema_firebase_options.dart';
+import '../../branding/domain/community_brand_config.dart';
 import '../../account_deletion/data/account_deletion_provider.dart';
 import '../../account_deletion/domain/account_deletion_exception.dart';
 import '../../feedback/data/feature_voting_repository.dart';
@@ -557,14 +559,19 @@ class FirebaseAuthRepository implements AuthRepository {
     final liveAuth = auth;
     if (liveAuth != null && _hasRealCredentials) {
       try {
-        final actionCodeSettings = fb_auth.ActionCodeSettings(
-          url: redirectUrl ?? flavor.magicLinkRedirectUrl,
-          handleCodeInApp: true,
-          androidPackageName: flavor.applicationId,
-          androidInstallApp: true,
-          androidMinimumVersion: '12',
-          iOSBundleId: flavor.applicationId,
-        );
+        final actionCodeSettings = kIsBemaBrand
+            ? fb_auth.ActionCodeSettings(
+                url: redirectUrl ?? BemaFirebaseOptions.magicLinkContinueUrl,
+                handleCodeInApp: true,
+              )
+            : fb_auth.ActionCodeSettings(
+                url: redirectUrl ?? flavor.magicLinkRedirectUrl,
+                handleCodeInApp: true,
+                androidPackageName: flavor.applicationId,
+                androidInstallApp: true,
+                androidMinimumVersion: '12',
+                iOSBundleId: flavor.applicationId,
+              );
         await liveAuth.sendSignInLinkToEmail(
           email: email.trim(),
           actionCodeSettings: actionCodeSettings,
@@ -620,7 +627,15 @@ class FirebaseAuthRepository implements AuthRepository {
     final liveAuth = auth;
     if (liveAuth != null) {
       try {
-        await liveAuth.sendPasswordResetEmail(email: email.trim());
+        await liveAuth.sendPasswordResetEmail(
+          email: email.trim(),
+          actionCodeSettings: kIsBemaBrand
+              ? fb_auth.ActionCodeSettings(
+                  url: BemaFirebaseOptions.passwordResetContinueUrl,
+                  handleCodeInApp: false,
+                )
+              : null,
+        );
         return;
       } catch (e) {
         throw AuthException.fromFirebase(e);

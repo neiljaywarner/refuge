@@ -45,6 +45,9 @@ void main() {
     expect(post.content, isNot(contains('https://')));
     expect(post.content, contains('This week is BEMA 183, ${study.title}.'));
     expect(post.content, contains('We gather ${study.gatheringLabel}.'));
+    expect(post.content, isNot(contains('It follows episode')));
+    expect(weeklyDiscussionBody(currentBemaWeeklyStudy), isNot(contains('183')));
+    expect(weeklyDiscussionBody(currentBemaWeeklyStudy), isNot(contains('It follows episode')));
     expect(post.content, contains('1. ${study.questions.first}'));
     expect(post.content, contains('5. ${study.questions.last}'));
     expect(weeklyStudyForPostId(post.id), same(study));

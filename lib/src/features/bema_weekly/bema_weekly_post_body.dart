@@ -44,11 +44,6 @@ class BemaWeeklyPostBody extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text('${study.subtitle}. We gather ${study.gatheringLabel}.', style: intro),
-          const SizedBox(height: 4),
-          Text(
-            'It follows episode ${study.followsEpisodeNumber}, ${study.followsTitle}.',
-            style: intro.copyWith(fontWeight: FontWeight.w500),
-          ),
           const SizedBox(height: 10),
           Text('Discussion questions', style: intro.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),

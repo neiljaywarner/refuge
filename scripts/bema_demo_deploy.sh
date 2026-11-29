@@ -64,6 +64,24 @@ case "$TOKEN_ENDPOINT" in
     ;;
 esac
 
+# Auth uses Firebase project bemademo, not Belong. The web app id is the
+# public appId from that project's Web app (Project settings → Your apps).
+# Do not pass the Belong app id.
+BEMA_APP_ID="${BEMA_FIREBASE_APP_ID:-}"
+if [[ -z "$BEMA_APP_ID" ]]; then
+  echo "Set BEMA_FIREBASE_APP_ID to the bemademo Web app id." >&2
+  echo "Register a Web app named Bema Discussion Group in project bemademo first." >&2
+  exit 64
+fi
+case "$BEMA_APP_ID" in
+  1:470546941786:web:*)
+    ;;
+  *)
+    echo "Refusing: BEMA_FIREBASE_APP_ID must be a bemademo web app id." >&2
+    exit 64
+    ;;
+esac
+
 echo "Building the BEMA-branded dev web app..."
 export STREAM_VIDEO_PREVIEW=true
 export STREAM_TOKEN_ENDPOINT="$TOKEN_ENDPOINT"
@@ -72,7 +90,8 @@ flutter build web -t lib/main_bema.dart \
   --dart-define=FLAVOR=dev \
   --dart-define=STREAM_VIDEO_PREVIEW=true \
   --dart-define=STREAM_TOKEN_ENDPOINT="$TOKEN_ENDPOINT" \
-  --dart-define=BACKEND=appwrite
+  --dart-define=BACKEND=appwrite \
+  --dart-define=BEMA_FIREBASE_APP_ID="$BEMA_APP_ID"
 
 python3 scripts/bema_brand_web_shell.py build/web
 

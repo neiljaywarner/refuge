@@ -5,7 +5,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/config/app_flavor.dart';
 import '../../branding/domain/community_brand_config.dart';
 import '../../branding/presentation/brand_config_provider.dart';
+import 'bema_password_reset_dialog.dart';
 import 'sign_in_recovery_panel.dart';
+import 'verify_email_copy.dart';
 
 /// Title on the sign-in wall.
 ///
@@ -77,7 +79,15 @@ class SimpleSignInScreen extends ConsumerWidget {
                         key: Key('sign_in_unavailable'),
                         textAlign: TextAlign.center,
                       ),
-                      SignInRecoveryPanel(canUseAppWhileWaiting: !flavor.isProduction),
+                      SignInRecoveryPanel(
+                        canUseAppWhileWaiting: !flavor.isProduction,
+                        forgotPasswordHelp: brand.isBema
+                            ? VerifyEmailCopy.bemaForgotPasswordHelp
+                            : VerifyEmailCopy.forgotPasswordHelp,
+                        onForgotPassword: brand.isBema
+                            ? () => showBemaPasswordResetDialog(context)
+                            : null,
+                      ),
                     ],
                   ),
                 ),
@@ -91,13 +101,23 @@ class SimpleSignInScreen extends ConsumerWidget {
     return SignInScreen(
       providers: [EmailAuthProvider()],
       showPasswordVisibilityToggle: true,
+      actions: [
+        if (brand.isBema)
+          ForgotPasswordAction((context, email) {
+            showBemaPasswordResetDialog(context, initialEmail: email ?? '');
+          }),
+      ],
       subtitleBuilder: (context, action) => signInWallTitleText(
         context,
         signInWallTitle(flavor, registering: action == AuthAction.signUp, brand: brand),
       ),
       footerBuilder: (context, action) => SignInRecoveryPanel(
         canUseAppWhileWaiting: !flavor.isProduction,
-        onForgotPassword: () => showForgotPasswordScreen(context: context),
+        showForgotButton: !brand.isBema,
+        forgotPasswordHelp: brand.isBema
+            ? VerifyEmailCopy.bemaForgotPasswordHelp
+            : VerifyEmailCopy.forgotPasswordHelp,
+        onForgotPassword: brand.isBema ? null : () => showForgotPasswordScreen(context: context),
       ),
     );
   }

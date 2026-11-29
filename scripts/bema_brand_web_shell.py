@@ -96,6 +96,15 @@ def main() -> None:
     manifest['description'] = 'Discuss the BEMA podcast together.'
     manifest_path.write_text(json.dumps(manifest, indent=4) + '\n')
 
+    # The shared messaging worker initializes the Belong Firebase project.
+    # This build does not. Direct-message push is already off for BEMA.
+    (root / 'firebase-messaging-sw.js').write_text(
+        '// BEMA hosting build. Does not initialize the Belong Firebase project.\n'
+        'self.addEventListener("notificationclick", (event) => {\n'
+        '  event.notification.close();\n'
+        '});\n'
+    )
+
     png = wordmark_png()
     for relative in [
         'favicon.png',

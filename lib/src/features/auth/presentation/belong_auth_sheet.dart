@@ -102,7 +102,7 @@ class BelongAuthSheet extends HookConsumerWidget {
         if (authEx.code == 'account-soft-deleted') {
           pendingReturnUserId.value = authEx.userId;
         }
-        errorMessage.value = authEx.message;
+        errorMessage.value = visibleAuthError(authEx, bema: brand.isBema);
       } finally {
         isLoading.value = false;
       }
@@ -265,7 +265,7 @@ class BelongAuthSheet extends HookConsumerWidget {
         successMessage.value = null;
         try {
           await ref.read(memberProfileProvider.notifier).sendPasswordResetEmail(email: email);
-          successMessage.value = 'Password reset instructions have been sent to $email.';
+          successMessage.value = passwordResetSentMessage(email, bema: brand.isBema);
         } catch (e) {
           final authEx = AuthException.fromFirebase(e);
           errorMessage.value = authEx.message;

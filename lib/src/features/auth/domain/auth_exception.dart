@@ -75,3 +75,24 @@ class AuthException implements Exception {
   @override
   String toString() => message;
 }
+
+/// Words shown for a failed sign-in. Belong keeps the shared message.
+///
+/// The BEMA wall should not mention a magic link. That path is not on the
+/// discussion-group sign-in screen.
+String visibleAuthError(AuthException error, {required bool bema}) {
+  if (bema && error.code == 'wrong-password') {
+    return 'That password does not match this BEMA Discussion Group account. '
+        'Try again, or tap Forgot your password?';
+  }
+  return error.message;
+}
+
+/// Confirmation after a reset request. The email itself is sent by Firebase.
+String passwordResetSentMessage(String email, {required bool bema}) {
+  final where = email.trim();
+  if (bema) {
+    return 'We sent a BEMA Discussion Group password reset link to $where.';
+  }
+  return 'Password reset instructions have been sent to $where.';
+}
