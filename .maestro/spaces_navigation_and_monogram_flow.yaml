@@ -11,9 +11,9 @@ appId: com.belongonthespectrum.refuge.dev
     file: subflows/dev_saved_account_home.yaml
 
 - extendedWaitUntil:
-    visible: ".*\\bFeed\\b.*"
+    visible: ".*This space.*"
     timeout: 45000
-- assertVisible: ".*\\bFeed\\b.*"
+- assertVisible: ".*This space.*"
 - assertVisible: ".*Spaces.*"
 
 - tapOn: ".*Spaces.*"
@@ -46,5 +46,5 @@ appId: com.belongonthespectrum.refuge.dev
 - assertVisible: ".*Community Organizer.*"
 
 - tapOn: ".*Back to Spaces.*"
-- tapOn: ".*\\bFeed\\b.*"
-- assertVisible: ".*\\bFeed\\b.*"
+- tapOn: ".*This space.*"
+- assertVisible: ".*This space.*"

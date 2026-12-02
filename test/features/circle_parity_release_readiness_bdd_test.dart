@@ -92,7 +92,7 @@ void main() {
       // 4. Return to Home feed
       await $(const Key('bottom_nav_icon_home')).tap();
       await $.pump(const Duration(milliseconds: 300));
-      expect($('Feed'), findsWidgets);
+      expect($('This space · Prayer Sanctuary'), findsWidgets);
     });
 
     patrolWidgetTest(

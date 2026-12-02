@@ -16,7 +16,7 @@ class ComingSoonView extends StatelessWidget {
     required this.description,
     this.trackedIssueNumber,
     this.extraMarkdownOrNote,
-    this.onBackToFeed,
+    this.onBackToSpaces,
     this.showPwaInstallGuide = false,
   });
 
@@ -25,7 +25,9 @@ class ComingSoonView extends StatelessWidget {
   final String description;
   final int? trackedIssueNumber;
   final String? extraMarkdownOrNote;
-  final VoidCallback? onBackToFeed;
+
+  /// Returns to the space directory. Callers do not open the post list here.
+  final VoidCallback? onBackToSpaces;
   final bool showPwaInstallGuide;
 
   @override
@@ -111,12 +113,13 @@ class ComingSoonView extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (onBackToFeed != null) ...[
+                  if (onBackToSpaces != null) ...[
                     const SizedBox(height: 16),
                     OutlinedButton.icon(
-                      onPressed: onBackToFeed,
+                      key: const Key('coming_soon_back_to_spaces'),
+                      onPressed: onBackToSpaces,
                       icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                      label: const Text('Return to Feed'),
+                      label: const Text('Back to spaces'),
                     ),
                   ],
                 ],

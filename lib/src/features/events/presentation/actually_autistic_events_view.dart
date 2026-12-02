@@ -30,7 +30,7 @@ class ActuallyAutisticEventsView extends StatelessWidget {
         emoji: '🗓️',
         description: 'Upcoming sensory-friendly meetups & gatherings',
         trackedIssueNumber: 28,
-        onBackToFeed: onBackToSpaces,
+        onBackToSpaces: onBackToSpaces,
       ),
     );
   }

@@ -59,10 +59,12 @@ void main() {
     await $(find.text('Community Guidelines')).tap();
     await $.pumpAndSettle();
     expect($('Community Guidelines'), findsWidgets);
-    expect($('Return to Feed'), findsOneWidget);
+    expect($('Back to spaces'), findsOneWidget);
+    expect($('Return to Feed'), findsNothing);
 
-    // Then back returns to Spaces, and Feed returns to the reflections.
-    await $(find.text('Return to Feed')).tap();
+    // The pending page returns to the space directory. The open space's posts
+    // are the "This space" chip, not this button.
+    await $(find.text('Back to spaces')).tap();
     await $.pumpAndSettle();
     expect($(const Key('belong_spaces_directory_list')), findsOneWidget);
     await $(const Key('subnav_feed_tab')).tap();

@@ -15,12 +15,28 @@ const double kLargeFontHomeLayoutThreshold = 1.3;
 /// True when [textScale] should use the drawer and full-screen composer.
 bool useLargeFontHomeLayout(double textScale) => textScale > kLargeFontHomeLayoutThreshold;
 
+/// Posts of the space that is open.
+///
+/// That list is one space. The old word "Feed" sounded like every space at
+/// once, which is what made Feed and Spaces hard to tell apart (#1003).
+String thisSpaceSectionLabel(String spaceTitle) {
+  final title = spaceTitle.trim();
+  if (title.isEmpty) return 'This space';
+  return 'This space · $title';
+}
+
+/// The directory of spaces, as opposed to the posts of the one that is open.
+///
+/// Capital S matches the wide-layout "All Spaces" control and the device
+/// flows that look for the word Spaces.
+const String allSpacesSectionLabel = 'All Spaces';
+
 /// Home controls that would otherwise sit above the first reflection.
 ///
 /// The bottom navigation bar stays the top-level switch (Home, Notifications,
-/// Messages, Search). This drawer holds the secondary home chrome: Feed and
-/// Spaces, Vote & Feedback, the room and its filters, the gathering summary,
-/// and the welcome note.
+/// Messages, Search). This drawer holds the secondary home chrome: the open
+/// space, all spaces, Vote & Feedback, the room and its filters, the gathering
+/// summary, and the welcome note.
 class LargeFontHomeDrawer extends StatelessWidget {
   const LargeFontHomeDrawer({
     super.key,
@@ -87,7 +103,7 @@ class LargeFontHomeDrawer extends StatelessWidget {
             _DestinationTile(
               tileKey: const Key('subnav_feed_tab'),
               identifier: 'feed_tab',
-              label: 'Feed',
+              label: thisSpaceSectionLabel(spaceTitle),
               icon: Icons.dynamic_feed_outlined,
               selected: feedSelected,
               onTap: () {
@@ -98,7 +114,7 @@ class LargeFontHomeDrawer extends StatelessWidget {
             _DestinationTile(
               tileKey: const Key('subnav_spaces_tab'),
               identifier: 'spaces_tab',
-              label: 'Spaces',
+              label: allSpacesSectionLabel,
               icon: Icons.grid_view_rounded,
               selected: spacesSelected,
               onTap: () {
@@ -209,7 +225,7 @@ class _DestinationTile extends StatelessWidget {
       selected: selected,
       minTileHeight: 48,
       leading: Icon(icon),
-      title: Text(label),
+      title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: onTap,
     ),
   );

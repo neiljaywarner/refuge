@@ -63,5 +63,26 @@ void main() {
 
       expect($('Add Belong to Your Home Screen'), findsNothing);
     });
+
+    patrolWidgetTest('back control names the space directory, not a combined feed', ($) async {
+      var backedOut = false;
+      await $.pumpWidgetAndSettle(
+        MaterialApp(
+          home: Scaffold(
+            body: ComingSoonView(
+              title: 'Community Guidelines',
+              emoji: '📜',
+              description: 'Guidelines description',
+              onBackToSpaces: () => backedOut = true,
+            ),
+          ),
+        ),
+      );
+
+      expect($('Back to spaces'), findsOneWidget);
+      expect($('Return to Feed'), findsNothing);
+      await $(const Key('coming_soon_back_to_spaces')).tap();
+      expect(backedOut, isTrue);
+    });
   });
 }

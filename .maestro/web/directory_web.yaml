@@ -95,11 +95,11 @@ name: Belong web spaces and member directory
     visibilityPercentage: 40
 - tapOn: ".*Community Guidelines.*"
 - extendedWaitUntil:
-    visible: "Return to Feed"
+    visible: "Back to spaces"
     timeout: 15000
-- assertVisible: "Return to Feed"
+- assertVisible: "Back to spaces"
 - takeScreenshot: web_directory_guidelines
-- tapOn: "Return to Feed"
+- tapOn: "Back to spaces"
 - assertVisible:
     id: "feed_tab"
 - assertVisible: ".*Belong.*"
