@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -11,6 +14,7 @@ import '../../admin/presentation/account_paused_banner.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../profile/domain/member_profile.dart';
 import '../data/comment_repository.dart';
+import '../data/local_comment_repository.dart';
 import '../domain/comment.dart';
 import '../domain/post.dart';
 import 'reaction_details_sheet.dart';
@@ -47,7 +51,39 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
     final selectedTone = useState<String>('None');
     final textController = useTextEditingController();
     useListenable(textController);
+    final sendNotice = useState<String?>(null);
+    final sendNoticePending = useState(false);
+    final sendAttempt = useRef(0);
+    final pendingSend = useRef<_PendingCommentSend?>(null);
     final isPaused = ref.watch(isCurrentMemberBannedProvider);
+
+    useEffect(() {
+      final repository = ref.read(commentRepositoryProvider);
+      if (repository is! LocalCommentRepository) return null;
+      final subscription = repository.commentWriteSettlements.listen((settlement) {
+        final current = pendingSend.value;
+        if (current == null || current.commentId != settlement.commentId) return;
+        if (sendAttempt.value != current.attempt) return;
+        pendingSend.value = null;
+        if (!context.mounted) return;
+        if (settlement.succeeded) {
+          sendNoticePending.value = false;
+          sendNotice.value = null;
+          return;
+        }
+        final restored = restoreFailedCommentComposer(
+          textController: textController,
+          replyingTo: replyingTo,
+          text: current.text,
+          replyTarget: current.replyTarget,
+        );
+        sendNoticePending.value = false;
+        sendNotice.value = commentSendFailedMessage(settlement.error!, restored: restored);
+      });
+      return () {
+        subscription.cancel();
+      };
+    }, const []);
     final canSubmit = !isPaused && textController.text.trim().isNotEmpty;
 
     final theme = Theme.of(context);
@@ -279,6 +315,23 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                   mainAxisSize: .min,
                   crossAxisAlignment: .stretch,
                   children: [
+                    if (sendNotice.value != null)
+                      Padding(
+                        key: sendNoticePending.value
+                            ? const Key('comment_send_pending_snackbar')
+                            : const Key('comment_send_failed_snackbar'),
+                        padding: const .fromLTRB(12, 8, 12, 0),
+                        child: Text(
+                          sendNotice.value!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: sendNoticePending.value
+                                ? theme.colorScheme.onSurface
+                                : theme.colorScheme.error,
+                          ),
+                        ),
+                      ),
+
                     // Replying to banner
                     if (replyingTo.value != null)
                       Container(
@@ -375,6 +428,9 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                     final text = textController.text.trim();
                                     if (text.isEmpty) return;
 
+                                    final attempt = ++sendAttempt.value;
+                                    pendingSend.value = null;
+
                                     final author = currentProfile.displayName.isNotEmpty
                                         ? currentProfile.displayName
                                         : 'Fellowship Member';
@@ -396,6 +452,8 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                     // while the network write is still in flight.
                                     textController.clear();
                                     replyingTo.value = null;
+                                    sendNotice.value = null;
+                                    sendNoticePending.value = false;
 
                                     try {
                                       final created = await createContributionUnlessBanned(
@@ -407,13 +465,38 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                         },
                                       );
                                       if (!created && context.mounted) {
-                                        textController.text = text;
-                                        replyingTo.value = replyTarget;
+                                        restoreFailedCommentComposer(
+                                          textController: textController,
+                                          replyingTo: replyingTo,
+                                          text: text,
+                                          replyTarget: replyTarget,
+                                        );
                                       }
-                                    } catch (_) {
-                                      if (context.mounted) {
-                                        textController.text = text;
-                                        replyingTo.value = replyTarget;
+                                    } catch (error) {
+                                      if (!context.mounted || sendAttempt.value != attempt) {
+                                        return;
+                                      }
+                                      if (error is TimeoutException) {
+                                        pendingSend.value = _PendingCommentSend(
+                                          commentId: newComment.id,
+                                          text: text,
+                                          replyTarget: replyTarget,
+                                          attempt: attempt,
+                                        );
+                                        sendNoticePending.value = true;
+                                        sendNotice.value = commentSendPendingMessage;
+                                      } else {
+                                        final restored = restoreFailedCommentComposer(
+                                          textController: textController,
+                                          replyingTo: replyingTo,
+                                          text: text,
+                                          replyTarget: replyTarget,
+                                        );
+                                        sendNoticePending.value = false;
+                                        sendNotice.value = commentSendFailedMessage(
+                                          error,
+                                          restored: restored,
+                                        );
                                       }
                                     }
                                   }
@@ -657,4 +740,54 @@ class _CommentTile extends StatelessWidget {
     if (diff.inHours < 24) return '${diff.inHours}h ago';
     return '${diff.inDays}d ago';
   }
+}
+
+/// Visible send failure for #978. Includes a Firestore error code when one is
+/// present so a QA pass can record the real denial without opening a console.
+///
+/// Only says the words are still here when [restored] is true. If the member
+/// has started a newer draft, the failed text is not in the composer (#981).
+String commentSendFailedMessage(Object error, {bool restored = true}) {
+  final suffix = restored ? ' Your words are still here.' : '';
+  if (error is FirebaseException && error.code.isNotEmpty) {
+    return 'This reply was not saved (${error.code}).$suffix';
+  }
+  return 'This reply was not saved.$suffix';
+}
+
+const commentSendPendingMessage = 'Still saving this reply.';
+
+/// Put a failed reply back in the composer only when neither the text nor
+/// the reply target has changed since the send (#981).
+///
+/// The two fields are restored together. If either one changed, both stay
+/// as they are, so a newer draft is never paired with the old reply target.
+/// Returns whether the failed reply was put back.
+bool restoreFailedCommentComposer({
+  required TextEditingController textController,
+  required ValueNotifier<Comment?> replyingTo,
+  required String text,
+  required Comment? replyTarget,
+}) {
+  final textUnchanged = textController.text.isEmpty || textController.text == text;
+  final target = replyingTo.value;
+  final targetUnchanged = target == null || target == replyTarget;
+  if (!textUnchanged || !targetUnchanged) return false;
+  textController.text = text;
+  replyingTo.value = replyTarget;
+  return true;
+}
+
+class _PendingCommentSend {
+  const _PendingCommentSend({
+    required this.commentId,
+    required this.text,
+    required this.replyTarget,
+    required this.attempt,
+  });
+
+  final String commentId;
+  final String text;
+  final Comment? replyTarget;
+  final int attempt;
 }
