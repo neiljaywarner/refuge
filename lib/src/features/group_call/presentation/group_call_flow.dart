@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../core/config/app_flavor.dart';
+import '../data/belong_qa_stream_environment.dart';
 import '../data/stream_guest_token_client.dart';
 import '../data/stream_token_client.dart';
 import '../data/stream_video_preview_config.dart';
@@ -12,10 +14,15 @@ import 'stream_group_call_page.dart';
 /// Live token client for a preview binary.
 ///
 /// Null unless this build was compiled with `STREAM_VIDEO_PREVIEW` and a
-/// usable `STREAM_TOKEN_ENDPOINT`. Production builds take the null path and
-/// never send a Firebase ID token to the mint function.
-StreamTokenClient? buildLiveStreamTokenClient({http.Client? httpClient}) {
-  final endpoint = streamTokenEndpoint;
+/// usable mint URL (dart-define or QA belong-beta default). Production builds
+/// take the null path and never send a Firebase ID token to the mint function.
+StreamTokenClient? buildLiveStreamTokenClient({
+  http.Client? httpClient,
+  AppFlavor? flavor,
+}) {
+  final endpoint = effectiveStreamTokenEndpoint(
+    flavor: flavor ?? _streamFlavorFromEnvironment(),
+  );
   if (!streamVideoPreviewEnabled || endpoint == null) return null;
   return StreamTokenClient(
     endpoint: endpoint,
@@ -28,8 +35,11 @@ StreamGuestTokenClient? buildLiveStreamGuestJoinClient({
   required String inviteToken,
   String? callId,
   http.Client? httpClient,
+  AppFlavor? flavor,
 }) {
-  final endpoint = streamTokenEndpoint;
+  final endpoint = effectiveStreamTokenEndpoint(
+    flavor: flavor ?? _streamFlavorFromEnvironment(),
+  );
   if (!streamVideoPreviewEnabled || endpoint == null) return null;
   return StreamGuestTokenClient(
     endpoint: endpoint,
@@ -75,3 +85,8 @@ Future<void> openGroupCallLobby({
     ),
   ),
 );
+
+AppFlavor _streamFlavorFromEnvironment() {
+  const envFlavor = String.fromEnvironment('FLAVOR', defaultValue: 'dev');
+  return AppFlavor.fromString(envFlavor);
+}

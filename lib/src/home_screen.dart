@@ -20,6 +20,7 @@ import 'features/auth/presentation/unverified_email_banner.dart';
 import 'features/branding/presentation/brand_config_provider.dart';
 import 'features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
 import 'features/feedback/presentation/feedback_drawing_canvas.dart';
+import 'features/group_call/data/belong_qa_stream_environment.dart';
 import 'features/group_call/data/stream_video_preview_config.dart';
 import 'features/group_call/domain/group_call_room.dart';
 import 'features/group_call/presentation/group_call_preview_banner.dart';
@@ -1097,7 +1098,10 @@ class RefugeHomeScreen extends HookConsumerWidget {
                             GroupCallPreviewBanner(
                               initialCallId: groupCallIdFromLocation(Uri.base),
                               displayName: profile.displayName,
-                              shareOrigin: Uri.parse(ref.watch(appFlavorProvider).websiteUrl),
+                              shareOrigin: belongStreamGroupCallShareOrigin(
+                                flavor: ref.watch(appFlavorProvider),
+                                pageLocation: Uri.base,
+                              ),
                             ),
                           Expanded(child: buildActiveBottomTabBody()),
                         ],
