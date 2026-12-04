@@ -1211,7 +1211,13 @@ class _BelongSubHeaderBar extends StatelessWidget {
           // ignores the overflow. Wide layouts keep the chip on the right.
           if (constraints.maxWidth >= 520) {
             return Row(
-              children: [feedChip, const SizedBox(width: 8), spacesChip, const Spacer(), voteChip],
+              children: [
+                Flexible(child: feedChip),
+                const SizedBox(width: 8),
+                spacesChip,
+                const Spacer(),
+                voteChip,
+              ],
             );
           }
           return Wrap(

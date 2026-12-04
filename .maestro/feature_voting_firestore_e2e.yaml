@@ -21,7 +21,7 @@ tags:
 - tapOn:
     text: "Sign in"
 - extendedWaitUntil:
-    visible: "Save & Enter Belong|Welcome to Belong on the Spectrum|This space"
+    visible: "Save & Enter Belong|Welcome to Belong on the Spectrum|This space.*"
     timeout: 90000
 - runFlow:
     when:
@@ -29,7 +29,7 @@ tags:
     commands:
       - tapOn: "Skip for now"
 - extendedWaitUntil:
-    visible: "Welcome to Belong on the Spectrum|This space"
+    visible: "Welcome to Belong on the Spectrum|This space.*"
     timeout: 60000
 - tapOn:
     text: ".*Vote & Feedback.*"
@@ -58,7 +58,7 @@ tags:
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: "Save & Enter Belong|Welcome to Belong on the Spectrum|This space"
+    visible: "Save & Enter Belong|Welcome to Belong on the Spectrum|This space.*"
     timeout: 90000
 - runFlow:
     when:
@@ -66,7 +66,7 @@ tags:
     commands:
       - tapOn: "Skip for now"
 - extendedWaitUntil:
-    visible: "Welcome to Belong on the Spectrum|This space"
+    visible: "Welcome to Belong on the Spectrum|This space.*"
     timeout: 60000
 - tapOn:
     text: ".*Vote & Feedback.*"

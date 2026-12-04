@@ -25,7 +25,7 @@ tags:
     visible: ".*LINKS.*"
     timeout: 20000
 - assertVisible: ".*Community Guidelines.*"
-- tapOn: "This space"
+- tapOn: ".*This space.*"
 - scrollUntilVisible:
     element:
       id: "reflection_composer"
