@@ -90,35 +90,29 @@ class RefugeHomeScreen extends HookConsumerWidget {
     final scaffoldKey = useMemoized(GlobalKey<ScaffoldState>.new);
 
     // Deep-link navigation handler for in-app or push notifications (#330)
-    ref.listen<NotificationNavigationTarget?>(
-      notificationNavigationTargetProvider,
-      (_, target) {
-        if (target != null) {
-          activeBottomTab.value = target.tab;
-          if (target.spaceKey != null) {
-            selectedSpace.value = target.spaceKey!;
-            homeSubView.value = BelongHomeSubView.feed;
-          }
-          if (target.conversationId != null) {
-            activeDirectMessageThreadId.value = target.conversationId;
-          }
-          if (target.postId != null) {
-            highlightedPostId.value = target.postId;
-          }
-          ref.read(notificationNavigationTargetProvider.notifier).state = null;
+    ref.listen<NotificationNavigationTarget?>(notificationNavigationTargetProvider, (_, target) {
+      if (target != null) {
+        activeBottomTab.value = target.tab;
+        if (target.spaceKey != null) {
+          selectedSpace.value = target.spaceKey!;
+          homeSubView.value = BelongHomeSubView.feed;
         }
-      },
-    );
+        if (target.conversationId != null) {
+          activeDirectMessageThreadId.value = target.conversationId;
+        }
+        if (target.postId != null) {
+          highlightedPostId.value = target.postId;
+        }
+        ref.read(notificationNavigationTargetProvider.notifier).state = null;
+      }
+    });
 
-    final PostRepository activeRepository =
-        repository ?? ref.watch(postRepositoryProvider);
+    final PostRepository activeRepository = repository ?? ref.watch(postRepositoryProvider);
 
     final postStream = useMemoized(
       () => selectedSpace.value == 'saved_for_later'
           ? activeRepository.watchSavedPosts().asBroadcastStream()
-          : activeRepository
-                .watchPosts(spaceKey: selectedSpace.value)
-                .asBroadcastStream(),
+          : activeRepository.watchPosts(spaceKey: selectedSpace.value).asBroadcastStream(),
       [activeRepository, selectedSpace.value],
     );
     // Subscribe at the screen level (not inside the feed sub-view) so the
@@ -133,8 +127,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     );
     final quietDigestSnapshot = useFuture(quietDigestFuture);
 
-    final SensoryMode currentMode =
-        themeNotifier?.mode ?? ref.watch(sensoryThemeModeProvider);
+    final SensoryMode currentMode = themeNotifier?.mode ?? ref.watch(sensoryThemeModeProvider);
     final isContrast = currentMode == SensoryMode.contrast;
     final primaryColor = Theme.of(context).colorScheme.primary;
     final isLiveFeed = switch (activeRepository) {
@@ -170,9 +163,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     }
 
     Future<void> openVoteAndFeedback() async {
-      final bytes = await captureRepaintBoundary(
-        rootFeedbackRepaintBoundaryKey,
-      );
+      final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
         BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes);
       }
@@ -227,20 +218,14 @@ class RefugeHomeScreen extends HookConsumerWidget {
           : content.length <= 280
           ? 2
           : 3;
-      analytics.logReflectionPublished(
-        tag: toneTag,
-        lengthBucket: lengthBucket,
-      );
+      analytics.logReflectionPublished(tag: toneTag, lengthBucket: lengthBucket);
       try {
         await ref
             .read(memberNotificationStoreProvider)
             .notifyMentionsInContent(
               content: content,
               authorUid: profile.userId,
-              authorName: publicDisplayName(
-                displayName: profile.displayName,
-                email: profile.email,
-              ),
+              authorName: publicDisplayName(displayName: profile.displayName, email: profile.email),
               spaceKey: targetSpace,
             )
             .timeout(const Duration(seconds: 8));
@@ -307,8 +292,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
           // They scroll with the feed at a normal text size (#932). Above
           // about 1.3 they move into the home menu so the first reflection
           // starts near the top (#951).
-          final bottomClearance =
-              24 + SystemInsets.navigationBar(MediaQuery.of(context));
+          final bottomClearance = 24 + SystemInsets.navigationBar(MediaQuery.of(context));
 
           return Builder(
             builder: (context) {
@@ -328,10 +312,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
                     child: _BelongSubHeaderBar(
                       activeSubView: homeSubView.value,
                       spaceTitle: getBelongSpaceInfo(selectedSpace.value).title,
-                      onSelectFeed: () =>
-                          homeSubView.value = BelongHomeSubView.feed,
-                      onSelectSpaces: () =>
-                          homeSubView.value = BelongHomeSubView.spaces,
+                      onSelectFeed: () => homeSubView.value = BelongHomeSubView.feed,
+                      onSelectSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
                       primaryColor: primaryColor,
                       isContrast: isContrast,
                     ),
@@ -356,9 +338,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               );
 
               if (postsSnapshot.hasError) {
-                return feedStatus(
-                  Text('Error loading reflections: ${postsSnapshot.error}'),
-                );
+                return feedStatus(Text('Error loading reflections: ${postsSnapshot.error}'));
               }
               if (!postsSnapshot.hasData) {
                 return feedStatus(const CircularProgressIndicator());
@@ -390,19 +370,12 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   SliverToBoxAdapter(
                     child: Container(
                       margin: const .symmetric(horizontal: 14.0, vertical: 4.0),
-                      padding: const .symmetric(
-                        horizontal: 12.0,
-                        vertical: 8.0,
-                      ),
+                      padding: const .symmetric(horizontal: 12.0, vertical: 8.0),
                       decoration: BoxDecoration(
-                        color: isContrast
-                            ? Colors.black
-                            : primaryColor.withValues(alpha: 0.08),
+                        color: isContrast ? Colors.black : primaryColor.withValues(alpha: 0.08),
                         borderRadius: .circular(10.0),
                         border: Border.all(
-                          color: isContrast
-                              ? Colors.yellow
-                              : primaryColor.withValues(alpha: 0.3),
+                          color: isContrast ? Colors.yellow : primaryColor.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Row(
@@ -417,17 +390,12 @@ class RefugeHomeScreen extends HookConsumerWidget {
                             child: Text(
                               'Your private bookmarks sanctuary. Only you can see reflections saved here.',
                               maxLines: largeFont ? 2 : null,
-                              overflow: largeFont
-                                  ? TextOverflow.ellipsis
-                                  : null,
+                              overflow: largeFont ? TextOverflow.ellipsis : null,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: isContrast
                                     ? Colors.white
-                                    : Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.color,
+                                    : Theme.of(context).textTheme.bodySmall?.color,
                               ),
                             ),
                           ),
@@ -487,17 +455,12 @@ class RefugeHomeScreen extends HookConsumerWidget {
                                   const SizedBox(height: 12),
                                   Text(
                                     'No saved reflections yet.\n\nTap the bookmark icon (🔖) on any reflection in Prayer Sanctuary or Community Spaces to save it here for private reading.',
-                                    key: const Key(
-                                      'saved_for_later_empty_explainer',
-                                    ),
+                                    key: const Key('saved_for_later_empty_explainer'),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       height: 1.4,
-                                      color: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.color
+                                      color: Theme.of(context).textTheme.bodySmall?.color
                                           ?.withValues(alpha: 0.75),
                                     ),
                                   ),
@@ -507,17 +470,12 @@ class RefugeHomeScreen extends HookConsumerWidget {
                           )
                         : Center(
                             child: Text(
-                              profile.isSignedIn
-                                  ? 'No community reflections yet in this space.'
-                                  : 'Space is quiet right now.\nBe the first to share an unhurried thought.',
+                              profile.isSignedIn ? 'No community reflections yet in this space.' : 'Space is quiet right now.\nBe the first to share an unhurried thought.',
                               key: const Key('empty_reflections_placeholder'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.color
+                                color: Theme.of(context).textTheme.bodySmall?.color
                                     ?.withValues(alpha: 0.6),
                               ),
                             ),
@@ -527,12 +485,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               } else {
                 feedSlivers.add(
                   SliverPadding(
-                    padding: .only(
-                      left: 12.0,
-                      right: 12.0,
-                      top: 8.0,
-                      bottom: bottomClearance,
-                    ),
+                    padding: .only(left: 12.0, right: 12.0, top: 8.0, bottom: bottomClearance),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
                         final p = posts[index];
@@ -540,16 +493,14 @@ class RefugeHomeScreen extends HookConsumerWidget {
                           post: p,
                           isContrast: isContrast,
                           isHighlighted: highlightedPostId.value == p.id,
-                          onNavigateToSaved: () =>
-                              selectSpace('saved_for_later'),
-                          onAddReaction: (reactionType) =>
-                              activeRepository.toggleReaction(
-                                postId: p.id,
-                                reactionType: reactionType,
-                                userId: profile.userId,
-                                displayName: profile.displayName,
-                                avatarUrl: profile.avatarUrl,
-                              ),
+                          onNavigateToSaved: () => selectSpace('saved_for_later'),
+                          onAddReaction: (reactionType) => activeRepository.toggleReaction(
+                            postId: p.id,
+                            reactionType: reactionType,
+                            userId: profile.userId,
+                            displayName: profile.displayName,
+                            avatarUrl: profile.avatarUrl,
+                          ),
                         );
                       }, childCount: posts.length),
                     ),
@@ -557,10 +508,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                 );
               }
 
-              return CustomScrollView(
-                key: const Key('home_feed_scroll'),
-                slivers: feedSlivers,
-              );
+              return CustomScrollView(key: const Key('home_feed_scroll'), slivers: feedSlivers);
             },
           );
         },
@@ -574,26 +522,18 @@ class RefugeHomeScreen extends HookConsumerWidget {
           // Other home pages keep that chrome pinned so Spaces stays reachable.
           // Large text keeps both in the drawer so the page itself stays the feed
           // or the directory (#951).
-          final largeFont = useLargeFontHomeLayout(
-            MediaQuery.textScalerOf(context).scale(1),
-          );
-          final pinChrome =
-              !largeFont && homeSubView.value != BelongHomeSubView.feed;
+          final largeFont = useLargeFontHomeLayout(MediaQuery.textScalerOf(context).scale(1));
+          final pinChrome = !largeFont && homeSubView.value != BelongHomeSubView.feed;
           return Column(
             children: [
               if (pinChrome && remoteConfig.bannerEnabled)
-                CommunityAnchorBanner(
-                  primaryColor: primaryColor,
-                  isContrast: isContrast,
-                ),
+                CommunityAnchorBanner(primaryColor: primaryColor, isContrast: isContrast),
               if (pinChrome)
                 _BelongSubHeaderBar(
                   activeSubView: homeSubView.value,
                   spaceTitle: getBelongSpaceInfo(selectedSpace.value).title,
-                  onSelectFeed: () =>
-                      homeSubView.value = BelongHomeSubView.feed,
-                  onSelectSpaces: () =>
-                      homeSubView.value = BelongHomeSubView.spaces,
+                  onSelectFeed: () => homeSubView.value = BelongHomeSubView.feed,
+                  onSelectSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
                   primaryColor: primaryColor,
                   isContrast: isContrast,
                 ),
@@ -610,14 +550,9 @@ class RefugeHomeScreen extends HookConsumerWidget {
               }
               if (target.postId != null && target.openDiscussion) {
                 final posts = await activeRepository
-                    .watchPosts(
-                      spaceKey: target.spaceKey ?? selectedSpace.value,
-                    )
+                    .watchPosts(spaceKey: target.spaceKey ?? selectedSpace.value)
                     .first
-                    .timeout(
-                      const Duration(milliseconds: 600),
-                      onTimeout: () => [],
-                    );
+                    .timeout(const Duration(milliseconds: 600), onTimeout: () => []);
                 final post = posts.cast<Post?>().firstWhere(
                   (p) => p?.id == target.postId,
                   orElse: () => null,
@@ -629,14 +564,9 @@ class RefugeHomeScreen extends HookConsumerWidget {
             },
           );
         case BelongBottomTab.msgs:
-          return BelongMessagesView(
-            initialActiveThreadId: activeDirectMessageThreadId.value,
-          );
+          return BelongMessagesView(initialActiveThreadId: activeDirectMessageThreadId.value);
         case BelongBottomTab.search:
-          return CommunitySearchView(
-            repository: activeRepository,
-            isContrast: isContrast,
-          );
+          return CommunitySearchView(repository: activeRepository, isContrast: isContrast);
       }
     }
 
@@ -651,9 +581,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     // The amber flavor chip needs about 40dp. On a phone it collides with the
     // logo and the 48dp actions, including at the default font size.
     final showFlavorChip =
-        flavor.environmentTag != null &&
-        textScale < 1.3 &&
-        MediaQuery.sizeOf(context).width >= 520;
+        flavor.environmentTag != null && textScale < 1.3 && MediaQuery.sizeOf(context).width >= 520;
 
     final showShareThought =
         largeFont &&
@@ -720,8 +648,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
         leading: largeFont
             ? Semantics(
                 button: true,
-                label:
-                    'Open navigation menu, ${getBelongSpaceInfo(selectedSpace.value).title}',
+                label: 'Open navigation menu, ${getBelongSpaceInfo(selectedSpace.value).title}',
                 excludeSemantics: true,
                 onTap: () => scaffoldKey.currentState?.openDrawer(),
                 child: IconButton(
@@ -770,8 +697,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                     key: const Key('belong_header_logo'),
                     width: 28,
                     height: 28,
-                    errorBuilder: (_, _, _) =>
-                        const Text('♾️', style: TextStyle(fontSize: 18)),
+                    errorBuilder: (_, _, _) => const Text('♾️', style: TextStyle(fontSize: 18)),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -790,8 +716,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                                 brand.shortName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: BelongTextStyles.of(context).emphasis
-                                    .copyWith(fontSize: 15),
+                                style: BelongTextStyles.of(context).emphasis.copyWith(fontSize: 15),
                               ),
                             ),
                           ),
@@ -802,10 +727,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: BelongTextStyles.of(context).emphasis
-                                  .copyWith(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                                  .copyWith(fontSize: 12, fontWeight: FontWeight.w500),
                             ),
                           ),
                         ],
@@ -817,18 +739,14 @@ class RefugeHomeScreen extends HookConsumerWidget {
                             height: 7,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: isLiveFeed
-                                  ? const Color(0xFF4CAF50)
-                                  : const Color(0xFF68A67D),
+                              color: isLiveFeed ? const Color(0xFF4CAF50) : const Color(0xFF68A67D),
                             ),
                           ),
                           const SizedBox(width: 5),
                           Flexible(
                             child: Semantics(
-                              identifier:
-                                  'active_sensory_theme_${currentMode.name}',
-                              label:
-                                  'Active sensory theme ${_sensoryThemeLabel(currentMode)}',
+                              identifier: 'active_sensory_theme_${currentMode.name}',
+                              label: 'Active sensory theme ${_sensoryThemeLabel(currentMode)}',
                               container: true,
                               explicitChildNodes: true,
                               child: Text(
@@ -840,10 +758,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color
+                                  color: Theme.of(context).textTheme.bodySmall?.color
                                       ?.withValues(alpha: 0.7),
                                 ),
                               ),
@@ -862,9 +777,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
           Semantics(
             // The name stays here without a tooltip. A tooltip hit region was
             // remaining over Vote & Feedback after the pointer passed this icon.
-            label: isContrast
-                ? 'Switch to Sage Theme'
-                : 'Switch to High Contrast',
+            label: isContrast ? 'Switch to Sage Theme' : 'Switch to High Contrast',
             excludeSemantics: true,
             child: IconButton(
               key: const Key('home_high_contrast_toggle_button'),
@@ -877,9 +790,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                 if (themeNotifier != null) {
                   themeNotifier!.toggleHighContrast();
                 } else {
-                  ref
-                      .read(sensoryThemeModeProvider.notifier)
-                      .toggleHighContrast();
+                  ref.read(sensoryThemeModeProvider.notifier).toggleHighContrast();
                 }
               },
             ),
@@ -891,26 +802,10 @@ class RefugeHomeScreen extends HookConsumerWidget {
               icon: const Icon(Icons.brightness_6_rounded, size: 20),
               onSelected: setSensoryMode,
               itemBuilder: (context) => [
-                _sensoryThemeMenuItem(
-                  mode: SensoryMode.clean,
-                  emoji: '☀️',
-                  label: 'Clean',
-                ),
-                _sensoryThemeMenuItem(
-                  mode: SensoryMode.sage,
-                  emoji: '🌿',
-                  label: 'Sage',
-                ),
-                _sensoryThemeMenuItem(
-                  mode: SensoryMode.charcoal,
-                  emoji: '🌙',
-                  label: 'Dark',
-                ),
-                _sensoryThemeMenuItem(
-                  mode: SensoryMode.contrast,
-                  emoji: '👁️',
-                  label: 'Contrast',
-                ),
+                _sensoryThemeMenuItem(mode: SensoryMode.clean, emoji: '☀️', label: 'Clean'),
+                _sensoryThemeMenuItem(mode: SensoryMode.sage, emoji: '🌿', label: 'Sage'),
+                _sensoryThemeMenuItem(mode: SensoryMode.charcoal, emoji: '🌙', label: 'Dark'),
+                _sensoryThemeMenuItem(mode: SensoryMode.contrast, emoji: '👁️', label: 'Contrast'),
               ],
             ),
           ),
@@ -938,9 +833,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: .circular(14),
                   side: BorderSide(
-                    color: isContrast
-                        ? Colors.white
-                        : Theme.of(context).dividerColor,
+                    color: isContrast ? Colors.white : Theme.of(context).dividerColor,
                   ),
                 ),
                 onSelected: (action) {
@@ -994,11 +887,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                             color: primaryColor.withValues(alpha: 0.15),
                             borderRadius: .circular(8),
                           ),
-                          child: Icon(
-                            Icons.edit_note_rounded,
-                            color: primaryColor,
-                            size: 18,
-                          ),
+                          child: Icon(Icons.edit_note_rounded, color: primaryColor, size: 18),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1008,10 +897,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                             children: [
                               const Text(
                                 'Create Post',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                               ),
                               Text(
                                 'Share an unhurried thought or prayer',
@@ -1019,10 +905,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 10,
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color,
+                                  color: Theme.of(context).textTheme.bodySmall?.color,
                                 ),
                               ),
                             ],
@@ -1043,11 +926,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                             color: Colors.amber.withValues(alpha: 0.2),
                             borderRadius: .circular(8),
                           ),
-                          child: const Icon(
-                            Icons.image_outlined,
-                            color: Colors.amber,
-                            size: 18,
-                          ),
+                          child: const Icon(Icons.image_outlined, color: Colors.amber, size: 18),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1057,10 +936,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                             children: [
                               const Text(
                                 'Create Image Post',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                               ),
                               Text(
                                 'Share a meme, photo, or scripture art',
@@ -1068,10 +944,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 10,
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color,
+                                  color: Theme.of(context).textTheme.bodySmall?.color,
                                 ),
                               ),
                             ],
@@ -1107,14 +980,9 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   ? IconButton.filledTonal(
                       key: const Key('home_top_bar_sign_in_button'),
                       tooltip: 'Sign In',
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
+                      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
                       onPressed: () => SimpleAuthScreen.show(context),
-                      icon: const Icon(
-                        Icons.login_rounded,
-                        semanticLabel: 'Sign In',
-                      ),
+                      icon: const Icon(Icons.login_rounded, semanticLabel: 'Sign In'),
                     )
                   : FilledButton.tonalIcon(
                       key: const Key('home_top_bar_sign_in_button'),
@@ -1127,10 +995,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                       label: textScale < 1.2
                           ? const Text(
                               'Sign In',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                             )
                           : const SizedBox(
                               width: 64,
@@ -1138,10 +1003,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                                 'Sign In',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                               ),
                             ),
                     ),
@@ -1164,19 +1026,14 @@ class RefugeHomeScreen extends HookConsumerWidget {
                       backgroundColor: isContrast
                           ? Colors.yellow
                           : primaryColor.withValues(alpha: 0.2),
-                      backgroundImage:
-                          (profile.avatarUrl != null &&
-                              profile.avatarUrl!.isNotEmpty)
+                      backgroundImage: (profile.avatarUrl != null && profile.avatarUrl!.isNotEmpty)
                           ? NetworkImage(profile.avatarUrl!)
                           : null,
                       onBackgroundImageError:
-                          (profile.avatarUrl != null &&
-                              profile.avatarUrl!.isNotEmpty)
+                          (profile.avatarUrl != null && profile.avatarUrl!.isNotEmpty)
                           ? (_, _) {}
                           : null,
-                      child:
-                          (profile.avatarUrl == null ||
-                              profile.avatarUrl!.isEmpty)
+                      child: (profile.avatarUrl == null || profile.avatarUrl!.isEmpty)
                           ? Text(
                               profile.initials,
                               style: TextStyle(
@@ -1234,17 +1091,13 @@ class RefugeHomeScreen extends HookConsumerWidget {
                           const UnverifiedEmailBanner(),
                           if (groupCallEntryVisible(
                             compileTimePreview: streamVideoPreviewEnabled,
-                            previewFeaturesEnabled: ref.watch(
-                              previewFeaturesEnabledProvider,
-                            ),
+                            previewFeaturesEnabled: ref.watch(previewFeaturesEnabledProvider),
                             signedIn: profile.isSignedIn,
                           ))
                             GroupCallPreviewBanner(
                               initialCallId: groupCallIdFromLocation(Uri.base),
                               displayName: profile.displayName,
-                              shareOrigin: Uri.parse(
-                                ref.watch(appFlavorProvider).websiteUrl,
-                              ),
+                              shareOrigin: Uri.parse(ref.watch(appFlavorProvider).websiteUrl),
                             ),
                           Expanded(child: buildActiveBottomTabBody()),
                         ],
@@ -1295,9 +1148,7 @@ class _BelongSubHeaderBar extends StatelessWidget {
     final postsLabel = thisSpaceSectionLabel(spaceTitle);
 
     Future<void> openVoteAndFeedback() async {
-      final bytes = await captureRepaintBoundary(
-        rootFeedbackRepaintBoundaryKey,
-      );
+      final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
         BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes);
       }
@@ -1400,9 +1251,7 @@ void _showCreatePostModal({
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: .vertical(top: .circular(20)),
-    ),
+    shape: const RoundedRectangleBorder(borderRadius: .vertical(top: .circular(20))),
     builder: (ctx) => SystemBottomInset(
       child: SafeArea(
         child: SingleChildScrollView(
@@ -1418,21 +1267,14 @@ void _showCreatePostModal({
                     Row(
                       children: [
                         Icon(
-                          isImagePost
-                              ? Icons.image_outlined
-                              : Icons.post_add_rounded,
+                          isImagePost ? Icons.image_outlined : Icons.post_add_rounded,
                           size: 20,
                           color: primaryColor,
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          isImagePost
-                              ? 'Create Image Post'
-                              : 'Create Reflection Post',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          isImagePost ? 'Create Image Post' : 'Create Reflection Post',
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -1522,9 +1364,7 @@ PopupMenuItem<SensoryMode> _sensoryThemeMenuItem({
     button: true,
     child: Row(
       children: [
-        ExcludeSemantics(
-          child: Text(emoji, style: const TextStyle(fontSize: 14)),
-        ),
+        ExcludeSemantics(child: Text(emoji, style: const TextStyle(fontSize: 14))),
         const SizedBox(width: 8),
         Text(label),
       ],
@@ -1537,8 +1377,7 @@ class _BannedSessionLockout extends ConsumerStatefulWidget {
   const _BannedSessionLockout();
 
   @override
-  ConsumerState<_BannedSessionLockout> createState() =>
-      _BannedSessionLockoutState();
+  ConsumerState<_BannedSessionLockout> createState() => _BannedSessionLockoutState();
 }
 
 class _BannedSessionLockoutState extends ConsumerState<_BannedSessionLockout> {
