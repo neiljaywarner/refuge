@@ -3,6 +3,7 @@
 > *"I praise you because I am fearfully and wonderfully made."* — **Psalm 139:14**  
 > **As of November 1, 2026**: soft launch is open. A fresh non-DEV production deploy (aim **0.9.7**, **0.9.8**, or a named **1.0.0**) is still ahead — [issue #765](https://github.com/neiljaywarner/refuge/issues/765).  
 > **Production**: **[`https://belongonthespectrum.web.app/`](https://belongonthespectrum.web.app/)** · **Dev**: **[`https://dev-belongonthespectrum.web.app/`](https://dev-belongonthespectrum.web.app/)**  
+> **QA (belong-beta)**: [`https://belong-qa.refugesite.com/`](https://belong-qa.refugesite.com/) is the intended QA address and is not yet live. `flutter run -t lib/main_qa.dart` launches a local build and does not deploy the host. The flavor reads `BelongQaPowerSyncConfig` and does not sync. Parity is not done: [`docs/belong-qa-parity.md`](docs/belong-qa-parity.md).  
 > **First Community**: **[Belong on the Spectrum](https://www.belongonthespectrum.com/)** (partnered with **[DFW Church](https://dfwchurch.org)**)  
 > **Not a Belong host**: [`https://onthespectrum.web.app/`](https://onthespectrum.web.app/) (Firebase Site Not Found). The October 24–31 overlap window is past.
 

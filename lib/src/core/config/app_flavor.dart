@@ -1,14 +1,16 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'belong_qa_powersync_config.dart';
 import 'native_launcher_labels.dart';
 
 /// Multi-environment flavors following ADR 0006 (CodeWithAndrea + VGV hybrid)
 /// so `dev` testing and preview channels never clash with `prod` community
 /// data, Firebase Analytics, or Firebase Remote Config.
 ///
-/// **Active flavors today**: [dev] and [prod] only.
-/// [stg] and [qa] remain enum hooks for [#40](https://github.com/neiljaywarner/refuge/issues/40)
-/// and are not deployed yet.
+/// **Deployed hosts today**: [dev] and [prod].
+/// [qa] boots from `lib/main_qa.dart` and shows [belongBetaLabel]. It is not
+/// promoted. [stg] remains an enum hook for
+/// [#40](https://github.com/neiljaywarner/refuge/issues/40).
 ///
 /// Web app origins use Firebase Hosting (`*.web.app`), parallel to Android
 /// `applicationId` suffixes (`.dev` / none for prod):
@@ -28,6 +30,9 @@ enum AppFlavor {
   /// Canonical production marketing name (launcher title when [isProduction]).
   static const String productionMarketingName = productionLauncherTitle;
 
+  /// Visible chrome on the QA build. Not a claim that parity with prod is done.
+  static const String belongBetaLabel = 'belong-beta';
+
   /// Canonical base application / bundle identifier across Android, iOS, and macOS.
   static const String baseApplicationId = 'com.belongonthespectrum.refuge';
 
@@ -46,13 +51,27 @@ enum AppFlavor {
 
   /// Home-screen / launcher title. Non-production flavors use a VGV-style
   /// `[ENV]` prefix so dev and prod installs are easy to tell apart.
-  String get launcherTitle => launcherTitleForFlavorSlug(slug, isProduction: isProduction);
+  /// QA uses [belongBetaLabel] so the window title matches the in-app chrome.
+  String get launcherTitle {
+    if (this == AppFlavor.qa) {
+      return '[$belongBetaLabel] $productionMarketingName';
+    }
+    return launcherTitleForFlavorSlug(slug, isProduction: isProduction);
+  }
 
   /// Human-readable name (same as [launcherTitle]).
   String get displayName => launcherTitle;
 
-  /// Short uppercase tag for in-app chrome when not production (`DEV`, `STG`, …).
-  String? get environmentTag => isProduction ? null : slug.toUpperCase();
+  /// Short tag for in-app chrome when not production (`DEV`, `belong-beta`, …).
+  String? get environmentTag {
+    if (isProduction) return null;
+    if (this == AppFlavor.qa) return belongBetaLabel;
+    return slug.toUpperCase();
+  }
+
+  /// PowerSync URL for this flavor. Only [qa] has one, and nothing connects.
+  String? get powerSyncEndpoint =>
+      this == AppFlavor.qa ? BelongQaPowerSyncConfig.endpoint : null;
 
   /// Environment suffix appended to [baseApplicationId] for non-production builds
   /// (e.g., `.dev`, `.stg`, `.qa`, or `''` for production).
@@ -87,7 +106,8 @@ enum AppFlavor {
   String get magicLinkRedirectUrl => '$firebaseHostingUrl/auth';
 
   /// Marketing / Circle website (flavor-independent brand home page).
-  static const String marketingWebsiteUrl = 'https://www.belongonthespectrum.com/';
+  static const String marketingWebsiteUrl =
+      'https://www.belongonthespectrum.com/';
 
   static AppFlavor fromString(String value) => AppFlavor.values.firstWhere(
     (f) => f.slug.toLowerCase() == value.trim().toLowerCase(),
