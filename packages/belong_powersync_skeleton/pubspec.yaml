@@ -1,0 +1,13 @@
+name: belong_powersync_skeleton
+description: >-
+  SKELETON sync boundaries for Belong QA (Postgres 16 + PowerSync OE).
+  No live sync; names tables for future bucket rules.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.13.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

@@ -64,6 +64,13 @@ jobs:
       - name: Analyze lint plugin
         run: dart analyze packages/belong_lints
 
+      - name: Analyze belong PowerSync skeleton package
+        working-directory: packages/belong_powersync_skeleton
+        run: |
+          dart pub get
+          dart analyze --fatal-infos .
+          dart test
+
       # The app still has analyzer errors that predate this workflow.
       # This step fails only when a new Belong or pyramid rule is violated.
       - name: Belong lint rules
