@@ -32,7 +32,7 @@ for arg in "$@"; do
       ;;
     --help|-h)
       echo "Usage: scripts/bema_demo_preview_deploy.sh"
-      echo "Runs the CI test list, builds the flagged dev web app, and deploys"
+      echo "Runs the CI test list, builds lib/main_bema.dart with BRAND=bema, and deploys"
       echo "Firebase Hosting channel ${CHANNEL} on site ${DEV_SITE} for 14 days."
       exit 0
       ;;
@@ -84,13 +84,16 @@ if [[ ${#CI_TEST_FILES[@]} -eq 0 ]]; then
 fi
 flutter test "${CI_TEST_FILES[@]}"
 
-echo "Building the flagged dev web app..."
+echo "Building the BEMA-branded dev web app..."
 export STREAM_VIDEO_PREVIEW=true
 export STREAM_TOKEN_ENDPOINT="$TOKEN_ENDPOINT"
-flutter build web -t lib/main_dev.dart \
+flutter build web -t lib/main_bema.dart \
+  --dart-define=BRAND=bema \
   --dart-define=FLAVOR=dev \
   --dart-define=STREAM_VIDEO_PREVIEW=true \
   --dart-define=STREAM_TOKEN_ENDPOINT="$TOKEN_ENDPOINT"
+
+python3 scripts/bema_brand_web_shell.py build/web
 
 echo "Deploying preview channel ${CHANNEL} on ${DEV_SITE} (14 days)..."
 echo "This does not run 'firebase deploy' and does not update ${LIVE_DEV_URL}."

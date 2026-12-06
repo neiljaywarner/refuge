@@ -68,7 +68,7 @@ def wordmark_png(size: int = 192) -> bytes:
 def main() -> None:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else 'build/web')
     index = root / 'index.html'
-    text = index.read_text()
+    text = index.read_text(encoding="utf-8")
     replacements = {
         'Belong on the Spectrum — You belong here. A calm, neurodivergent-affirming Christian & autistic fellowship community.':
             'BEMA Discussion Group — Discuss the BEMA podcast together.',
@@ -85,16 +85,16 @@ def main() -> None:
     }
     for old, new in replacements.items():
         text = text.replace(old, new)
-    index.write_text(text)
+    index.write_text(text, encoding="utf-8")
 
     manifest_path = root / 'manifest.json'
-    manifest = json.loads(manifest_path.read_text())
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest['name'] = 'BEMA Discussion Group'
     manifest['short_name'] = 'BEMA Group'
     manifest['background_color'] = '#222222'
     manifest['theme_color'] = '#2A2A2A'
     manifest['description'] = 'Discuss the BEMA podcast together.'
-    manifest_path.write_text(json.dumps(manifest, indent=4) + '\n')
+    manifest_path.write_text(json.dumps(manifest, indent=4) + "\n", encoding="utf-8")
 
     png = wordmark_png()
     for relative in [
