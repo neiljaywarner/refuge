@@ -177,8 +177,8 @@ void main() {
       );
 
       // The test binding still publishes semantics on this owner.
-    // ignore: deprecated_member_use
-    final root = tester.binding.pipelineOwner.semanticsOwner?.rootSemanticsNode;
+      // ignore: deprecated_member_use
+      final root = tester.binding.pipelineOwner.semanticsOwner?.rootSemanticsNode;
       var mentions = 0;
       void visit(SemanticsNode node) {
         if (node.label.contains('This week is BEMA 184')) mentions++;
@@ -478,7 +478,8 @@ void main() {
     expect(find.text('Apple Podcasts'), findsNothing);
     expect(find.text('[Question]'), findsNothing);
     expect(find.text('Question'), findsWidgets);
-    expect(find.textContaining('Gathered in peace'), findsNothing);
+    expect(find.textContaining('Gathered in peace • 1 reflection'), findsOneWidget);
+    expect(find.textContaining('2 reflection'), findsNothing);
   });
 }
 

@@ -76,6 +76,7 @@ test/core/theme/belong_text_styles_test.dart
 test/features/about/about_build_stamp_test.dart
 test/features/bema_weekly/bema_brand_test.dart
 test/features/bema_weekly/bema_demo_quickfixes_test.dart
+test/features/bema_weekly/bema_demo_red_flags_test.dart
 test/features/bema_weekly/bema_search_test.dart
 test/features/admin/admin_member_banning_widget_test.dart
 test/features/admin/ban_erase_failure_test.dart

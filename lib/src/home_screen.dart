@@ -134,6 +134,26 @@ class RefugeHomeScreen extends HookConsumerWidget {
       [activeRepository, selectedSpace.value],
     );
     final quietDigestSnapshot = useFuture(quietDigestFuture);
+    // BEMA counts the same rows the feed paints. The repository digest still
+    // includes shared-room rows the feed hides (before 21 Nov, other brands).
+    final bemaRoomCountLine =
+        brand.isBema && selectedSpace.value != 'saved_for_later' && postsSnapshot.hasData
+        ? bemaVisibleRoomCountLine(
+            FeedQuery.apply(
+              posts: postsSnapshot.data!,
+              toneFilter: activeFilter.value,
+              sort: activeSort.value,
+              signedIn: profile.isSignedIn,
+              latestActivityByPost: activityTimestampsAsync.valueOrNull,
+              commentCounts: commentCountsAsync.valueOrNull,
+              userInterests: FeedQuery.interestsFrom(
+                comfortBadges: profile.comfortBadges,
+                bio: profile.bio,
+                tagline: profile.tagline,
+              ),
+            ),
+          )
+        : null;
 
     final SensoryMode currentMode = themeNotifier?.mode ?? ref.watch(sensoryThemeModeProvider);
     final isContrast = currentMode == SensoryMode.contrast;
@@ -431,6 +451,15 @@ class RefugeHomeScreen extends HookConsumerWidget {
                       ),
                     ),
                   ),
+                if (!largeFont && brand.isBema && bemaRoomCountLine != null)
+                  SliverToBoxAdapter(
+                    child: QuietDigestBanner(
+                      key: const Key('bema_room_count_banner'),
+                      primaryColor: primaryColor,
+                      legacyMessage: bemaRoomCountLine,
+                      isContrast: isContrast,
+                    ),
+                  ),
                 if (!largeFont &&
                     !brand.isBema &&
                     quietDigestSnapshot.hasData &&
@@ -648,7 +677,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
               showWelcome: remoteConfig.bannerEnabled,
               welcomeTitle: remoteConfig.welcomeTitle,
               welcomeMessage: remoteConfig.welcomeMessage,
-              gatheringSummary: brand.isBema ? null : quietDigestSnapshot.data,
+              gatheringSummary: brand.isBema ? bemaRoomCountLine : quietDigestSnapshot.data,
+              showVote: brand.showFeedbackEntry,
               onSelectFeed: () {
                 activeBottomTab.value = BelongBottomTab.home;
                 homeSubView.value = BelongHomeSubView.feed;
