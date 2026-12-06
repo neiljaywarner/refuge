@@ -20,7 +20,81 @@ void main() {
       reactions: const {},
     );
     expect(bemaKeepsFeedPost(olderBelongRow), isFalse);
-    expect(bemaKeepsFeedPost(weeklyDiscussionPost(currentBemaWeeklyStudy)), isTrue);
+    expect(
+      bemaKeepsFeedPost(weeklyDiscussionPost(currentBemaWeeklyStudy)),
+      isTrue,
+    );
+  });
+
+  test('current study stays findable even if the registry list is stale', () {
+    expect(
+      weeklyStudyForPostId(currentBemaWeeklyStudy.discussionPostId)
+          ?.episodeNumber,
+      currentBemaWeeklyStudy.episodeNumber,
+    );
+    expect(
+      bemaWeeklyStudyRegistry().map((study) => study.episodeNumber),
+      contains(currentBemaWeeklyStudy.episodeNumber),
+    );
+  });
+
+  test('ordinary prayers and identity words stay visible', () {
+    final prayer = Post(
+      id: 'prayer-refuge-1',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: '[Prayer Request]',
+      content: 'God is our refuge and strength.',
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    final identity = Post(
+      id: 'prayer-identity-1',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: '[Fellowship]',
+      content: 'I am autistic and grateful for this group.',
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    final foreignBrand = Post(
+      id: 'prayer-brand-1',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: '[General Chat]',
+      content: 'Hello from Belong on the Spectrum.',
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    expect(bemaKeepsFeedPost(prayer), isTrue);
+    expect(bemaKeepsFeedPost(identity), isTrue);
+    expect(bemaKeepsFeedPost(foreignBrand), isFalse);
+  });
+
+  test('member reflections about an earlier episode stay in the feed', () {
+    final memberNote = Post(
+      id: 'study-member-183',
+      authorName: 'Fellow Member',
+      spaceKey: 'study',
+      toneTag: '[Bible Deep-Dive]',
+      content:
+          'BEMA 183, Revelation — Seals from Scripture is still on my mind.',
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    final staleAuto = Post(
+      id: 'generated-stale-183',
+      authorName: 'Weekly Study',
+      spaceKey: 'study',
+      toneTag: '[Resource]',
+      content: 'BEMA 183, Revelation — Seals from Scripture',
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    expect(weeklyStudyForPost(memberNote), isNull);
+    expect(bemaKeepsFeedPost(memberNote), isTrue);
+    expect(weeklyStudyForPost(staleAuto)?.episodeNumber, 183);
+    expect(bemaKeepsFeedPost(staleAuto), isFalse);
   });
 
   testWidgets('the This Week card names episode 184', (tester) async {
