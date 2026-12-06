@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 
+import '../../branding/presentation/brand_config_provider.dart';
 import 'reflections_providers.dart';
 
 const List<String> kToneFilters = [
@@ -61,51 +62,59 @@ class ToneFilterRow extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
-    padding: const .symmetric(horizontal: 14.0, vertical: 2.0),
-    child: Row(
-      children: [
-        const Text(
-          'Filter: ',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-        ),
-        const Gap(6),
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: kToneFilters.map((f) {
-                final isSelected = activeFilter == f;
-                final semanticsId = toneFilterSemanticsId(f);
-                return Padding(
-                  padding: const .only(right: 6.0),
-                  child: Semantics(
-                    identifier: semanticsId,
-                    button: true,
-                    selected: isSelected,
-                    label: f,
-                    child: ChoiceChip(
-                      key: Key(semanticsId),
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      showCheckmark: false,
-                      label: Text(f, style: const TextStyle(fontSize: 10)),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bema = ref.watch(communityBrandConfigProvider).isBema;
+    final filters = toneFiltersForBrand(bema: bema);
+    return Padding(
+      padding: const .symmetric(horizontal: 14.0, vertical: 2.0),
+      child: Row(
+        children: [
+          const Text(
+            'Filter: ',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+          const Gap(6),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: filters.map((f) {
+                  final isSelected = activeFilter == f;
+                  final semanticsId = toneFilterSemanticsId(f);
+                  final label = toneTagLabel(f, bema: bema);
+                  return Padding(
+                    padding: const .only(right: 6.0),
+                    child: Semantics(
+                      identifier: semanticsId,
+                      button: true,
                       selected: isSelected,
-                      onSelected: (_) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (!context.mounted) return;
-                          ref.read(activeFilterProvider.notifier).state = f;
-                          onSelectFilter(f);
-                        });
-                      },
+                      label: label,
+                      child: ChoiceChip(
+                        key: Key(semanticsId),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        showCheckmark: false,
+                        label: Text(
+                          label,
+                          style: const TextStyle(fontSize: 10),
+                        ),
+                        selected: isSelected,
+                        onSelected: (_) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (!context.mounted) return;
+                            ref.read(activeFilterProvider.notifier).state = f;
+                            onSelectFilter(f);
+                          });
+                        },
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

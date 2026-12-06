@@ -60,6 +60,12 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
     onSelectSpaceItem(item);
   }
 
+  /// Belong keeps each room's catalog title. BEMA uses [bemaSpaceTitle].
+  String _spaceTitle(BelongSpaceItem item, {required bool bema}) {
+    if (!bema) return item.title;
+    return bemaSpaceTitle(item.slug);
+  }
+
   /// Belong keeps each room's catalog subtitle. BEMA renames the three rooms
   /// it shows.
   String _spaceSubtitle(BelongSpaceItem item, {required bool bema}) {
@@ -134,6 +140,10 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
                         _SpaceRowTile(
                           key: Key('space_tile_${section.items[i].slug}'),
                           item: section.items[i],
+                          title: _spaceTitle(
+                            section.items[i],
+                            bema: brand.isBema,
+                          ),
                           subtitle: _spaceSubtitle(
                             section.items[i],
                             bema: brand.isBema,
@@ -190,12 +200,14 @@ class _SpaceRowTile extends StatelessWidget {
   const _SpaceRowTile({
     super.key,
     required this.item,
+    required this.title,
     required this.subtitle,
     required this.isSelected,
     required this.onTap,
   });
 
   final BelongSpaceItem item;
+  final String title;
   final String subtitle;
   final bool isSelected;
   final VoidCallback onTap;
@@ -230,7 +242,7 @@ class _SpaceRowTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      label: opensLink ? 'Open ${item.title}' : item.title,
+      label: opensLink ? 'Open $title' : title,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
@@ -249,7 +261,7 @@ class _SpaceRowTile extends StatelessWidget {
                     crossAxisAlignment: .start,
                     children: [
                       Text(
-                        item.title,
+                        title,
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: isSelected

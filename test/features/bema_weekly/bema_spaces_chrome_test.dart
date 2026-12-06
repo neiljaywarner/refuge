@@ -124,6 +124,8 @@ void main() {
     expect(find.text('Disciples Today'), findsNothing);
     expect(find.text('General Chat'), findsNothing);
     expect(find.text('Weekly Study'), findsOneWidget);
+    expect(find.text('Prayer Sanctuary'), findsNothing);
+    expect(find.text('Online Resources / Videos'), findsOneWidget);
     expect(
       find.byKey(const Key('return_to_prayer_sanctuary_button')),
       findsNothing,
@@ -141,6 +143,57 @@ void main() {
       'resources_videos',
     ]);
   });
+
+  testWidgets('default tone filters keep Belong tags and brackets', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: ToneFilterRow(
+              activeFilter: 'All',
+              onSelectFilter: _ignoreFilter,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('[Autism & Faith Meme]'), findsOneWidget);
+    expect(find.text('[Prayer Request]'), findsOneWidget);
+  });
+
+  testWidgets('bema tone filters hide Belong-only tags and drop brackets', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          communityBrandConfigProvider.overrideWithValue(
+            const CommunityBrandConfig.bema(),
+          ),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: ToneFilterRow(
+              activeFilter: 'All',
+              onSelectFilter: _ignoreFilter,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('[Autism & Faith Meme]'), findsNothing);
+    expect(find.text('Autism & Faith Meme'), findsNothing);
+    expect(find.text('[Prayer Request]'), findsNothing);
+    expect(find.text('Prayer Request'), findsOneWidget);
+  });
 }
 
 void _ignoreSpace(BelongSpaceItem item) {}
+
+void _ignoreFilter(String value) {}
