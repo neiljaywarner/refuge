@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/preprod/belong_preprod_config.dart';
+import '../../../core/preprod/preprod_clients.dart';
 import '../domain/feedback_and_voting_models.dart';
 import 'feature_voting_backend_config.dart';
 import 'feature_voting_repository.dart';
+import 'member_feedback_bridge.dart';
 
 /// Production voting adapter: Firestore is canonical; mirrors are optional.
 ///
@@ -61,6 +64,20 @@ class ResilientFeatureVotingRepository implements FeatureVotingRepository {
       return;
     }
 
+    if (belongPreprodActive) {
+      try {
+        await preprodMirrorFeatureVote(
+          featureId: featureId,
+          votes: item.votes,
+          userVoted: item.userVoted,
+          memberId: readCurrentMemberId(),
+        );
+      } catch (_) {
+        // A spare copy must not blank the board.
+      }
+      return;
+    }
+
     if (!isAppwriteFeatureVotingMirrorEnabled) {
       return;
     }
@@ -93,13 +110,26 @@ class ResilientFeatureVotingRepository implements FeatureVotingRepository {
     String? attachmentUrl,
     Uint8List? screenshotAttachment,
     String? submissionId,
-  }) => _primary.submitFeedback(
-    sentiment: sentiment,
-    message: message,
-    rating: rating,
-    contactEmail: contactEmail,
-    attachmentUrl: attachmentUrl,
-    screenshotAttachment: screenshotAttachment,
-    submissionId: submissionId,
-  );
+  }) async {
+    final result = await _primary.submitFeedback(
+      sentiment: sentiment,
+      message: message,
+      rating: rating,
+      contactEmail: contactEmail,
+      attachmentUrl: attachmentUrl,
+      screenshotAttachment: screenshotAttachment,
+      submissionId: submissionId,
+    );
+    if (belongPreprodActive && result.savedLocally) {
+      unawaited(
+        preprodStoreFeedback(
+          sentiment: sentiment.name,
+          message: message,
+          rating: rating,
+          memberId: readCurrentMemberId(),
+        ).catchError((Object _) => (status: 0, body: '')),
+      );
+    }
+    return result;
+  }
 }

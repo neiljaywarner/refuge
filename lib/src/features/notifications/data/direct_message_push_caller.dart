@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/appwrite/appwrite_config.dart';
+import '../../../core/preprod/belong_preprod_config.dart';
+import '../../../core/preprod/preprod_clients.dart';
 import '../domain/calm_notification_preferences.dart';
 import '../domain/direct_message_push_policy.dart';
 
@@ -43,6 +45,10 @@ Future<void> _execute(Map<String, Object?> body, {bool waitForResponse = false})
     if (Firebase.apps.isEmpty) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    if (belongPreprodActive) {
+      await preprodDirectMessagePush({...body, 'memberId': user.uid});
+      return;
+    }
     final idToken = await user.getIdToken();
     if (idToken == null || idToken.isEmpty) return;
 

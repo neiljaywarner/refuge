@@ -1,0 +1,38 @@
+# Public hostname is Caddy's job. The container listens on the docker network.
+apiServer:
+  port: 8080
+  publicHost: localhost
+  publicPort: 8080
+  publicScheme: http
+
+insightsServer:
+  port: 8081
+  publicHost: localhost
+  publicPort: 8081
+  publicScheme: http
+
+webServer:
+  port: 8082
+  publicHost: localhost
+  publicPort: 8082
+  publicScheme: http
+
+database:
+  host: postgres
+  port: 5432
+  name: belong_preprod
+  user: belong_preprod_user
+  requireSsl: false
+
+redis:
+  enabled: false
+  host: localhost
+  port: 6379
+
+maxRequestSize: 524288
+
+sessionLogs:
+  consoleEnabled: false
+
+futureCall:
+  enabled: false

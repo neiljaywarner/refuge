@@ -5,6 +5,7 @@ import 'catalog.dart';
 import 'config.dart';
 import 'engine.dart';
 import 'errors.dart';
+import 'preprod_destination.dart';
 import 'transport.dart';
 
 const _encoder = JsonEncoder.withIndent('  ');
@@ -35,6 +36,9 @@ Environment (no flags for secrets):
   APPWRITE_PROJECT_ID        default 6adae5c40013c409e109
   APPWRITE_DATABASE_ID       default belong_community_db
   FIRESTORE_PROJECT_ID       default belongonthespectrum
+  BACKUP_DESTINATION         appwrite (default) or preprod
+  BELONG_PREPROD_API_URL     required when BACKUP_DESTINATION=preprod
+  BELONG_PREPROD_BACKUP_TOKEN  required for a preprod --write
 
 --output must be outside this public repository. Stdout from sync --dry-run
 contains document payloads. Do not paste it into an issue or pull request.
@@ -63,6 +67,7 @@ Future<int> runFirestoreAppwriteBackup(
     final flags = _parseFlags(args.skip(1).toList());
     final config = BackupConfig.fromEnvironment(env);
     final http = transport ?? IoBackupTransport();
+    final preprod = preprodBackupSelected(env);
     final now = (clock ?? DateTime.now)().toUtc();
     switch (command) {
       case 'inventory':
@@ -78,6 +83,12 @@ Future<int> runFirestoreAppwriteBackup(
       case 'provision':
         final collection = _collection(flags);
         _requireMode(flags);
+        if (preprod) {
+          err.writeln(
+            'Preprod tables come from the Postgres migration. No Appwrite table was created.',
+          );
+          return 0;
+        }
         if (flags.dryRun) {
           out.writeln(_encoder.convert(_requestJson(provisionRequests(collection, config))));
           err.writeln('dry-run: no table was created.');
@@ -99,6 +110,13 @@ Future<int> runFirestoreAppwriteBackup(
             78,
           );
         }
+        Future<void> Function(MirrorRow row)? writeRow;
+        if (preprod) {
+          final endpoint = requirePreprodEndpoint(env);
+          final token = flags.dryRun ? '' : requirePreprodBackupToken(env);
+          writeRow = (row) =>
+              writePreprodBackupRow(transport: http, endpoint: endpoint, token: token, row: row);
+        }
         final report = await syncCollection(
           collection: collection,
           config: config,
@@ -107,6 +125,7 @@ Future<int> runFirestoreAppwriteBackup(
           mirroredAt: now,
           inputText: input,
           since: flags.since,
+          writeRow: writeRow,
         );
         final json = _encoder.convert(
           report.toJson(includeRows: flags.dryRun || flags.output != null),
@@ -134,12 +153,23 @@ Future<int> runFirestoreAppwriteBackup(
             64,
           );
         }
+        var restoreInput = input;
+        if (preprod && restoreInput == null) {
+          final endpoint = requirePreprodEndpoint(env);
+          final token = requirePreprodBackupToken(env);
+          restoreInput = await readPreprodBackup(
+            transport: http,
+            endpoint: endpoint,
+            token: token,
+            tableId: collection.tableId,
+          );
+        }
         final report = await restoreCollection(
           collection: collection,
           config: config,
           transport: http,
           dryRun: flags.dryRun,
-          inputText: input,
+          inputText: restoreInput,
         );
         final json = _encoder.convert(
           report.toJson(includePatches: flags.dryRun || flags.output != null),

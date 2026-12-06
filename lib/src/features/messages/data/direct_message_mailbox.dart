@@ -14,6 +14,7 @@ import '../../profile/presentation/belong_members_directory_view.dart';
 import '../domain/message_recipient.dart';
 import '../domain/message_thread.dart';
 import '../domain/stored_direct_message.dart';
+import '../../../core/preprod/preprod_clients.dart';
 import 'direct_message_mirror.dart';
 
 fb_auth.User? _currentFirebaseUser() {
@@ -632,5 +633,10 @@ MessageThread _threadForMessage(
   );
 }
 
-DirectMessageMailbox createDirectMessageMailbox({AppFlavor flavor = AppFlavor.dev}) =>
-    FirestoreDirectMessageMailbox(isProduction: flavor.isProduction);
+DirectMessageMailbox createDirectMessageMailbox({AppFlavor flavor = AppFlavor.dev}) {
+  final mirror = selectDirectMessageMirror();
+  return FirestoreDirectMessageMailbox(
+    isProduction: flavor.isProduction,
+    mirror: mirror is PreprodDirectMessageMirror ? mirror : null,
+  );
+}

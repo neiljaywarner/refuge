@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/appwrite/appwrite_config.dart';
+import '../../../core/preprod/belong_preprod_config.dart';
+import '../../../core/preprod/preprod_clients.dart';
 
 /// Appwrite function that files a stored note. Public id, not a secret.
 const feedbackForwardFunctionId = 'feedback-forward';
@@ -87,6 +89,15 @@ class AppwriteMemberFeedbackBridge {
     try {
       final idToken = await _idTokenReader();
       if (idToken == null || idToken.isEmpty) return null;
+      if (belongPreprodActive) {
+        final result = await preprodStoreFeedback(
+          sentiment: 'note',
+          message: id,
+          memberId: readCurrentMemberId(),
+        );
+        if (result.status < 200 || result.status >= 300 || result.body.isEmpty) return null;
+        return parseMemberFeedbackForwardResponse(jsonDecode(result.body));
+      }
       final url = Uri.parse('${_config.endpoint.trim()}/functions/$functionId/executions');
       final response = await _client
           .post(

@@ -1,0 +1,18 @@
+name: belong_preprod_server
+description: >-
+  Preprod Belong tenant API. Serverpod 4 routes and a private Postgres
+  database duplicate the Appwrite pieces. Production stays on Appwrite.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  crypto: ^3.0.6
+  postgres: ^3.5.0
+  serverpod: ^4.1.2
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.2

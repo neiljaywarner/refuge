@@ -128,9 +128,10 @@ Future<SyncReport> syncCollection({
   required DateTime mirroredAt,
   String? inputText,
   DateTime? since,
+  Future<void> Function(MirrorRow row)? writeRow,
 }) async {
   requireSyncable(collection);
-  config.requireHttps();
+  if (writeRow == null) config.requireHttps();
   final documents = inputText != null
       ? documentsFromInput(inputText, collection)
       : await _fetchLive(collection, config, transport);
@@ -156,22 +157,28 @@ Future<SyncReport> syncCollection({
     rows.add(row);
   }
   if (!dryRun) {
-    _requireApiKey(config);
-    for (final row in rows) {
-      await _sendOk(
-        transport,
-        BackupRequest(
-          method: 'PUT',
-          url: Uri.parse(
-            '${config.normalizedEndpoint}/tablesdb/${config.databaseId}/tables/'
-            '${collection.tableId}/rows/${Uri.encodeComponent(row.rowId)}',
+    if (writeRow != null) {
+      for (final row in rows) {
+        await writeRow(row);
+      }
+    } else {
+      _requireApiKey(config);
+      for (final row in rows) {
+        await _sendOk(
+          transport,
+          BackupRequest(
+            method: 'PUT',
+            url: Uri.parse(
+              '${config.normalizedEndpoint}/tablesdb/${config.databaseId}/tables/'
+              '${collection.tableId}/rows/${Uri.encodeComponent(row.rowId)}',
+            ),
+            headers: _appwriteHeaders(config, includeKey: true),
+            body: jsonEncode({'data': row.data, 'permissions': <String>[]}),
           ),
-          headers: _appwriteHeaders(config, includeKey: true),
-          body: jsonEncode({'data': row.data, 'permissions': <String>[]}),
-        ),
-        config,
-        'Appwrite upsert ${row.rowId}',
-      );
+          config,
+          'Appwrite upsert ${row.rowId}',
+        );
+      }
     }
   }
   return SyncReport(
