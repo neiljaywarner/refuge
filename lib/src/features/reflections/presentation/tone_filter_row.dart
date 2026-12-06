@@ -19,6 +19,26 @@ const List<String> kToneFilters = [
   '[Other]',
 ];
 
+/// Visible label. The BEMA build drops the literal square brackets.
+String toneTagLabel(String tag, {required bool bema}) {
+  if (!bema || tag == 'All') return tag;
+  return tag.replaceAll('[', '').replaceAll(']', '').trim();
+}
+
+/// Tone menu for the active brand. BEMA hides Belong-only tags.
+List<String> toneFiltersForBrand({required bool bema}) {
+  if (!bema) return kToneFilters;
+  const hidden = {
+    '[Special Interest Infodump]',
+    '[Autism & Faith Meme]',
+    '[Autism & Faith Memes]',
+  };
+  return [
+    for (final filter in kToneFilters)
+      if (!hidden.contains(filter)) filter,
+  ];
+}
+
 /// Stable semantics id / widget key for a tone filter pill.
 String toneFilterSemanticsId(String filter) {
   if (filter == 'All') return 'tone_filter_chip_all';
@@ -34,14 +54,21 @@ class ToneFilterRow extends ConsumerWidget {
   final String activeFilter;
   final ValueChanged<String> onSelectFilter;
 
-  const ToneFilterRow({super.key, required this.activeFilter, required this.onSelectFilter});
+  const ToneFilterRow({
+    super.key,
+    required this.activeFilter,
+    required this.onSelectFilter,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Padding(
     padding: const .symmetric(horizontal: 14.0, vertical: 2.0),
     child: Row(
       children: [
-        const Text('Filter: ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        const Text(
+          'Filter: ',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        ),
         const Gap(6),
         Expanded(
           child: SingleChildScrollView(
