@@ -22,62 +22,57 @@ class BelongQaMuxScreen extends StatelessWidget {
     return Scaffold(
       key: const Key('belong_qa_mux_screen'),
       appBar: AppBar(title: const Text('Belong QA video')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              BelongQaMuxTargets.channelLabel,
-              key: const Key('belong_beta_channel_label'),
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              BelongQaMuxTargets.hostingUrl,
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 24),
-            Expanded(
-              child: DecoratedBox(
-                key: const Key('belong_beta_video_placeholder'),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: theme.dividerColor),
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.play_circle_outline,
-                        size: 72,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'belong-beta video placeholder',
-                        style: theme.textTheme.titleMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        playbackId.value,
-                        key: const Key('mux_playback_id_label'),
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
+      body: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                BelongQaMuxTargets.channelLabel,
+                key: const Key('belong_beta_channel_label'),
+                style: theme.textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(BelongQaMuxTargets.hostingUrl, style: theme.textTheme.bodyMedium),
+              const SizedBox(height: 24),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 180),
+                child: DecoratedBox(
+                  key: const Key('belong_beta_video_placeholder'),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: theme.dividerColor),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.play_circle_outline, size: 72, color: theme.colorScheme.primary),
+                        const SizedBox(height: 12),
+                        Text(
+                          'belong-beta video placeholder',
+                          style: theme.textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          playbackId.value,
+                          key: const Key('mux_playback_id_label'),
+                          style: theme.textTheme.bodySmall,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              videoService.runtimeType.toString(),
-              style: theme.textTheme.labelSmall,
-            ),
-          ],
+              const SizedBox(height: 16),
+              Text(videoService.runtimeType.toString(), style: theme.textTheme.labelSmall),
+            ],
+          ),
         ),
       ),
     );
