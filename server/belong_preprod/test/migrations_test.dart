@@ -43,7 +43,28 @@ void main() {
         ),
         directory: directory,
       ),
-      throwsStateError,
+      throwsA(isA<PasswordConfigException>()),
     );
+  });
+
+  test('a backslash in a database password is kept in the YAML scalar', () {
+    final directory = Directory.systemTemp.createTempSync('belong-preprod-pw-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    ensurePasswordsFile(
+      const BelongRuntimeConfig(
+        dbHost: 'postgres',
+        dbPort: 5432,
+        dbName: 'belong_preprod',
+        dbUser: 'belong_preprod_user',
+        dbPassword: r'a\b',
+        serviceSecret: '0123456789abcdef0123',
+        apiToken: '',
+        backupToken: '',
+        fcmAccessToken: '',
+      ),
+      directory: directory,
+    );
+    final text = File('${directory.path}/passwords.yaml').readAsStringSync();
+    expect(text, contains("'a\\b'"));
   });
 }

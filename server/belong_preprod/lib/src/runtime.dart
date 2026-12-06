@@ -65,7 +65,7 @@ void ensurePasswordsFile(BelongRuntimeConfig config, {Directory? directory}) {
   final password = config.dbPassword;
   final secret = config.serviceSecret.trim();
   if (password.isEmpty || secret.length < 20) {
-    throw StateError(
+    throw const PasswordConfigException(
       'Set SERVERPOD_DATABASE_PASSWORD and SERVERPOD_SERVICE_SECRET '
       '(at least 20 characters) before starting.',
     );
@@ -83,7 +83,16 @@ production:
 ''');
 }
 
+class PasswordConfigException implements Exception {
+  const PasswordConfigException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 String _yamlQuote(String value) {
-  final escaped = value.replaceAll(r'\', r'\\').replaceAll("'", "''");
+  final escaped = value.replaceAll("'", "''");
   return "'$escaped'";
 }

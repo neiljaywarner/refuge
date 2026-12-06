@@ -2,3 +2,4 @@
 build
 test
 *.md
+config/passwords.yaml

@@ -320,5 +320,56 @@ void main() {
     final android = message['android'] as Map;
     expect(android['priority'], 'NORMAL');
     expect((android['notification'] as Map)['channel_id'], 'calm_digest_channel_v2');
+    final data = message['data'] as Map;
+    expect(data['type'], 'direct_message');
+    expect(data['category'], 'direct_message');
+    expect(data['quiet'], 'true');
+  });
+
+  test('an older vote revision does not restore a removed vote', () async {
+    final api = handlers();
+    await api.handle(
+      method: 'POST',
+      path: '/api/v1/feature-votes',
+      body: {'featureId': 'quiet-hours', 'memberId': 'member-a', 'userVoted': false, 'revision': 2},
+    );
+    final older = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feature-votes',
+      body: {'featureId': 'quiet-hours', 'memberId': 'member-a', 'userVoted': true, 'revision': 1},
+    );
+    expect(older.body['votes'], 0);
+    expect(older.body['revision'], 2);
+  });
+
+  test('a verified member cannot read another mailbox', () async {
+    final api = BelongHandlers(
+      store: MemoryBelongStore(),
+      memberVerifier: (token) async => token == 'good-token' ? 'member-a' : null,
+      clock: _clock,
+    );
+    await api.handle(
+      method: 'POST',
+      path: '/api/v1/dm-mirror',
+      body: {'idToken': 'good-token', ...messageBody()},
+    );
+    final refused = await api.handle(
+      method: 'GET',
+      path: '/api/v1/mailbox',
+      headers: {'Authorization': 'Bearer good-token'},
+      query: {'participantId': 'member-b'},
+    );
+    expect(refused.status, 403);
+  });
+
+  test('a private proxy uses the forwarded client and a public peer does not', () {
+    expect(
+      sessionCallerKey(directAddress: '172.18.0.3', forwardedFor: '203.0.113.8, 172.18.0.3'),
+      '203.0.113.8',
+    );
+    expect(
+      sessionCallerKey(directAddress: '203.0.113.9', forwardedFor: '198.51.100.4'),
+      '203.0.113.9',
+    );
   });
 }

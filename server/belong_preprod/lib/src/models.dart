@@ -22,6 +22,7 @@ class const FeatureVote({
   required final String featureId,
   required final int votes,
   required final List<String> voterIds,
+  final int revision = 0,
 });
 
 class const FeedbackNote({

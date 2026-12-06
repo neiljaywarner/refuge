@@ -399,8 +399,10 @@ class FirestoreDirectMessageMailbox implements DirectMessageMailbox {
       // Keep the row on this device too. The recipient's bell can show it
       // in the same session when the Firestore read is not deployed yet.
       _offline.cacheMessage(message);
-      await _copyToMirror(message);
-      if (shouldRequestDirectMessagePush(DirectMessageSendOutcome.delivered.name)) {
+      final mirrored = await _copyToMirror(message);
+      final needsMirrorFirst = _mirror is PreprodDirectMessageMirror;
+      if (shouldRequestDirectMessagePush(DirectMessageSendOutcome.delivered.name) &&
+          (!needsMirrorFirst || mirrored)) {
         unawaited(requestDirectMessagePush(id));
       }
       return DirectMessageSendResult(
@@ -426,11 +428,13 @@ class FirestoreDirectMessageMailbox implements DirectMessageMailbox {
   }) => _offline.notificationsForUser(currentUserId: currentUserId, existing: existing);
 
   /// Copies the stored message. A down mirror does not undo the Firestore write.
-  Future<void> _copyToMirror(StoredDirectMessage message) async {
+  Future<bool> _copyToMirror(StoredDirectMessage message) async {
     try {
       await _mirror.copyMessage(message).timeout(const Duration(seconds: 2));
+      return true;
     } catch (error, stack) {
       talker.handle(error, stack, 'Direct message mirror failed');
+      return false;
     }
   }
 

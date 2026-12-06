@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/appwrite/appwrite_config.dart';
 import '../../../core/preprod/belong_preprod_config.dart';
-import '../../../core/preprod/preprod_clients.dart';
 
 /// Appwrite function that files a stored note. Public id, not a secret.
 const feedbackForwardFunctionId = 'feedback-forward';
@@ -90,13 +89,9 @@ class AppwriteMemberFeedbackBridge {
       final idToken = await _idTokenReader();
       if (idToken == null || idToken.isEmpty) return null;
       if (belongPreprodActive) {
-        final result = await preprodStoreFeedback(
-          sentiment: 'note',
-          message: id,
-          memberId: readCurrentMemberId(),
-        );
-        if (result.status < 200 || result.status >= 300 || result.body.isEmpty) return null;
-        return parseMemberFeedbackForwardResponse(jsonDecode(result.body));
+        // The note text is already stored by the voting repository. This
+        // branch must not write the document id as if it were the message.
+        return null;
       }
       final url = Uri.parse('${_config.endpoint.trim()}/functions/$functionId/executions');
       final response = await _client

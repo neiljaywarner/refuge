@@ -26,6 +26,15 @@ abstract interface class BelongStore {
 
   Future<void> upsertVote(FeatureVote vote);
 
+  /// One member change, serialized per feature so two votes cannot drop each other.
+  Future<FeatureVote> applyVote({
+    required String featureId,
+    String? memberId,
+    required bool userVoted,
+    int? absoluteVotes,
+    required int revision,
+  });
+
   Future<List<FeatureVote>> listVotes();
 
   Future<void> insertFeedback(FeedbackNote note);

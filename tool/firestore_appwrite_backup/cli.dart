@@ -170,6 +170,7 @@ Future<int> runFirestoreAppwriteBackup(
           transport: http,
           dryRun: flags.dryRun,
           inputText: restoreInput,
+          skipAppwriteHttps: preprod && restoreInput != null,
         );
         final json = _encoder.convert(
           report.toJson(includePatches: flags.dryRun || flags.output != null),

@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS feature_votes (
   feature_id TEXT PRIMARY KEY,
   votes INTEGER NOT NULL,
   voter_ids TEXT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 0,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

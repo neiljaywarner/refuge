@@ -18,7 +18,26 @@ class ResilientFeatureVotingRepository implements FeatureVotingRepository {
     required this.target,
     required FirebaseFeatureVotingRepository primary,
     this.mirrorAfterPersist,
-  }) : _primary = primary;
+  }) : _primary = primary {
+    if (belongPreprodActive) {
+      var chain = Future<void>.value();
+      final revisions = <String, int>{};
+      primary.afterVotePersisted =
+          ({required String featureId, required bool userVoted, required String memberId}) {
+            final revision = (revisions[featureId] ?? 0) + 1;
+            revisions[featureId] = revision;
+            chain = chain.then(
+              (_) => preprodMirrorFeatureVote(
+                featureId: featureId,
+                votes: 0,
+                userVoted: userVoted,
+                memberId: memberId,
+                revision: revision,
+              ),
+            );
+          };
+    }
+  }
 
   @override
   final BackendTarget target;
@@ -60,20 +79,6 @@ class ResilientFeatureVotingRepository implements FeatureVotingRepository {
         await hook(featureId: featureId, votes: item.votes, voterIds: const []);
       } catch (_) {
         // Mirrors must never surface errors to the member.
-      }
-      return;
-    }
-
-    if (belongPreprodActive) {
-      try {
-        await preprodMirrorFeatureVote(
-          featureId: featureId,
-          votes: item.votes,
-          userVoted: item.userVoted,
-          memberId: readCurrentMemberId(),
-        );
-      } catch (_) {
-        // A spare copy must not blank the board.
       }
       return;
     }

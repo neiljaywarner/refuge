@@ -15,6 +15,11 @@ typedef PushSender = Future<bool> Function({
   required String schedule,
 });
 
+/// Returns the Firebase uid for a valid ID token, or null when it is refused.
+typedef MemberTokenVerifier = Future<String?> Function(String idToken);
+
+const memberRefused = '\u0000refused';
+
 /// HTTP behavior for the Belong preprod tenant. Routes in `pod.dart` call
 /// [handle]. Tests call [handle] with the memory store.
 class BelongHandlers {
@@ -24,6 +29,7 @@ class BelongHandlers {
     this.backupToken = '',
     this.canSendPush = false,
     this.pushSender,
+    this.memberVerifier,
     this.issueFiler,
     DateTime Function()? clock,
     Random? random,
@@ -36,6 +42,7 @@ class BelongHandlers {
   final String backupToken;
   final bool canSendPush;
   final PushSender? pushSender;
+  final MemberTokenVerifier? memberVerifier;
   final Future<({int number, String htmlUrl})?> Function(FeedbackNote note)? issueFiler;
   final DateTime Function() _clock;
   final Random _random;
@@ -67,29 +74,50 @@ class BelongHandlers {
     }
 
     final backup = path == '/api/v1/backup/rows';
-    final openSession = path == '/api/v1/session-audit';
+    final openSession = path == '/api/v1/session-audit' || (verb == 'GET' && path == '/status');
     if (!openSession) {
       final refused = _authorize(normalized, backup: backup);
       if (refused != null) return refused;
     }
+    final memberUid = await _verifiedMember(verb, path, normalized, body);
+    if (memberUid == memberRefused) {
+      return const HandlerResult(401, {'error': 'member token was refused'});
+    }
 
     try {
       return await switch ((verb, path)) {
-        ('POST', '/api/v1/dm-mirror') => _mirror(body),
-        ('GET', '/api/v1/mailbox') => _mailbox(query),
-        ('POST', '/api/v1/dm-push') => _push(body),
+        ('POST', '/api/v1/dm-mirror') => _mirror(body, memberUid),
+        ('GET', '/api/v1/mailbox') => _mailbox(query, memberUid),
+        ('POST', '/api/v1/dm-push') => _push(body, memberUid),
         ('GET', '/api/v1/feature-votes') => _listVotes(),
-        ('POST', '/api/v1/feature-votes') => _vote(body),
-        ('POST', '/api/v1/feedback') => _feedback(body),
+        ('POST', '/api/v1/feature-votes') => _vote(body, memberUid),
+        ('POST', '/api/v1/feedback') => _feedback(body, memberUid),
         ('POST', '/api/v1/session-audit') => _session(body, callerKey),
         ('PUT' || 'POST', '/api/v1/backup/rows') => _backupWrite(body),
         ('GET', '/api/v1/backup/rows') => _backupList(query),
-        ('POST', '/api/v1/account-deletion') => _deletion(body),
+        ('POST', '/api/v1/account-deletion') => _deletion(body, memberUid),
         _ => Future<HandlerResult>.value(const HandlerResult(404, {'error': 'unknown route'})),
       };
     } on FormatException catch (error) {
       return HandlerResult(400, {'error': error.message});
     }
+  }
+
+  Future<String?> _verifiedMember(
+    String verb,
+    String path,
+    Map<String, String> headers,
+    Object? body,
+  ) async {
+    final verifier = memberVerifier;
+    if (verifier == null) return null;
+    if (path == '/api/v1/backup/rows' || path == '/api/v1/session-audit') return null;
+    if (verb == 'GET' && path == '/api/v1/feature-votes') return null;
+    final token = _idToken(headers, body);
+    if (token == null) return memberRefused;
+    final uid = await verifier(token);
+    if (uid == null || uid.isEmpty) return memberRefused;
+    return uid;
   }
 
   HandlerResult? _authorize(Map<String, String> headers, {required bool backup}) {
@@ -107,15 +135,22 @@ class BelongHandlers {
     return null;
   }
 
-  Future<HandlerResult> _mirror(Object? body) async {
+  Future<HandlerResult> _mirror(Object? body, String? memberUid) async {
     final json = _map(body);
     final message = dmMessageFromJson(_fieldMap(json, 'message') ?? json);
+    if (memberUid != null && message.senderId != memberUid) {
+      return const HandlerResult(403, {'error': 'not the sender'});
+    }
     await store.upsertMessage(message);
     return HandlerResult(200, {'mirrored': true, 'id': message.id});
   }
 
-  Future<HandlerResult> _mailbox(Map<String, String> query) async {
-    final participantId = query['participantId']?.trim() ?? '';
+  Future<HandlerResult> _mailbox(Map<String, String> query, String? memberUid) async {
+    final requested = query['participantId']?.trim() ?? '';
+    final participantId = memberUid ?? requested;
+    if (memberUid != null && requested.isNotEmpty && requested != memberUid) {
+      return const HandlerResult(403, {'error': 'not a participant'});
+    }
     if (!_idOk(participantId, max: 128)) {
       throw const FormatException('participantId is required');
     }
@@ -126,8 +161,9 @@ class BelongHandlers {
     });
   }
 
-  Future<HandlerResult> _push(Object? body) async {
+  Future<HandlerResult> _push(Object? body, String? memberUid) async {
     final json = _map(body);
+    if (memberUid != null) json['memberId'] = memberUid;
     final action = json['action'];
     if (action == 'register') return _register(json);
     if (action == 'send') return _send(json);
@@ -221,40 +257,32 @@ class BelongHandlers {
     });
   }
 
-  Future<HandlerResult> _vote(Object? body) async {
+  Future<HandlerResult> _vote(Object? body, String? memberUid) async {
     final json = _map(body);
     final featureId = json['featureId'];
     if (featureId is! String || !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$').hasMatch(featureId)) {
       throw const FormatException('featureId is not valid');
     }
-    final memberId = json['memberId'];
-    final member = memberId is String && memberId.trim().isNotEmpty ? memberId.trim() : null;
-    final existing = await store.readVote(featureId);
-    final voters = {...?existing?.voterIds};
-    if (member != null) {
-      if (json['userVoted'] == true) {
-        voters.add(member);
-      } else {
-        voters.remove(member);
-      }
-    }
-    final votes = member != null
-        ? voters.length
-        : (json['votes'] is int ? json['votes']! as int : existing?.votes ?? 0);
-    final vote = FeatureVote(
+    final supplied = json['memberId'];
+    final member =
+        memberUid ?? (supplied is String && supplied.trim().isNotEmpty ? supplied.trim() : null);
+    final revision = json['revision'] is int ? json['revision']! as int : 0;
+    final vote = await store.applyVote(
       featureId: featureId,
-      votes: votes < 0 ? 0 : votes,
-      voterIds: voters.toList()..sort(),
+      memberId: member,
+      userVoted: json['userVoted'] == true,
+      absoluteVotes: json['votes'] is int ? json['votes']! as int : null,
+      revision: revision,
     );
-    await store.upsertVote(vote);
     return HandlerResult(200, {
       'featureId': vote.featureId,
       'votes': vote.votes,
       'voterIds': vote.voterIds,
+      'revision': vote.revision,
     });
   }
 
-  Future<HandlerResult> _feedback(Object? body) async {
+  Future<HandlerResult> _feedback(Object? body, String? memberUid) async {
     final json = _map(body);
     final message = json['message'];
     if (message is! String || message.trim().isEmpty || message.length > 8000) {
@@ -262,7 +290,8 @@ class BelongHandlers {
     }
     final sentiment = json['sentiment'] is String ? json['sentiment']! as String : 'note';
     if (sentiment.length > 40) throw const FormatException('sentiment is too long');
-    final member = json['memberId'];
+    final suppliedMember = json['memberId'];
+    final member = memberUid ?? suppliedMember;
     final rating = json['rating'];
     final note = FeedbackNote(
       id: json['id'] is String && (json['id']! as String).trim().isNotEmpty
@@ -274,23 +303,28 @@ class BelongHandlers {
       rating: rating is int ? rating : null,
       forwardStatus: 'stored',
     );
+    await store.insertFeedback(note);
     final filer = issueFiler;
     ({int number, String htmlUrl})? issue;
-    var status = 'stored';
     if (filer != null) {
-      issue = await filer(note);
-      if (issue != null) status = 'forwarded';
+      try {
+        issue = await filer(note);
+      } catch (_) {
+        issue = null;
+      }
+      if (issue != null) {
+        await store.insertFeedback(
+          FeedbackNote(
+            id: note.id,
+            memberId: note.memberId,
+            sentiment: note.sentiment,
+            message: note.message,
+            rating: note.rating,
+            forwardStatus: 'forwarded',
+          ),
+        );
+      }
     }
-    await store.insertFeedback(
-      FeedbackNote(
-        id: note.id,
-        memberId: note.memberId,
-        sentiment: note.sentiment,
-        message: note.message,
-        rating: note.rating,
-        forwardStatus: status,
-      ),
-    );
     return HandlerResult(200, {
       'stored': true,
       'id': note.id,
@@ -389,10 +423,10 @@ class BelongHandlers {
     });
   }
 
-  Future<HandlerResult> _deletion(Object? body) async {
+  Future<HandlerResult> _deletion(Object? body, String? memberUid) async {
     final json = _map(body);
     final action = json['action'];
-    final memberId = _requiredId(json['memberId'], 'memberId');
+    final memberId = memberUid ?? _requiredId(json['memberId'], 'memberId');
     final flavor = json['flavor'] is String ? (json['flavor']! as String).trim() : '';
     if (flavor != 'dev' && flavor != 'qa' && flavor != 'stg') {
       throw const FormatException('flavor must be a non-production flavor');
@@ -462,6 +496,47 @@ class BelongHandlers {
     }
     return buffer.toString();
   }
+}
+
+String? _idToken(Map<String, String> headers, Object? body) {
+  final header = headers['authorization'];
+  if (header != null && header.startsWith('Bearer ')) {
+    final token = header.substring('Bearer '.length).trim();
+    if (token.isNotEmpty && !token.contains('\n')) return token;
+  }
+  if (body is Map) {
+    final raw = body['idToken'];
+    if (raw is String && raw.trim().isNotEmpty && !raw.contains('\n')) return raw.trim();
+  }
+  return null;
+}
+
+/// Direct peer behind Caddy is the proxy. Use `X-Forwarded-For` only then,
+/// and keep the rightmost address that is not itself a private hop.
+String sessionCallerKey({required String directAddress, String? forwardedFor}) {
+  final direct = directAddress.trim();
+  if (!_privatePeer(direct)) return direct;
+  final hops = <String>[
+    for (final part in (forwardedFor ?? '').split(','))
+      if (part.trim().isNotEmpty) part.trim(),
+  ];
+  for (var i = hops.length - 1; i >= 0; i--) {
+    if (!_privatePeer(hops[i])) return hops[i];
+  }
+  return hops.isEmpty ? direct : hops.first;
+}
+
+bool _privatePeer(String value) {
+  final host = value.toLowerCase();
+  if (host == '::1' || host.startsWith('fd') || host.startsWith('fc')) return true;
+  if (host.startsWith('127.') || host.startsWith('10.') || host.startsWith('192.168.')) {
+    return true;
+  }
+  if (!host.startsWith('172.')) return false;
+  final parts = host.split('.');
+  if (parts.length < 2) return false;
+  final second = int.tryParse(parts[1]);
+  return second != null && second >= 16 && second <= 31;
 }
 
 Map<String, String> _normalizeHeaders(Map<String, String> headers) {
@@ -582,7 +657,12 @@ Map<String, Object?> fcmMessage({
           'default_vibrate_timings': !quiet,
         },
       },
-      'data': {'kind': 'direct_message', 'schedule': schedule},
+      'data': {
+        'type': 'direct_message',
+        'category': 'direct_message',
+        'quiet': quiet ? 'true' : 'false',
+        'schedule': schedule,
+      },
     },
   };
 }

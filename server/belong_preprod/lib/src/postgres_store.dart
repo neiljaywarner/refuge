@@ -62,10 +62,12 @@ class PostgresBelongStore implements BelongStore {
     final result = await pool.execute(
       pg.Sql.named('''
         SELECT * FROM dm_messages
-        WHERE participant_ids LIKE @needle
+        WHERE participant_ids::jsonb @> @needle::jsonb
         ORDER BY sent_at DESC
       '''),
-      parameters: {'needle': '%"${_likeLiteral(participantId)}"%'},
+      parameters: {
+        'needle': encodeStringList([participantId]),
+      },
     );
     return [for (final row in result) _message(row.toColumnMap())];
   }
@@ -146,19 +148,78 @@ class PostgresBelongStore implements BelongStore {
   Future<void> upsertVote(FeatureVote vote) async {
     await pool.execute(
       pg.Sql.named('''
-        INSERT INTO feature_votes (feature_id, votes, voter_ids, updated_at)
-        VALUES (@feature_id, @votes, @voter_ids, NOW())
+        INSERT INTO feature_votes (feature_id, votes, voter_ids, revision, updated_at)
+        VALUES (@feature_id, @votes, @voter_ids, @revision, NOW())
         ON CONFLICT (feature_id) DO UPDATE SET
           votes = EXCLUDED.votes,
           voter_ids = EXCLUDED.voter_ids,
+          revision = EXCLUDED.revision,
           updated_at = NOW()
       '''),
       parameters: {
         'feature_id': vote.featureId,
         'votes': vote.votes,
         'voter_ids': encodeStringList(vote.voterIds),
+        'revision': vote.revision,
       },
     );
+  }
+
+  @override
+  Future<FeatureVote> applyVote({
+    required String featureId,
+    String? memberId,
+    required bool userVoted,
+    int? absoluteVotes,
+    required int revision,
+  }) {
+    return pool.runTx((session) async {
+      await session.execute(
+        pg.Sql.named('SELECT pg_advisory_xact_lock(hashtext(@feature_id))'),
+        parameters: {'feature_id': featureId},
+      );
+      final existingResult = await session.execute(
+        pg.Sql.named('SELECT * FROM feature_votes WHERE feature_id = @feature_id FOR UPDATE'),
+        parameters: {'feature_id': featureId},
+      );
+      final existing = existingResult.isEmpty ? null : _vote(existingResult.first.toColumnMap());
+      if (existing != null && revision > 0 && revision <= existing.revision) {
+        return existing;
+      }
+      final voters = {...?existing?.voterIds};
+      if (memberId != null) {
+        if (userVoted) {
+          voters.add(memberId);
+        } else {
+          voters.remove(memberId);
+        }
+      }
+      final count = memberId != null ? voters.length : (absoluteVotes ?? existing?.votes ?? 0);
+      final vote = FeatureVote(
+        featureId: featureId,
+        votes: count < 0 ? 0 : count,
+        voterIds: voters.toList()..sort(),
+        revision: revision > 0 ? revision : existing?.revision ?? 0,
+      );
+      await session.execute(
+        pg.Sql.named('''
+          INSERT INTO feature_votes (feature_id, votes, voter_ids, revision, updated_at)
+          VALUES (@feature_id, @votes, @voter_ids, @revision, NOW())
+          ON CONFLICT (feature_id) DO UPDATE SET
+            votes = EXCLUDED.votes,
+            voter_ids = EXCLUDED.voter_ids,
+            revision = EXCLUDED.revision,
+            updated_at = NOW()
+        '''),
+        parameters: {
+          'feature_id': vote.featureId,
+          'votes': vote.votes,
+          'voter_ids': encodeStringList(vote.voterIds),
+          'revision': vote.revision,
+        },
+      );
+      return vote;
+    });
   }
 
   @override
@@ -358,10 +419,12 @@ DmMessage _message(Map<String, Object?> row) {
 }
 
 FeatureVote _vote(Map<String, Object?> row) {
+  final revision = row['revision'];
   return FeatureVote(
     featureId: row['feature_id'].toString(),
     votes: (row['votes'] as num).toInt(),
     voterIds: decodeStringList(row['voter_ids'].toString()),
+    revision: revision is num ? revision.toInt() : 0,
   );
 }
 
@@ -390,5 +453,3 @@ SessionAuditRow _session(Map<String, Object?> row) {
     sessionEndedAt: ended is DateTime ? ended.toUtc() : null,
   );
 }
-
-String _likeLiteral(String value) => value.replaceAll('"', '');

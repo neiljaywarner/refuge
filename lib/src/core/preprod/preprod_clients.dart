@@ -1,8 +1,9 @@
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http;
 
-import '../../features/account_deletion/data/account_deletion_sinks.dart';
 import '../../features/account_deletion/domain/account_deletion_exception.dart';
 import '../../features/account_deletion/domain/account_deletion_record.dart';
 import '../../features/messages/data/direct_message_mirror.dart';
@@ -21,11 +22,13 @@ class PreprodDirectMessageMirror implements DirectMessageMirror {
   PreprodDirectMessageMirror({
     this.config = BelongPreprodConfig.fromEnvironment,
     this.post,
+    this.idTokenReader,
     http.Client? client,
   }) : _client = client;
 
   final BelongPreprodConfig config;
   final PreprodPost? post;
+  final Future<String?> Function()? idTokenReader;
   final http.Client? _client;
 
   @override
@@ -34,8 +37,10 @@ class PreprodDirectMessageMirror implements DirectMessageMirror {
     if (!config.active || target == null) {
       throw StateError('direct message mirror skipped');
     }
+    final token = await (idTokenReader ?? readPreprodFirebaseIdToken)();
     final payload = {
       'message': {'id': message.id, ...directMessageMirrorFields(message)},
+      if (token != null && token.isNotEmpty) 'idToken': token,
     };
     final result = await _send(target, payload);
     if (result.status < 200 || result.status >= 300) {
@@ -53,7 +58,13 @@ DirectMessageMirror selectDirectMessageMirror({
   BelongPreprodConfig config = BelongPreprodConfig.fromEnvironment,
   PreprodPost? post,
 }) {
-  if (config.active) return PreprodDirectMessageMirror(config: config, post: post);
+  if (config.active) {
+    return PreprodDirectMessageMirror(
+      config: config,
+      post: post,
+      idTokenReader: readPreprodFirebaseIdToken,
+    );
+  }
   return AppwriteFunctionDirectMessageMirror();
 }
 
@@ -72,6 +83,7 @@ Future<void> preprodMirrorFeatureVote({
   required int votes,
   required bool userVoted,
   String? memberId,
+  int revision = 0,
   BelongPreprodConfig config = BelongPreprodConfig.fromEnvironment,
   PreprodPost? post,
 }) async {
@@ -85,6 +97,7 @@ Future<void> preprodMirrorFeatureVote({
       'votes': votes,
       'userVoted': userVoted,
       if (memberId != null && memberId.isNotEmpty) 'memberId': memberId,
+      if (revision > 0) 'revision': revision,
     },
     post: post,
   );
@@ -162,6 +175,17 @@ class PreprodAccountDeletionSink implements AccountDeletionSink {
       throw const AccountDeletionSinkException('Preprod API could not save the deletion.');
     }
     return result;
+  }
+}
+
+Future<String?> readPreprodFirebaseIdToken() async {
+  try {
+    if (Firebase.apps.isEmpty) return null;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+    return await user.getIdToken();
+  } catch (_) {
+    return null;
   }
 }
 

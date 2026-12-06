@@ -45,11 +45,15 @@ Future<void> _execute(Map<String, Object?> body, {bool waitForResponse = false})
     if (Firebase.apps.isEmpty) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    final idToken = await user.getIdToken();
     if (belongPreprodActive) {
-      await preprodDirectMessagePush({...body, 'memberId': user.uid});
+      await preprodDirectMessagePush({
+        ...body,
+        'memberId': user.uid,
+        if (idToken != null && idToken.isNotEmpty) 'idToken': idToken,
+      });
       return;
     }
-    final idToken = await user.getIdToken();
     if (idToken == null || idToken.isEmpty) return;
 
     final config = AppwriteConfig.fromEnvironment;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'models.dart';
 import 'store.dart';
 
@@ -7,6 +9,7 @@ class MemoryBelongStore implements BelongStore {
   final Map<String, PushDevice> devices = {};
   final List<Map<String, Object?>> outbox = [];
   final Map<String, FeatureVote> votes = {};
+  final Map<String, Future<void>> _voteLocks = {};
   final Map<String, FeedbackNote> feedback = {};
   final Map<String, SessionAuditRow> sessions = {};
   final Map<String, BackupRow> backups = {};
@@ -60,6 +63,46 @@ class MemoryBelongStore implements BelongStore {
   @override
   Future<void> upsertVote(FeatureVote vote) async {
     votes[vote.featureId] = vote;
+  }
+
+  @override
+  Future<FeatureVote> applyVote({
+    required String featureId,
+    String? memberId,
+    required bool userVoted,
+    int? absoluteVotes,
+    required int revision,
+  }) {
+    final previous = _voteLocks[featureId] ?? Future<void>.value();
+    final gate = Completer<void>();
+    _voteLocks[featureId] = gate.future;
+    return previous.then((_) async {
+      try {
+        final existing = votes[featureId];
+        if (existing != null && revision > 0 && revision <= existing.revision) {
+          return existing;
+        }
+        final voters = {...?existing?.voterIds};
+        if (memberId != null) {
+          if (userVoted) {
+            voters.add(memberId);
+          } else {
+            voters.remove(memberId);
+          }
+        }
+        final count = memberId != null ? voters.length : (absoluteVotes ?? existing?.votes ?? 0);
+        final vote = FeatureVote(
+          featureId: featureId,
+          votes: count < 0 ? 0 : count,
+          voterIds: voters.toList()..sort(),
+          revision: revision > 0 ? revision : existing?.revision ?? 0,
+        );
+        votes[featureId] = vote;
+        return vote;
+      } finally {
+        gate.complete();
+      }
+    });
   }
 
   @override

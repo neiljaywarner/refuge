@@ -219,9 +219,10 @@ Future<RestoreReport> restoreCollection({
   required BackupTransport transport,
   required bool dryRun,
   String? inputText,
+  bool skipAppwriteHttps = false,
 }) async {
   requireSyncable(collection);
-  config.requireHttps();
+  if (!skipAppwriteHttps) config.requireHttps();
   final patches = inputText != null
       ? patchesFromMirrorJson(jsonDecode(inputText))
       : await _patchesFromAppwrite(collection, config, transport);
