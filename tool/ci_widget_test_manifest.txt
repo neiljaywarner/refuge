@@ -58,6 +58,7 @@ test/core/preview_mode_test.dart
 test/features/group_call/group_call_analytics_test.dart
 test/features/group_call/group_call_lobby_test.dart
 test/features/group_call/group_call_preview_test.dart
+test/features/group_call/belong_qa_stream_environment_test.dart
 test/features/group_call/group_call_guest_join_test.dart
 test/features/group_call/group_call_controls_test.dart
 test/features/group_call/group_call_909_log_test.dart
