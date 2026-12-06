@@ -362,6 +362,19 @@ void main() {
     expect(refused.status, 403);
   });
 
+  test('the production web origin gets no access-control header', () {
+    expect(accessControlAllowOrigin('https://belongonthespectrum.web.app'), isNull);
+    expect(
+      accessControlAllowOrigin('https://dev-belongonthespectrum.web.app'),
+      'https://dev-belongonthespectrum.web.app',
+    );
+    expect(
+      accessControlAllowOrigin('https://qa-belongonthespectrum.web.app'),
+      'https://qa-belongonthespectrum.web.app',
+    );
+    expect(accessControlAllowOrigin('http://127.0.0.1:8082'), 'http://127.0.0.1:8082');
+  });
+
   test('a private proxy uses the forwarded client and a public peer does not', () {
     expect(
       sessionCallerKey(directAddress: '172.18.0.3', forwardedFor: '203.0.113.8, 172.18.0.3'),

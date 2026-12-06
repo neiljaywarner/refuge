@@ -35,13 +35,6 @@ class BelongEndpoints extends EndpointDispatch {
   void initializeEndpoints(Server server) {}
 }
 
-const belongPreprodOrigins = <String>{
-  'https://belongonthespectrum.web.app',
-  'https://dev-belongonthespectrum.web.app',
-  'https://stg-belongonthespectrum.web.app',
-  'https://qa-belongonthespectrum.web.app',
-};
-
 /// One Serverpod [Route] per Belong path. [path] is the route key.
 class BelongApiRoute extends Route {
   BelongApiRoute(this.handlers, String routePath)
@@ -52,7 +45,7 @@ class BelongApiRoute extends Route {
   @override
   FutureOr<Result> handleCall(Session session, Request request) async {
     final origin = request.headers['origin']?.firstOrNull;
-    final allowed = origin == null ? null : allowedPreprodOrigin(origin);
+    final allowed = accessControlAllowOrigin(origin);
     if (request.method == Method.options) {
       if (allowed == null) {
         return Response(403, body: Body.fromString('origin refused', mimeType: MimeType.plainText));
@@ -109,17 +102,6 @@ Headers _corsHeaders(String origin, {required bool preflight}) {
       'access-control-allow-headers': ['Content-Type, X-Belong-Preprod-Token, Authorization'],
     if (preflight) 'access-control-max-age': ['600'],
   });
-}
-
-/// Firebase Hosting origins plus loopback. A wildcard is not used.
-String? allowedPreprodOrigin(String origin) {
-  final uri = Uri.tryParse(origin);
-  if (uri == null || uri.host.isEmpty) return null;
-  if ((uri.host == 'localhost' || uri.host == '127.0.0.1') && uri.scheme == 'http') {
-    return origin;
-  }
-  if (uri.scheme == 'https' && belongPreprodOrigins.contains(origin)) return origin;
-  return null;
 }
 
 /// Sends one FCM HTTP v1 message when [accessToken] is set. The token is not logged.

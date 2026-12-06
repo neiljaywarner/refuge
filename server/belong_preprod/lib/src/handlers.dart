@@ -20,6 +20,30 @@ typedef MemberTokenVerifier = Future<String?> Function(String idToken);
 
 const memberRefused = '\u0000refused';
 
+const belongPreprodOrigins = <String>{
+  'https://dev-belongonthespectrum.web.app',
+  'https://stg-belongonthespectrum.web.app',
+  'https://qa-belongonthespectrum.web.app',
+};
+
+/// Dev, staging, and QA web origins, plus loopback. The production site is refused.
+String? allowedPreprodOrigin(String origin) {
+  final uri = Uri.tryParse(origin);
+  if (uri == null || uri.host.isEmpty) return null;
+  if ((uri.host == 'localhost' || uri.host == '127.0.0.1') && uri.scheme == 'http') {
+    return origin;
+  }
+  if (uri.scheme == 'https' && belongPreprodOrigins.contains(origin)) return origin;
+  return null;
+}
+
+/// Header value for a browser `Origin`, or null when the response must not
+/// send `Access-Control-Allow-Origin`.
+String? accessControlAllowOrigin(String? originHeader) {
+  if (originHeader == null || originHeader.isEmpty) return null;
+  return allowedPreprodOrigin(originHeader);
+}
+
 /// HTTP behavior for the Belong preprod tenant. Routes in `pod.dart` call
 /// [handle]. Tests call [handle] with the memory store.
 class BelongHandlers {

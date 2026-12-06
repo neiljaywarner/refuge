@@ -60,9 +60,9 @@ member id must match that token. They also require
 `X-Belong-Preprod-Token` when `BELONG_PREPROD_API_TOKEN` is set. Backup
 routes always require `BELONG_PREPROD_BACKUP_TOKEN`.
 
-Browser calls are limited to the Belong Firebase Hosting origins and
-loopback. `OPTIONS` answers the preflight for `Content-Type` and
-`X-Belong-Preprod-Token`.
+Browser calls are limited to the dev, staging, and QA Firebase Hosting
+origins, plus loopback. The production site is refused. `OPTIONS` answers
+the preflight for `Content-Type` and `X-Belong-Preprod-Token`.
 
 ## Client flag
 
