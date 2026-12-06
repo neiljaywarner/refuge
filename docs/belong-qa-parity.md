@@ -4,7 +4,7 @@ Host: `https://belong-qa.refugesite.com`
 Build label: `belong-beta` (`flutter run -t lib/main_qa.dart`)  
 Compared with: `https://belongonthespectrum.web.app`
 
-Feature parity is **not** done. This file only maps what production does today to this QA shell. Bruce approves the QA site before any promotion to prod. Promotion also waits on the data-migration checklist (Firestore feed, Firebase Auth users, Appwrite DMs, feedback, and session audit).
+Feature parity is **not** done. This file only maps what production does today to this QA shell. The designated QA approver approves the QA site before any promotion to prod. Promotion also waits on the data-migration checklist (Firestore feed, Firebase Auth users, Appwrite DMs, feedback, and session audit).
 
 `live` means the current production behavior is in this binary. `skeleton` means a pointer or preview exists and is not the feature. `missing` means this shell does not include it.
 
