@@ -457,14 +457,16 @@ class MemberProfileDialog extends HookConsumerWidget {
               ],
               const SizedBox(height: 14),
               _WrappingFieldLabel(
-                label: 'Bio / Note to Fellowship',
+                label: brand.isBema ? 'About you' : 'Bio / Note to Fellowship',
                 largeText: largeText,
                 child: TextField(
                   key: const Key('profile_bio_field'),
                   controller: bioController,
                   maxLines: 2,
                   decoration: InputDecoration(
-                    labelText: largeText ? null : 'Bio / Note to Fellowship',
+                    labelText: largeText
+                        ? null
+                        : (brand.isBema ? 'About you' : 'Bio / Note to Fellowship'),
                     hintText: 'A quiet sentence about yourself',
                     isDense: true,
                     border: const OutlineInputBorder(),
@@ -472,32 +474,34 @@ class MemberProfileDialog extends HookConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              const Divider(height: 10),
-              Consumer(
-                builder: (context, ref, _) {
-                  final isPreview = ref.watch(previewFeaturesEnabledProvider);
-                  return SwitchListTile.adaptive(
-                    key: const Key('preview_mode_switch'),
-                    contentPadding: .zero,
-                    dense: !largeText,
-                    title: const Text(
-                      '🧪 Experimental Preview Features',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: const Text(
-                      'Show early, experimental features still being tested.',
-                      style: TextStyle(fontSize: 10.5),
-                    ),
-                    value: isPreview,
-                    onChanged: (val) {
-                      ref.read(memberProfileProvider.notifier).persistPreviewFeatures(val);
-                      if (val) ExperimentalPreviewDialog.show(context);
-                    },
-                  );
-                },
-              ),
+              if (!brand.isBema) ...[
+                const Divider(height: 10),
+                Consumer(
+                  builder: (context, ref, _) {
+                    final isPreview = ref.watch(previewFeaturesEnabledProvider);
+                    return SwitchListTile.adaptive(
+                      key: const Key('preview_mode_switch'),
+                      contentPadding: .zero,
+                      dense: !largeText,
+                      title: const Text(
+                        '🧪 Experimental Preview Features',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: const Text(
+                        'Show early, experimental features still being tested.',
+                        style: TextStyle(fontSize: 10.5),
+                      ),
+                      value: isPreview,
+                      onChanged: (val) {
+                        ref.read(memberProfileProvider.notifier).persistPreviewFeatures(val);
+                        if (val) ExperimentalPreviewDialog.show(context);
+                      },
+                    );
+                  },
+                ),
+              ],
               if (profile.isSignedIn) ...[
-                const SizedBox(height: 4),
+                SizedBox(height: brand.isBema ? 28 : 4),
                 if (liveAuth != null)
                   FirebaseUIActions(
                     actions: [
