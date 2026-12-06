@@ -322,10 +322,6 @@ class FirebaseFeatureVotingRepository
 
   final VotePersistFailureBus? votePersistFailureBus;
 
-  /// Called after a signed-in vote transaction commits. Failures do not call it.
-  void Function({required String featureId, required bool userVoted, required String memberId})?
-  afterVotePersisted;
-
   @override
   final GitHubFeedbackClient? gitHubClient;
 
@@ -485,7 +481,6 @@ class FirebaseFeatureVotingRepository
           });
         }
       });
-      afterVotePersisted?.call(featureId: featureId, userVoted: wantVoted, memberId: uid);
     } catch (error, stack) {
       AppLogger.warning('feature_votes persist failed for $featureId', error, stack);
       VoteStorageService.instance.setFeatureVoted(featureId, priorItem.userVoted);

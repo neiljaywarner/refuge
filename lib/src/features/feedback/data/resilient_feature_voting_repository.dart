@@ -2,12 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../../../core/logging/app_logger.dart';
-import '../../../core/preprod/belong_preprod_config.dart';
-import '../../../core/preprod/preprod_clients.dart';
 import '../domain/feedback_and_voting_models.dart';
 import 'feature_voting_backend_config.dart';
 import 'feature_voting_repository.dart';
-import 'member_feedback_bridge.dart';
 
 /// Production voting adapter: Firestore is canonical; mirrors are optional.
 ///
@@ -18,26 +15,7 @@ class ResilientFeatureVotingRepository implements FeatureVotingRepository {
     required this.target,
     required FirebaseFeatureVotingRepository primary,
     this.mirrorAfterPersist,
-  }) : _primary = primary {
-    if (belongPreprodActive) {
-      var chain = Future<void>.value();
-      final revisions = <String, int>{};
-      primary.afterVotePersisted =
-          ({required String featureId, required bool userVoted, required String memberId}) {
-            final revision = (revisions[featureId] ?? 0) + 1;
-            revisions[featureId] = revision;
-            chain = chain.then(
-              (_) => preprodMirrorFeatureVote(
-                featureId: featureId,
-                votes: 0,
-                userVoted: userVoted,
-                memberId: memberId,
-                revision: revision,
-              ),
-            );
-          };
-    }
-  }
+  }) : _primary = primary;
 
   @override
   final BackendTarget target;
@@ -115,26 +93,13 @@ class ResilientFeatureVotingRepository implements FeatureVotingRepository {
     String? attachmentUrl,
     Uint8List? screenshotAttachment,
     String? submissionId,
-  }) async {
-    final result = await _primary.submitFeedback(
-      sentiment: sentiment,
-      message: message,
-      rating: rating,
-      contactEmail: contactEmail,
-      attachmentUrl: attachmentUrl,
-      screenshotAttachment: screenshotAttachment,
-      submissionId: submissionId,
-    );
-    if (belongPreprodActive && result.savedLocally) {
-      unawaited(
-        preprodStoreFeedback(
-          sentiment: sentiment.name,
-          message: message,
-          rating: rating,
-          memberId: readCurrentMemberId(),
-        ).catchError((Object _) => (status: 0, body: '')),
-      );
-    }
-    return result;
-  }
+  }) => _primary.submitFeedback(
+    sentiment: sentiment,
+    message: message,
+    rating: rating,
+    contactEmail: contactEmail,
+    attachmentUrl: attachmentUrl,
+    screenshotAttachment: screenshotAttachment,
+    submissionId: submissionId,
+  );
 }

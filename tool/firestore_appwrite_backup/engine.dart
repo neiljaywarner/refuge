@@ -128,10 +128,9 @@ Future<SyncReport> syncCollection({
   required DateTime mirroredAt,
   String? inputText,
   DateTime? since,
-  Future<void> Function(MirrorRow row)? writeRow,
 }) async {
   requireSyncable(collection);
-  if (writeRow == null) config.requireHttps();
+  config.requireHttps();
   final documents = inputText != null
       ? documentsFromInput(inputText, collection)
       : await _fetchLive(collection, config, transport);
@@ -157,28 +156,22 @@ Future<SyncReport> syncCollection({
     rows.add(row);
   }
   if (!dryRun) {
-    if (writeRow != null) {
-      for (final row in rows) {
-        await writeRow(row);
-      }
-    } else {
-      _requireApiKey(config);
-      for (final row in rows) {
-        await _sendOk(
-          transport,
-          BackupRequest(
-            method: 'PUT',
-            url: Uri.parse(
-              '${config.normalizedEndpoint}/tablesdb/${config.databaseId}/tables/'
-              '${collection.tableId}/rows/${Uri.encodeComponent(row.rowId)}',
-            ),
-            headers: _appwriteHeaders(config, includeKey: true),
-            body: jsonEncode({'data': row.data, 'permissions': <String>[]}),
+    _requireApiKey(config);
+    for (final row in rows) {
+      await _sendOk(
+        transport,
+        BackupRequest(
+          method: 'PUT',
+          url: Uri.parse(
+            '${config.normalizedEndpoint}/tablesdb/${config.databaseId}/tables/'
+            '${collection.tableId}/rows/${Uri.encodeComponent(row.rowId)}',
           ),
-          config,
-          'Appwrite upsert ${row.rowId}',
-        );
-      }
+          headers: _appwriteHeaders(config, includeKey: true),
+          body: jsonEncode({'data': row.data, 'permissions': <String>[]}),
+        ),
+        config,
+        'Appwrite upsert ${row.rowId}',
+      );
     }
   }
   return SyncReport(
@@ -219,10 +212,9 @@ Future<RestoreReport> restoreCollection({
   required BackupTransport transport,
   required bool dryRun,
   String? inputText,
-  bool skipAppwriteHttps = false,
 }) async {
   requireSyncable(collection);
-  if (!skipAppwriteHttps) config.requireHttps();
+  config.requireHttps();
   final patches = inputText != null
       ? patchesFromMirrorJson(jsonDecode(inputText))
       : await _patchesFromAppwrite(collection, config, transport);

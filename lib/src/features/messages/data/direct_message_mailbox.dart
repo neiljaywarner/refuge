@@ -14,7 +14,6 @@ import '../../profile/presentation/belong_members_directory_view.dart';
 import '../domain/message_recipient.dart';
 import '../domain/message_thread.dart';
 import '../domain/stored_direct_message.dart';
-import '../../../core/preprod/preprod_clients.dart';
 import 'direct_message_mirror.dart';
 
 fb_auth.User? _currentFirebaseUser() {
@@ -399,10 +398,8 @@ class FirestoreDirectMessageMailbox implements DirectMessageMailbox {
       // Keep the row on this device too. The recipient's bell can show it
       // in the same session when the Firestore read is not deployed yet.
       _offline.cacheMessage(message);
-      final mirrored = await _copyToMirror(message);
-      final needsMirrorFirst = _mirror is PreprodDirectMessageMirror;
-      if (shouldRequestDirectMessagePush(DirectMessageSendOutcome.delivered.name) &&
-          (!needsMirrorFirst || mirrored)) {
+      await _copyToMirror(message);
+      if (shouldRequestDirectMessagePush(DirectMessageSendOutcome.delivered.name)) {
         unawaited(requestDirectMessagePush(id));
       }
       return DirectMessageSendResult(
@@ -428,13 +425,11 @@ class FirestoreDirectMessageMailbox implements DirectMessageMailbox {
   }) => _offline.notificationsForUser(currentUserId: currentUserId, existing: existing);
 
   /// Copies the stored message. A down mirror does not undo the Firestore write.
-  Future<bool> _copyToMirror(StoredDirectMessage message) async {
+  Future<void> _copyToMirror(StoredDirectMessage message) async {
     try {
       await _mirror.copyMessage(message).timeout(const Duration(seconds: 2));
-      return true;
     } catch (error, stack) {
       talker.handle(error, stack, 'Direct message mirror failed');
-      return false;
     }
   }
 
@@ -637,10 +632,5 @@ MessageThread _threadForMessage(
   );
 }
 
-DirectMessageMailbox createDirectMessageMailbox({AppFlavor flavor = AppFlavor.dev}) {
-  final mirror = selectDirectMessageMirror();
-  return FirestoreDirectMessageMailbox(
-    isProduction: flavor.isProduction,
-    mirror: mirror is PreprodDirectMessageMirror ? mirror : null,
-  );
-}
+DirectMessageMailbox createDirectMessageMailbox({AppFlavor flavor = AppFlavor.dev}) =>
+    FirestoreDirectMessageMailbox(isProduction: flavor.isProduction);
