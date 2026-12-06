@@ -20,6 +20,21 @@ String signInWallTitle(AppFlavor flavor, {bool registering = false, CommunityBra
   return '[$tag] $sentence PREVIEW';
 }
 
+/// Footer under the Firebase email form.
+///
+/// That form already shows a forgot-password link. This panel keeps the
+/// plain-language help and does not add a second link. The offline wall
+/// builds [SignInRecoveryPanel] itself, with the button, because there is
+/// no Firebase form there.
+SignInRecoveryPanel firebaseSignInRecoveryFooter({
+  required bool canUseAppWhileWaiting,
+  VoidCallback? onForgotPassword,
+}) => SignInRecoveryPanel(
+  canUseAppWhileWaiting: canUseAppWhileWaiting,
+  showForgotPasswordButton: false,
+  onForgotPassword: onForgotPassword,
+);
+
 Widget signInWallTitleText(BuildContext context, String title) {
   // Flutter web drops plain Text inside the FirebaseUI scroll view, so the
   // sentence is on screen and missing from the accessibility tree. An
@@ -95,7 +110,7 @@ class SimpleSignInScreen extends ConsumerWidget {
         context,
         signInWallTitle(flavor, registering: action == AuthAction.signUp, brand: brand),
       ),
-      footerBuilder: (context, action) => SignInRecoveryPanel(
+      footerBuilder: (context, action) => firebaseSignInRecoveryFooter(
         canUseAppWhileWaiting: !flavor.isProduction,
         onForgotPassword: () => showForgotPasswordScreen(context: context),
       ),

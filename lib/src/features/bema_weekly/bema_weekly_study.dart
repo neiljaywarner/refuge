@@ -187,6 +187,24 @@ bool bemaKeepsFeedPost(Post post) {
   return true;
 }
 
+/// Room count for the BEMA feed.
+///
+/// Applies [bemaKeepsFeedPost], the same rule as the visible list, so rows
+/// from before the demo or from other brands are not counted. Null when
+/// nothing in [posts] would appear in the room.
+String? bemaVisibleRoomCountLine(Iterable<Post> posts) {
+  final visible = posts.where(bemaKeepsFeedPost).toList(growable: false);
+  if (visible.isEmpty) return null;
+  var affirmations = 0;
+  for (final post in visible) {
+    for (final count in post.reactions.values) {
+      affirmations += count;
+    }
+  }
+  final noun = visible.length == 1 ? 'reflection' : 'reflections';
+  return 'Gathered in peace • ${visible.length} $noun shared with $affirmations care affirmations.';
+}
+
 /// BEMA 184, verified 28 Nov 2026 from https://www.bemadiscipleship.com/184.
 ///
 /// Show notes are the episode page. The page has no presentation PDF. The

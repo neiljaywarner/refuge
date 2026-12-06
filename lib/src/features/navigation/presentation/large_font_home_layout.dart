@@ -44,6 +44,7 @@ class LargeFontHomeDrawer extends StatelessWidget {
     required this.onOpenVote,
     required this.onOpenAbout,
     this.onBackToSpaces,
+    this.showVote = true,
   });
 
   final String spaceTitle;
@@ -66,6 +67,9 @@ class LargeFontHomeDrawer extends StatelessWidget {
   final VoidCallback onOpenVote;
   final VoidCallback onOpenAbout;
   final VoidCallback? onBackToSpaces;
+
+  /// False on the BEMA brand, which has no Vote & Feedback entry.
+  final bool showVote;
 
   @override
   Widget build(BuildContext context) {
@@ -106,16 +110,17 @@ class LargeFontHomeDrawer extends StatelessWidget {
                 onSelectSpaces();
               },
             ),
-            _DestinationTile(
-              tileKey: const Key('open_feedback_and_voting_button'),
-              identifier: 'vote_feedback_button',
-              label: 'Vote & Feedback',
-              icon: Icons.how_to_vote_outlined,
-              onTap: () {
-                Navigator.of(context).pop();
-                onOpenVote();
-              },
-            ),
+            if (showVote)
+              _DestinationTile(
+                tileKey: const Key('open_feedback_and_voting_button'),
+                identifier: 'vote_feedback_button',
+                label: 'Vote & Feedback',
+                icon: Icons.how_to_vote_outlined,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onOpenVote();
+                },
+              ),
             _DestinationTile(
               tileKey: const Key('large_font_drawer_about_button'),
               identifier: 'banner_learn_more_button',
