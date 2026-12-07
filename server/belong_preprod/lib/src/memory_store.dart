@@ -3,40 +3,68 @@ import 'dart:async';
 import 'models.dart';
 import 'store.dart';
 
+/// Shared maps so two tenant stores can prove they do not see each other.
+class MemoryPartitions {
+  final messages = <String, DmMessage>{};
+  final devices = <String, PushDevice>{};
+  final outbox = <Map<String, Object?>>[];
+  final votes = <String, FeatureVote>{};
+  final voteLocks = <String, Future<void>>{};
+  final feedback = <String, FeedbackNote>{};
+  final sessions = <String, SessionAuditRow>{};
+  final backups = <String, BackupRow>{};
+  final deletions = <String, AccountDeletionRow>{};
+}
+
 /// In-process store for endpoint tests. Not used on the VPS.
+///
+/// Keys include [tenantId]. The default is Belong, which matches callers that
+/// construct `MemoryBelongStore()` with no arguments.
 class MemoryBelongStore implements BelongStore {
-  final Map<String, DmMessage> messages = {};
-  final Map<String, PushDevice> devices = {};
-  final List<Map<String, Object?>> outbox = [];
-  final Map<String, FeatureVote> votes = {};
-  final Map<String, Future<void>> _voteLocks = {};
-  final Map<String, FeedbackNote> feedback = {};
-  final Map<String, SessionAuditRow> sessions = {};
-  final Map<String, BackupRow> backups = {};
-  final Map<String, AccountDeletionRow> deletions = {};
+  MemoryBelongStore({this.tenantId = 'belong', MemoryPartitions? partitions})
+    : _partitions = partitions ?? MemoryPartitions();
+
+  final String tenantId;
+  final MemoryPartitions _partitions;
+
+  String _key(String id) => '$tenantId\x00$id';
+
+  List<Map<String, Object?>> get outbox => [
+    for (final row in _partitions.outbox)
+      if (row['tenantId'] == tenantId) row,
+  ];
+
+  Map<String, AccountDeletionRow> get deletions => {
+    for (final entry in _partitions.deletions.entries)
+      if (entry.key.startsWith('$tenantId\x00')) entry.key: entry.value,
+  };
 
   @override
   Future<void> upsertMessage(DmMessage message) async {
-    messages[message.id] = message;
+    _partitions.messages[_key(message.id)] = message;
   }
 
   @override
-  Future<DmMessage?> readMessage(String id) async => messages[id];
+  Future<DmMessage?> readMessage(String id) async => _partitions.messages[_key(id)];
 
   @override
   Future<List<DmMessage>> messagesForParticipant(String participantId) async {
-    final rows = messages.values.where((message) => message.participantIds.contains(participantId));
+    final prefix = '$tenantId\x00';
+    final rows = _partitions.messages.entries
+        .where((entry) => entry.key.startsWith(prefix))
+        .map((entry) => entry.value)
+        .where((message) => message.participantIds.contains(participantId));
     final list = rows.toList()..sort((a, b) => b.sentAt.compareTo(a.sentAt));
     return list;
   }
 
   @override
   Future<void> upsertDevice(PushDevice device) async {
-    devices[device.memberId] = device;
+    _partitions.devices[_key(device.memberId)] = device;
   }
 
   @override
-  Future<PushDevice?> readDevice(String memberId) async => devices[memberId];
+  Future<PushDevice?> readDevice(String memberId) async => _partitions.devices[_key(memberId)];
 
   @override
   Future<void> insertOutbox({
@@ -47,7 +75,8 @@ class MemoryBelongStore implements BelongStore {
     required bool quiet,
     required String status,
   }) async {
-    outbox.add({
+    _partitions.outbox.add({
+      'tenantId': tenantId,
       'id': id,
       'messageId': messageId,
       'recipientId': recipientId,
@@ -58,11 +87,11 @@ class MemoryBelongStore implements BelongStore {
   }
 
   @override
-  Future<FeatureVote?> readVote(String featureId) async => votes[featureId];
+  Future<FeatureVote?> readVote(String featureId) async => _partitions.votes[_key(featureId)];
 
   @override
   Future<void> upsertVote(FeatureVote vote) async {
-    votes[vote.featureId] = vote;
+    _partitions.votes[_key(vote.featureId)] = vote;
   }
 
   @override
@@ -73,12 +102,13 @@ class MemoryBelongStore implements BelongStore {
     int? absoluteVotes,
     required int revision,
   }) {
-    final previous = _voteLocks[featureId] ?? Future<void>.value();
+    final key = _key(featureId);
+    final previous = _partitions.voteLocks[key] ?? Future<void>.value();
     final gate = Completer<void>();
-    _voteLocks[featureId] = gate.future;
+    _partitions.voteLocks[key] = gate.future;
     return previous.then((_) async {
       try {
-        final existing = votes[featureId];
+        final existing = _partitions.votes[key];
         if (existing != null && revision > 0 && revision <= existing.revision) {
           return existing;
         }
@@ -97,7 +127,7 @@ class MemoryBelongStore implements BelongStore {
           voterIds: voters.toList()..sort(),
           revision: revision > 0 ? revision : existing?.revision ?? 0,
         );
-        votes[featureId] = vote;
+        _partitions.votes[key] = vote;
         return vote;
       } finally {
         gate.complete();
@@ -107,28 +137,34 @@ class MemoryBelongStore implements BelongStore {
 
   @override
   Future<List<FeatureVote>> listVotes() async {
-    final list = votes.values.toList()..sort((a, b) => a.featureId.compareTo(b.featureId));
+    final prefix = '$tenantId\x00';
+    final list =
+        _partitions.votes.entries
+            .where((entry) => entry.key.startsWith(prefix))
+            .map((entry) => entry.value)
+            .toList()
+          ..sort((a, b) => a.featureId.compareTo(b.featureId));
     return list;
   }
 
   @override
   Future<void> insertFeedback(FeedbackNote note) async {
-    feedback[note.id] = note;
+    _partitions.feedback[_key(note.id)] = note;
   }
 
   @override
   Future<void> createSession(SessionAuditRow row) async {
-    sessions[row.id] = row;
+    _partitions.sessions[_key(row.id)] = row;
   }
 
   @override
-  Future<SessionAuditRow?> readSession(String id) async => sessions[id];
+  Future<SessionAuditRow?> readSession(String id) async => _partitions.sessions[_key(id)];
 
   @override
   Future<void> markSessionEnded({required String id, required DateTime sessionEndedAt}) async {
-    final current = sessions[id];
+    final current = _partitions.sessions[_key(id)];
     if (current == null) return;
-    sessions[id] = SessionAuditRow(
+    _partitions.sessions[_key(id)] = SessionAuditRow(
       id: current.id,
       endTokenHash: current.endTokenHash,
       fields: current.fields,
@@ -138,24 +174,30 @@ class MemoryBelongStore implements BelongStore {
 
   @override
   Future<void> upsertBackup(BackupRow row) async {
-    backups['${row.tableId}/${row.rowId}'] = row;
+    _partitions.backups[_key('${row.tableId}/${row.rowId}')] = row;
   }
 
   @override
   Future<List<BackupRow>> listBackup(String tableId) async {
-    final list = backups.values.where((row) => row.tableId == tableId).toList()
-      ..sort((a, b) => a.rowId.compareTo(b.rowId));
+    final prefix = '$tenantId\x00';
+    final list =
+        _partitions.backups.entries
+            .where((entry) => entry.key.startsWith(prefix))
+            .map((entry) => entry.value)
+            .where((row) => row.tableId == tableId)
+            .toList()
+          ..sort((a, b) => a.rowId.compareTo(b.rowId));
     return list;
   }
 
   @override
   Future<void> upsertDeletion(AccountDeletionRow row) async {
-    deletions['${row.flavor}/${row.memberId}'] = row;
+    _partitions.deletions[_key('${row.flavor}/${row.memberId}')] = row;
   }
 
   @override
   Future<AccountDeletionRow?> readDeletion({
     required String memberId,
     required String flavor,
-  }) async => deletions['$flavor/$memberId'];
+  }) async => _partitions.deletions[_key('$flavor/$memberId')];
 }

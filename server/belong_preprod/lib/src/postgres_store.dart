@@ -4,24 +4,31 @@ import 'codec.dart';
 import 'models.dart';
 import 'store.dart';
 
-/// Postgres store for the `belong_preprod` database. SQL uses named parameters.
+/// Postgres store for one tenant in the `belong_preprod` database.
+/// SQL uses named parameters. [tenantId] defaults to Belong.
 class PostgresBelongStore implements BelongStore {
-  PostgresBelongStore(this.pool);
+  PostgresBelongStore(this.pool, {this.tenantId = 'belong'});
 
   final pg.Pool<void> pool;
+  final String tenantId;
+
+  Map<String, Object?> _q(Map<String, Object?> parameters) => {
+    'tenant_id': tenantId,
+    ...parameters,
+  };
 
   @override
   Future<void> upsertMessage(DmMessage message) async {
     await pool.execute(
       pg.Sql.named('''
         INSERT INTO dm_messages (
-          id, thread_id, sender_id, sender_name, recipient_ids, recipient_names,
+          tenant_id, id, thread_id, sender_id, sender_name, recipient_ids, recipient_names,
           participant_ids, subject, content, sent_at
         ) VALUES (
-          @id, @thread_id, @sender_id, @sender_name, @recipient_ids, @recipient_names,
-          @participant_ids, @subject, @content, @sent_at
+          @tenant_id, @id, @thread_id, @sender_id, @sender_name, @recipient_ids,
+          @recipient_names, @participant_ids, @subject, @content, @sent_at
         )
-        ON CONFLICT (id) DO UPDATE SET
+        ON CONFLICT (tenant_id, id) DO UPDATE SET
           thread_id = EXCLUDED.thread_id,
           sender_id = EXCLUDED.sender_id,
           sender_name = EXCLUDED.sender_name,
@@ -32,7 +39,7 @@ class PostgresBelongStore implements BelongStore {
           content = EXCLUDED.content,
           sent_at = EXCLUDED.sent_at
       '''),
-      parameters: {
+      parameters: _q({
         'id': message.id,
         'thread_id': message.threadId,
         'sender_id': message.senderId,
@@ -43,15 +50,15 @@ class PostgresBelongStore implements BelongStore {
         'subject': message.subject,
         'content': message.content,
         'sent_at': message.sentAt.toUtc(),
-      },
+      }),
     );
   }
 
   @override
   Future<DmMessage?> readMessage(String id) async {
     final result = await pool.execute(
-      pg.Sql.named('SELECT * FROM dm_messages WHERE id = @id'),
-      parameters: {'id': id},
+      pg.Sql.named('SELECT * FROM dm_messages WHERE tenant_id = @tenant_id AND id = @id'),
+      parameters: _q({'id': id}),
     );
     if (result.isEmpty) return null;
     return _message(result.first.toColumnMap());
@@ -62,12 +69,13 @@ class PostgresBelongStore implements BelongStore {
     final result = await pool.execute(
       pg.Sql.named('''
         SELECT * FROM dm_messages
-        WHERE participant_ids::jsonb @> @needle::jsonb
+        WHERE tenant_id = @tenant_id
+          AND participant_ids::jsonb @> @needle::jsonb
         ORDER BY sent_at DESC
       '''),
-      parameters: {
+      parameters: _q({
         'needle': encodeStringList([participantId]),
-      },
+      }),
     );
     return [for (final row in result) _message(row.toColumnMap())];
   }
@@ -76,28 +84,33 @@ class PostgresBelongStore implements BelongStore {
   Future<void> upsertDevice(PushDevice device) async {
     await pool.execute(
       pg.Sql.named('''
-        INSERT INTO push_devices (member_id, enabled, schedule, fcm_token, updated_at)
-        VALUES (@member_id, @enabled, @schedule, @fcm_token, NOW())
-        ON CONFLICT (member_id) DO UPDATE SET
+        INSERT INTO push_devices (
+          tenant_id, member_id, enabled, schedule, fcm_token, updated_at
+        ) VALUES (
+          @tenant_id, @member_id, @enabled, @schedule, @fcm_token, NOW()
+        )
+        ON CONFLICT (tenant_id, member_id) DO UPDATE SET
           enabled = EXCLUDED.enabled,
           schedule = EXCLUDED.schedule,
           fcm_token = EXCLUDED.fcm_token,
           updated_at = NOW()
       '''),
-      parameters: {
+      parameters: _q({
         'member_id': device.memberId,
         'enabled': device.enabled,
         'schedule': device.schedule,
         'fcm_token': device.fcmToken,
-      },
+      }),
     );
   }
 
   @override
   Future<PushDevice?> readDevice(String memberId) async {
     final result = await pool.execute(
-      pg.Sql.named('SELECT * FROM push_devices WHERE member_id = @member_id'),
-      parameters: {'member_id': memberId},
+      pg.Sql.named(
+        'SELECT * FROM push_devices WHERE tenant_id = @tenant_id AND member_id = @member_id',
+      ),
+      parameters: _q({'member_id': memberId}),
     );
     if (result.isEmpty) return null;
     final row = result.first.toColumnMap();
@@ -120,25 +133,30 @@ class PostgresBelongStore implements BelongStore {
   }) async {
     await pool.execute(
       pg.Sql.named('''
-        INSERT INTO push_outbox (id, message_id, recipient_id, body, quiet, status)
-        VALUES (@id, @message_id, @recipient_id, @body, @quiet, @status)
+        INSERT INTO push_outbox (
+          tenant_id, id, message_id, recipient_id, body, quiet, status
+        ) VALUES (
+          @tenant_id, @id, @message_id, @recipient_id, @body, @quiet, @status
+        )
       '''),
-      parameters: {
+      parameters: _q({
         'id': id,
         'message_id': messageId,
         'recipient_id': recipientId,
         'body': body,
         'quiet': quiet,
         'status': status,
-      },
+      }),
     );
   }
 
   @override
   Future<FeatureVote?> readVote(String featureId) async {
     final result = await pool.execute(
-      pg.Sql.named('SELECT * FROM feature_votes WHERE feature_id = @feature_id'),
-      parameters: {'feature_id': featureId},
+      pg.Sql.named(
+        'SELECT * FROM feature_votes WHERE tenant_id = @tenant_id AND feature_id = @feature_id',
+      ),
+      parameters: _q({'feature_id': featureId}),
     );
     if (result.isEmpty) return null;
     return _vote(result.first.toColumnMap());
@@ -148,20 +166,23 @@ class PostgresBelongStore implements BelongStore {
   Future<void> upsertVote(FeatureVote vote) async {
     await pool.execute(
       pg.Sql.named('''
-        INSERT INTO feature_votes (feature_id, votes, voter_ids, revision, updated_at)
-        VALUES (@feature_id, @votes, @voter_ids, @revision, NOW())
-        ON CONFLICT (feature_id) DO UPDATE SET
+        INSERT INTO feature_votes (
+          tenant_id, feature_id, votes, voter_ids, revision, updated_at
+        ) VALUES (
+          @tenant_id, @feature_id, @votes, @voter_ids, @revision, NOW()
+        )
+        ON CONFLICT (tenant_id, feature_id) DO UPDATE SET
           votes = EXCLUDED.votes,
           voter_ids = EXCLUDED.voter_ids,
           revision = EXCLUDED.revision,
           updated_at = NOW()
       '''),
-      parameters: {
+      parameters: _q({
         'feature_id': vote.featureId,
         'votes': vote.votes,
         'voter_ids': encodeStringList(vote.voterIds),
         'revision': vote.revision,
-      },
+      }),
     );
   }
 
@@ -175,12 +196,15 @@ class PostgresBelongStore implements BelongStore {
   }) {
     return pool.runTx((session) async {
       await session.execute(
-        pg.Sql.named('SELECT pg_advisory_xact_lock(hashtext(@feature_id))'),
-        parameters: {'feature_id': featureId},
+        pg.Sql.named('SELECT pg_advisory_xact_lock(hashtext(@lock_key))'),
+        parameters: {'lock_key': '$tenantId:$featureId'},
       );
       final existingResult = await session.execute(
-        pg.Sql.named('SELECT * FROM feature_votes WHERE feature_id = @feature_id FOR UPDATE'),
-        parameters: {'feature_id': featureId},
+        pg.Sql.named(
+          'SELECT * FROM feature_votes '
+          'WHERE tenant_id = @tenant_id AND feature_id = @feature_id FOR UPDATE',
+        ),
+        parameters: _q({'feature_id': featureId}),
       );
       final existing = existingResult.isEmpty ? null : _vote(existingResult.first.toColumnMap());
       if (existing != null && revision > 0 && revision <= existing.revision) {
@@ -203,20 +227,23 @@ class PostgresBelongStore implements BelongStore {
       );
       await session.execute(
         pg.Sql.named('''
-          INSERT INTO feature_votes (feature_id, votes, voter_ids, revision, updated_at)
-          VALUES (@feature_id, @votes, @voter_ids, @revision, NOW())
-          ON CONFLICT (feature_id) DO UPDATE SET
+          INSERT INTO feature_votes (
+            tenant_id, feature_id, votes, voter_ids, revision, updated_at
+          ) VALUES (
+            @tenant_id, @feature_id, @votes, @voter_ids, @revision, NOW()
+          )
+          ON CONFLICT (tenant_id, feature_id) DO UPDATE SET
             votes = EXCLUDED.votes,
             voter_ids = EXCLUDED.voter_ids,
             revision = EXCLUDED.revision,
             updated_at = NOW()
         '''),
-        parameters: {
+        parameters: _q({
           'feature_id': vote.featureId,
           'votes': vote.votes,
           'voter_ids': encodeStringList(vote.voterIds),
           'revision': vote.revision,
-        },
+        }),
       );
       return vote;
     });
@@ -224,7 +251,12 @@ class PostgresBelongStore implements BelongStore {
 
   @override
   Future<List<FeatureVote>> listVotes() async {
-    final result = await pool.execute('SELECT * FROM feature_votes ORDER BY feature_id ASC');
+    final result = await pool.execute(
+      pg.Sql.named(
+        'SELECT * FROM feature_votes WHERE tenant_id = @tenant_id ORDER BY feature_id ASC',
+      ),
+      parameters: _q({}),
+    );
     return [for (final row in result) _vote(row.toColumnMap())];
   }
 
@@ -233,25 +265,25 @@ class PostgresBelongStore implements BelongStore {
     await pool.execute(
       pg.Sql.named('''
         INSERT INTO member_feedback (
-          id, member_id, sentiment, message, rating, forward_status
+          tenant_id, id, member_id, sentiment, message, rating, forward_status
         ) VALUES (
-          @id, @member_id, @sentiment, @message, @rating, @forward_status
+          @tenant_id, @id, @member_id, @sentiment, @message, @rating, @forward_status
         )
-        ON CONFLICT (id) DO UPDATE SET
+        ON CONFLICT (tenant_id, id) DO UPDATE SET
           member_id = EXCLUDED.member_id,
           sentiment = EXCLUDED.sentiment,
           message = EXCLUDED.message,
           rating = EXCLUDED.rating,
           forward_status = EXCLUDED.forward_status
       '''),
-      parameters: {
+      parameters: _q({
         'id': note.id,
         'member_id': note.memberId,
         'sentiment': note.sentiment,
         'message': note.message,
         'rating': note.rating,
         'forward_status': note.forwardStatus,
-      },
+      }),
     );
   }
 
@@ -261,14 +293,14 @@ class PostgresBelongStore implements BelongStore {
     await pool.execute(
       pg.Sql.named('''
         INSERT INTO client_session_audits (
-          id, end_token_hash, city, timezone, locale, os_name, os_version,
+          tenant_id, id, end_token_hash, city, timezone, locale, os_name, os_version,
           app_version, app_build, platform, session_started_at, session_ended_at
         ) VALUES (
-          @id, @end_token_hash, @city, @timezone, @locale, @os_name, @os_version,
+          @tenant_id, @id, @end_token_hash, @city, @timezone, @locale, @os_name, @os_version,
           @app_version, @app_build, @platform, @session_started_at, @session_ended_at
         )
       '''),
-      parameters: {
+      parameters: _q({
         'id': row.id,
         'end_token_hash': row.endTokenHash,
         'city': fields['city'],
@@ -281,15 +313,15 @@ class PostgresBelongStore implements BelongStore {
         'platform': fields['platform'],
         'session_started_at': DateTime.parse(fields['sessionStartedAt'].toString()).toUtc(),
         'session_ended_at': row.sessionEndedAt?.toUtc(),
-      },
+      }),
     );
   }
 
   @override
   Future<SessionAuditRow?> readSession(String id) async {
     final result = await pool.execute(
-      pg.Sql.named('SELECT * FROM client_session_audits WHERE id = @id'),
-      parameters: {'id': id},
+      pg.Sql.named('SELECT * FROM client_session_audits WHERE tenant_id = @tenant_id AND id = @id'),
+      parameters: _q({'id': id}),
     );
     if (result.isEmpty) return null;
     return _session(result.first.toColumnMap());
@@ -301,9 +333,9 @@ class PostgresBelongStore implements BelongStore {
       pg.Sql.named('''
         UPDATE client_session_audits
         SET session_ended_at = @session_ended_at
-        WHERE id = @id
+        WHERE tenant_id = @tenant_id AND id = @id
       '''),
-      parameters: {'id': id, 'session_ended_at': sessionEndedAt.toUtc()},
+      parameters: _q({'id': id, 'session_ended_at': sessionEndedAt.toUtc()}),
     );
   }
 
@@ -313,18 +345,20 @@ class PostgresBelongStore implements BelongStore {
     await pool.execute(
       pg.Sql.named('''
         INSERT INTO backup_rows (
-          table_id, row_id, source_path, source_id, source_updated_at, mirrored_at, payload
+          tenant_id, table_id, row_id, source_path, source_id, source_updated_at,
+          mirrored_at, payload
         ) VALUES (
-          @table_id, @row_id, @source_path, @source_id, @source_updated_at, @mirrored_at, @payload
+          @tenant_id, @table_id, @row_id, @source_path, @source_id, @source_updated_at,
+          @mirrored_at, @payload
         )
-        ON CONFLICT (table_id, row_id) DO UPDATE SET
+        ON CONFLICT (tenant_id, table_id, row_id) DO UPDATE SET
           source_path = EXCLUDED.source_path,
           source_id = EXCLUDED.source_id,
           source_updated_at = EXCLUDED.source_updated_at,
           mirrored_at = EXCLUDED.mirrored_at,
           payload = EXCLUDED.payload
       '''),
-      parameters: {
+      parameters: _q({
         'table_id': row.tableId,
         'row_id': row.rowId,
         'source_path': data['sourcePath'],
@@ -332,7 +366,7 @@ class PostgresBelongStore implements BelongStore {
         'source_updated_at': data['sourceUpdatedAt'],
         'mirrored_at': data['mirroredAt'],
         'payload': encodeJsonMap(data),
-      },
+      }),
     );
   }
 
@@ -340,9 +374,11 @@ class PostgresBelongStore implements BelongStore {
   Future<List<BackupRow>> listBackup(String tableId) async {
     final result = await pool.execute(
       pg.Sql.named('''
-        SELECT * FROM backup_rows WHERE table_id = @table_id ORDER BY row_id ASC
+        SELECT * FROM backup_rows
+        WHERE tenant_id = @tenant_id AND table_id = @table_id
+        ORDER BY row_id ASC
       '''),
-      parameters: {'table_id': tableId},
+      parameters: _q({'table_id': tableId}),
     );
     return [
       for (final row in result)
@@ -359,23 +395,23 @@ class PostgresBelongStore implements BelongStore {
     await pool.execute(
       pg.Sql.named('''
         INSERT INTO account_deletions (
-          member_id, flavor, soft_deleted, deleted_at, restored_at, updated_at
+          tenant_id, member_id, flavor, soft_deleted, deleted_at, restored_at, updated_at
         ) VALUES (
-          @member_id, @flavor, @soft_deleted, @deleted_at, @restored_at, NOW()
+          @tenant_id, @member_id, @flavor, @soft_deleted, @deleted_at, @restored_at, NOW()
         )
-        ON CONFLICT (member_id, flavor) DO UPDATE SET
+        ON CONFLICT (tenant_id, member_id, flavor) DO UPDATE SET
           soft_deleted = EXCLUDED.soft_deleted,
           deleted_at = COALESCE(EXCLUDED.deleted_at, account_deletions.deleted_at),
           restored_at = EXCLUDED.restored_at,
           updated_at = NOW()
       '''),
-      parameters: {
+      parameters: _q({
         'member_id': row.memberId,
         'flavor': row.flavor,
         'soft_deleted': row.softDeleted,
         'deleted_at': row.deletedAt?.toUtc(),
         'restored_at': row.restoredAt?.toUtc(),
-      },
+      }),
     );
   }
 
@@ -387,9 +423,9 @@ class PostgresBelongStore implements BelongStore {
     final result = await pool.execute(
       pg.Sql.named('''
         SELECT * FROM account_deletions
-        WHERE member_id = @member_id AND flavor = @flavor
+        WHERE tenant_id = @tenant_id AND member_id = @member_id AND flavor = @flavor
       '''),
-      parameters: {'member_id': memberId, 'flavor': flavor},
+      parameters: _q({'member_id': memberId, 'flavor': flavor}),
     );
     if (result.isEmpty) return null;
     final row = result.first.toColumnMap();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -5,6 +6,7 @@ import 'package:crypto/crypto.dart';
 
 import 'models.dart';
 import 'store.dart';
+import 'tenant.dart';
 
 class const HandlerResult(final int status, final Map<String, Object?> body);
 
@@ -39,16 +41,24 @@ String? allowedPreprodOrigin(String origin) {
 
 /// Header value for a browser `Origin`, or null when the response must not
 /// send `Access-Control-Allow-Origin`.
-String? accessControlAllowOrigin(String? originHeader) {
+///
+/// Belong's dev, staging, and QA origins stay allowed. A tenant may add its
+/// own origins in config.
+String? accessControlAllowOrigin(String? originHeader, {Tenant? tenant}) {
   if (originHeader == null || originHeader.isEmpty) return null;
-  return allowedPreprodOrigin(originHeader);
+  final allowed = allowedPreprodOrigin(originHeader);
+  if (allowed != null) return allowed;
+  if (tenant != null && tenant.origins.contains(originHeader)) return originHeader;
+  return null;
 }
 
 /// HTTP behavior for the Belong preprod tenant. Routes in `pod.dart` call
 /// [handle]. Tests call [handle] with the memory store.
 class BelongHandlers {
   BelongHandlers({
-    required this.store,
+    required BelongStore store,
+    Map<String, BelongStore>? stores,
+    TenantCatalog? catalog,
     this.apiToken = '',
     this.backupToken = '',
     this.canSendPush = false,
@@ -58,11 +68,44 @@ class BelongHandlers {
     DateTime Function()? clock,
     Random? random,
     this.idFactory,
-  }) : _clock = clock ?? DateTime.now,
+  }) : _belongStore = store,
+       _stores = stores ?? const <String, BelongStore>{},
+       catalog = catalog ?? TenantCatalog.loadDefault(),
+       _clock = clock ?? DateTime.now,
        _random = random ?? Random.secure();
 
-  final BelongStore store;
+  static const tenantKey = #belongTenant;
+  static const storeKey = #belongStore;
+
+  /// Tenant for the request currently running on this zone.
+  static Tenant get activeTenant {
+    final bound = Zone.current[tenantKey];
+    return bound is Tenant ? bound : Tenant.belong;
+  }
+
+  final BelongStore _belongStore;
+  final Map<String, BelongStore> _stores;
+  final TenantCatalog catalog;
   final String apiToken;
+
+  /// Store for this request. Outside a request this is the Belong store.
+  BelongStore get store {
+    final bound = Zone.current[storeKey];
+    return bound is BelongStore ? bound : _belongStore;
+  }
+
+  Tenant get tenant {
+    final bound = Zone.current[tenantKey];
+    return bound is Tenant ? bound : Tenant.belong;
+  }
+
+  BelongStore? _storeFor(Tenant resolved) {
+    final mapped = _stores[resolved.slug];
+    if (mapped != null) return mapped;
+    if (resolved.slug == 'belong') return _belongStore;
+    return null;
+  }
+
   final String backupToken;
   final bool canSendPush;
   final PushSender? pushSender;
@@ -72,8 +115,8 @@ class BelongHandlers {
   final Random _random;
   final String Function()? idFactory;
 
-  final List<DateTime> _sessionHits = [];
-  final Map<String, List<DateTime>> _sessionCallerHits = {};
+  final Map<String, List<DateTime>> _sessionHitsByTenant = {};
+  final Map<String, Map<String, List<DateTime>>> _sessionCallerHitsByTenant = {};
   final Set<String> _endedSessions = {};
   int _sequence = 0;
 
@@ -87,11 +130,35 @@ class BelongHandlers {
   }) async {
     final verb = method.toUpperCase();
     final normalized = _normalizeHeaders(headers);
+    final resolved = catalog.resolveHost(normalized['host']);
+    final bound = resolved == null ? null : _storeFor(resolved);
+    if (resolved == null || bound == null) {
+      return const HandlerResult(404, {'error': 'unknown tenant'});
+    }
+    final module = moduleForPath(path);
+    if (module != null && !resolved.allows(module)) {
+      return const HandlerResult(404, {'error': 'module is off'});
+    }
+    if (Zone.current[tenantKey] != resolved) {
+      return runZoned(
+        () => handle(
+          method: method,
+          path: path,
+          headers: headers,
+          body: body,
+          query: query,
+          callerKey: callerKey,
+        ),
+        zoneValues: {tenantKey: resolved, storeKey: bound},
+      );
+    }
     if (verb == 'GET' && path == '/status') {
       return HandlerResult(200, {
         'status': 'ok',
-        'tenant': 'belong',
-        'flavor': 'belong',
+        'tenant': tenant.slug,
+        'displayName': tenant.displayName,
+        'flavor': tenant.slug,
+        'theme': tenant.theme,
         'auth': apiToken.trim().isEmpty ? 'open' : 'token',
         'timestamp': _clock().toUtc().toIso8601String(),
       });
@@ -180,7 +247,7 @@ class BelongHandlers {
     }
     final rows = await store.messagesForParticipant(participantId);
     return HandlerResult(200, {
-      'tenant': 'belong',
+      'tenant': tenant.slug,
       'messages': [for (final row in rows) dmMessageToJson(row)],
     });
   }
@@ -401,7 +468,8 @@ class BelongHandlers {
     }
     final canonical = canonicalAuditTimestamp(ended, _clock().toUtc());
     if (canonical == null) return const HandlerResult(400, {'error': 'rejected'});
-    if (_endedSessions.contains(rowId)) {
+    final endedKey = '${tenant.slug}:$rowId';
+    if (_endedSessions.contains(endedKey)) {
       return const HandlerResult(200, {'ok': true});
     }
     final stored = await store.readSession(rowId);
@@ -413,7 +481,7 @@ class BelongHandlers {
     }
     final when = DateTime.parse(canonical);
     await store.markSessionEnded(id: rowId, sessionEndedAt: when);
-    _endedSessions.add(rowId);
+    _endedSessions.add(endedKey);
     return const HandlerResult(200, {'ok': true});
   }
 
@@ -490,14 +558,16 @@ class BelongHandlers {
   bool _consumeSession(String callerKey, DateTime now) {
     final instant = now.toUtc();
     final caller = callerKey.trim().isEmpty ? 'missing' : callerKey.trim();
-    _sessionHits.removeWhere((hit) => hit.isBefore(instant.subtract(const Duration(hours: 24))));
-    final callerHits = _sessionCallerHits.putIfAbsent(caller, () => []);
+    final hits = _sessionHitsByTenant.putIfAbsent(tenant.slug, () => []);
+    hits.removeWhere((hit) => hit.isBefore(instant.subtract(const Duration(hours: 24))));
+    final callers = _sessionCallerHitsByTenant.putIfAbsent(tenant.slug, () => {});
+    final callerHits = callers.putIfAbsent(caller, () => []);
     callerHits.removeWhere((hit) => hit.isBefore(instant.subtract(const Duration(hours: 1))));
     if (callerHits.length >= 8) return false;
-    if (_countSince(_sessionHits, instant, const Duration(minutes: 10)) >= 120) return false;
-    if (_sessionHits.length >= 800) return false;
+    if (_countSince(hits, instant, const Duration(minutes: 10)) >= 120) return false;
+    if (hits.length >= 800) return false;
     callerHits.add(instant);
-    _sessionHits.add(instant);
+    hits.add(instant);
     return true;
   }
 

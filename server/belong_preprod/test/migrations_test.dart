@@ -25,6 +25,26 @@ void main() {
     expect(sql.toLowerCase(), isNot(contains('powersync')));
   });
 
+  test('the tenant migration keeps existing rows on belong', () {
+    final sql = File('migrations/0002_tenant_id.sql').readAsStringSync();
+    final statements = sqlStatements(sql);
+    expect(statements, hasLength(24));
+    for (final table in [
+      'dm_messages',
+      'push_devices',
+      'push_outbox',
+      'feature_votes',
+      'member_feedback',
+      'client_session_audits',
+      'backup_rows',
+      'account_deletions',
+    ]) {
+      expect(sql, contains('ALTER TABLE $table ADD COLUMN IF NOT EXISTS tenant_id'));
+      expect(sql, contains("DEFAULT 'belong'"));
+    }
+    expect(sql.toLowerCase(), isNot(contains('supabase')));
+  });
+
   test('passwords file is refused when the secret is missing', () {
     final directory = Directory.systemTemp.createTempSync('belong-preprod-');
     addTearDown(() => directory.deleteSync(recursive: true));

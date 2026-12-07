@@ -72,7 +72,9 @@ class BelongApiRoute extends Route {
   @override
   FutureOr<Result> handleCall(Session session, Request request) async {
     final origin = request.headers['origin']?.firstOrNull;
-    final allowed = accessControlAllowOrigin(origin);
+    final host = request.headers['host']?.firstOrNull;
+    final tenant = handlers.catalog.resolveHost(host);
+    final allowed = accessControlAllowOrigin(origin, tenant: tenant);
     if (request.method == Method.options) {
       if (allowed == null) {
         return Response(403, body: Body.fromString('origin refused', mimeType: MimeType.plainText));
@@ -91,6 +93,7 @@ class BelongApiRoute extends Route {
     final tokenValues = request.headers['x-belong-preprod-token'];
     final authValues = request.headers['authorization'];
     final headers = <String, String>{
+      if (host != null && host.isNotEmpty) 'host': host,
       if (tokenValues != null && tokenValues.isNotEmpty)
         'x-belong-preprod-token': tokenValues.first,
       if (authValues != null && authValues.isNotEmpty) 'authorization': authValues.first,
