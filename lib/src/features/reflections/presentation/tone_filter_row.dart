@@ -63,7 +63,7 @@ class ToneFilterRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bema = _toneRowIsBema(ref);
+    final bema = ref.watch(communityBrandConfigProvider).isBema;
     final filters = toneFiltersForBrand(bema: bema);
     return Padding(
       padding: const .symmetric(horizontal: 14.0, vertical: 2.0),
@@ -116,15 +116,5 @@ class ToneFilterRow extends ConsumerWidget {
         ],
       ),
     );
-  }
-}
-
-/// Belong when this row is built outside a [ProviderScope], which some
-/// widget tests still do. The tap handler already tolerated that.
-bool _toneRowIsBema(WidgetRef ref) {
-  try {
-    return ref.watch(communityBrandConfigProvider).isBema;
-  } on Object {
-    return false;
   }
 }
