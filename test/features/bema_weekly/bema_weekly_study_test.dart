@@ -359,4 +359,37 @@ Apple Podcasts: https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115
     final field = tester.widget<TextField>(find.byKey(const Key('group_call_name_field')));
     expect(field.controller?.text, 'bema-weekly');
   });
+
+  test('the subheader uses the same room name as the space header', () {
+    expect(
+      homeSpaceTitle(const CommunityBrandConfig.belong(), 'prayer'),
+      'Prayer Sanctuary',
+    );
+    expect(homeSpaceTitle(const CommunityBrandConfig.bema(), 'prayer'), 'Prayer');
+    expect(homeSpaceTitle(const CommunityBrandConfig.bema(), 'study'), 'Weekly Study');
+  });
+
+  testWidgets('bema home subheader says Prayer, not Prayer Sanctuary', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1400);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = LocalPostRepository(isDevMode: false);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          postRepositoryProvider.overrideWithValue(repository),
+          communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.bema()),
+        ],
+        child: MaterialApp(
+          home: RefugeHomeScreen(repository: repository, initialSpace: 'prayer'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Text>(find.byKey(const Key('space_room_title'))).data, 'Prayer');
+    expect(find.text('This space · Prayer'), findsOneWidget);
+    expect(find.text('This space · Prayer Sanctuary'), findsNothing);
+  });
 }

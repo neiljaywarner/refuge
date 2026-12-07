@@ -20,6 +20,7 @@ import 'features/bema_weekly/bema_this_week_card.dart';
 import 'features/bema_weekly/bema_weekly_study.dart';
 import 'features/group_call/presentation/group_call_flow.dart';
 import 'features/auth/presentation/unverified_email_banner.dart';
+import 'features/branding/domain/community_brand_config.dart';
 import 'features/branding/presentation/brand_config_provider.dart';
 import 'features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
 import 'features/feedback/presentation/feedback_drawing_canvas.dart';
@@ -55,6 +56,13 @@ import 'features/reflections/presentation/threaded_discussion_sheet.dart';
 import 'features/search/presentation/community_search_view.dart';
 import 'features/sensory_themes/domain/sensory_mode.dart';
 import 'features/sensory_themes/presentation/sensory_theme_controller.dart';
+
+/// Room name in the home chrome.
+///
+/// Belong keeps the catalog title. BEMA uses the shorter room names, so the
+/// subheader and the space header both say Prayer.
+String homeSpaceTitle(CommunityBrandConfig brand, String slug) =>
+    brand.isBema ? bemaSpaceTitle(slug) : getBelongSpaceInfo(slug).title;
 
 /// Sub-navigation mode below the Belong logo inside the `Home` bottom tab.
 enum BelongHomeSubView { feed, spaces, comingSoonItem, membersDirectory }
@@ -340,7 +348,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   SliverToBoxAdapter(
                     child: _BelongSubHeaderBar(
                       activeSubView: homeSubView.value,
-                      spaceTitle: getBelongSpaceInfo(selectedSpace.value).title,
+                      spaceTitle: homeSpaceTitle(brand, selectedSpace.value),
                       onSelectFeed: () => homeSubView.value = BelongHomeSubView.feed,
                       onSelectSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
                       primaryColor: primaryColor,
@@ -601,7 +609,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               if (pinChrome)
                 _BelongSubHeaderBar(
                   activeSubView: homeSubView.value,
-                  spaceTitle: getBelongSpaceInfo(selectedSpace.value).title,
+                  spaceTitle: homeSpaceTitle(brand, selectedSpace.value),
                   onSelectFeed: () => homeSubView.value = BelongHomeSubView.feed,
                   onSelectSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
                   primaryColor: primaryColor,
@@ -669,7 +677,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
       key: scaffoldKey,
       drawer: largeFont
           ? LargeFontHomeDrawer(
-              spaceTitle: getBelongSpaceInfo(selectedSpace.value).title,
+              spaceTitle: homeSpaceTitle(brand, selectedSpace.value),
               selectedSpace: selectedSpace.value,
               feedSelected: homeSubView.value == BelongHomeSubView.feed,
               spacesSelected: homeSubView.value == BelongHomeSubView.spaces,
@@ -723,7 +731,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
         leading: largeFont
             ? Semantics(
                 button: true,
-                label: 'Open navigation menu, ${getBelongSpaceInfo(selectedSpace.value).title}',
+                label: 'Open navigation menu, ${homeSpaceTitle(brand, selectedSpace.value)}',
                 excludeSemantics: true,
                 onTap: () => scaffoldKey.currentState?.openDrawer(),
                 child: IconButton(
@@ -868,7 +876,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                                   brand.isBema
                                       ? brand.tagline
                                       : largeFont
-                                      ? '${getBelongSpaceInfo(selectedSpace.value).title} • '
+                                      ? '${homeSpaceTitle(brand, selectedSpace.value)} • '
                                             '${isLiveFeed ? "Live" : "Resilient"}'
                                       : 'Calm Tech • ${isLiveFeed ? "Live" : "Resilient"}',
                                   maxLines: 1,
