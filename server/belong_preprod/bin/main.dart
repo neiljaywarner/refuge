@@ -23,6 +23,7 @@ Future<void> main(List<String> args) async {
   final migrations = loadMigrations(Directory('migrations'));
   await applyMigrations(pool, migrations);
   final catalog = TenantCatalog.loadDefault(Platform.environment);
+  final certificates = SecureTokenCertificateCache();
   final stores = {
     for (final tenant in catalog.tenants)
       tenant.slug: PostgresBelongStore(pool, tenantId: tenant.slug),
@@ -34,8 +35,11 @@ Future<void> main(List<String> args) async {
     apiToken: config.apiToken,
     backupToken: config.backupToken,
     canSendPush: config.canSendPush,
-    memberVerifier: (token) =>
-        verifyFirebaseIdToken(token, projectId: BelongHandlers.activeTenant.firebaseProjectId),
+    memberVerifier: (token) => verifyFirebaseIdToken(
+      token,
+      projectId: BelongHandlers.activeTenant.firebaseProjectId,
+      cache: certificates,
+    ),
     pushSender: config.canSendPush
         ? ({
             required String token,
