@@ -991,7 +991,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
             Semantics(
               identifier: 'about_belong_info_button',
               child: IconButton(
-                tooltip: brand.isBema ? 'About this group' : (kIsWeb ? '' : 'About Belong'),
+                tooltip: kIsWeb ? '' : aboutActionLabel(brand),
                 icon: const Icon(Icons.info_outline_rounded, size: 18),
                 visualDensity: VisualDensity.compact,
                 onPressed: openAbout,

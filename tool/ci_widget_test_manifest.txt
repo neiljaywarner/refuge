@@ -74,6 +74,7 @@ test/features/group_call/group_call_stage_test.dart
 test/features/group_call/group_call_screen_share_bdd_test.dart
 test/features/group_call/group_call_screen_share_web_peer_test.dart
 test/core/theme/belong_text_styles_test.dart
+test/features/bema_weekly/bema_brand_test.dart
 test/features/about/about_build_stamp_test.dart
 test/features/bema_weekly/bema_weekly_library_smoke_test.dart
 test/features/bema_weekly/bema_search_test.dart

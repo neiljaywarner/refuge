@@ -46,11 +46,12 @@ class CommunityAnchorBanner extends HookConsumerWidget {
         builder: (context, constraints) {
           final showDomainInline = !largeText && constraints.maxWidth >= 460;
           final titleLines = largeText ? 2 : 1;
+          final brand = ref.watch(communityBrandConfigProvider);
           final aboutButton = _BannerAboutButton(
             primaryColor: primaryColor,
             isContrast: isContrast,
-            semanticsLabel: ref.watch(communityBrandConfigProvider).isBema
-                ? 'Learn more about this discussion group'
+            semanticsLabel: brand.isBema
+                ? aboutActionLabel(brand)
                 : 'Learn more about Belong community principles',
           );
           final title = Text(
@@ -108,7 +109,8 @@ class CommunityAnchorBanner extends HookConsumerWidget {
                     Row(
                       children: [
                         Flexible(child: title),
-                        if (showDomainInline && !ref.watch(communityBrandConfigProvider).isBema) ...[
+                        if (showDomainInline &&
+                            !ref.watch(communityBrandConfigProvider).isBema) ...[
                           const Gap(4),
                           // A second Flexible would take half this row. The
                           // domain keeps only the width it needs, up to a cap.
