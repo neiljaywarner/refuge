@@ -34,6 +34,12 @@ Future<void> _openGiphyHome() async {
   }
 }
 
+/// Name of the control that opens About, and the dialog's own title.
+///
+/// Belong stays "About Belong". BEMA uses its full name in the same shape.
+String aboutActionLabel(CommunityBrandConfig brand) =>
+    brand.isBema ? 'About ${brand.fullName}' : 'About Belong';
+
 /// Shows the About Belong on the Spectrum & Sensory Settings dialog
 /// (with all hackathon / Judge API Explorer clutter removed per Issue #18).
 ///
@@ -64,7 +70,7 @@ void showAboutRefugeDialog(
         scopesRoute: true,
         explicitChildNodes: true,
         container: true,
-        label: brand.isBema ? 'About ${brand.fullName}' : 'About Belong',
+        label: aboutActionLabel(brand),
         child: AlertDialog(
           // The title, verse, and font chips grow with system text. Scrolling
           // the dialog keeps them reachable instead of overflowing the screen.
@@ -91,7 +97,7 @@ void showAboutRefugeDialog(
                       version: versionFuture,
                       primaryColor: primaryColor,
                       isContrast: isContrast,
-                      communityName: brand.fullName,
+                      communityName: brand.isBema ? aboutActionLabel(brand) : brand.fullName,
                       includeVersion: !brand.isBema,
                     ),
                     if (!brand.isBema)

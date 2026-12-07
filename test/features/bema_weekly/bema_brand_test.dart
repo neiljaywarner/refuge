@@ -5,6 +5,9 @@ import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/core/firebase/organizer_remote_config_service.dart';
 import 'package:refuge4serverpod/src/features/about/presentation/about_refuge_dialog.dart';
 import 'package:refuge4serverpod/src/features/auth/presentation/simple_sign_in_screen.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/post_repository.dart';
+import 'package:refuge4serverpod/src/home_screen.dart';
 import 'package:refuge4serverpod/src/features/branding/domain/community_brand_config.dart';
 import 'package:refuge4serverpod/src/features/branding/presentation/brand_config_provider.dart';
 
@@ -17,10 +20,7 @@ void main() {
       'prayer',
       'resources_videos',
     ]);
-    expect(
-      signInWallTitle(AppFlavor.dev),
-      '[DEV] Sign in to Belong on the Spectrum PREVIEW',
-    );
+    expect(signInWallTitle(AppFlavor.dev), '[DEV] Sign in to Belong on the Spectrum PREVIEW');
     expect(
       signInWallTitle(AppFlavor.dev, brand: const CommunityBrandConfig.bema()),
       'Sign in to BEMA Discussion Group',
@@ -49,16 +49,12 @@ void main() {
 
   testWidgets('the firebase footer hides forgot password only for bema', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: firebaseSignInRecoveryFooter(canUseAppWhileWaiting: true, bema: false),
-      ),
+      MaterialApp(home: firebaseSignInRecoveryFooter(canUseAppWhileWaiting: true, bema: false)),
     );
     expect(find.byKey(const Key('sign_in_forgot_password')), findsOneWidget);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: firebaseSignInRecoveryFooter(canUseAppWhileWaiting: true, bema: true),
-      ),
+      MaterialApp(home: firebaseSignInRecoveryFooter(canUseAppWhileWaiting: true, bema: true)),
     );
     expect(find.byKey(const Key('sign_in_forgot_password')), findsNothing);
     expect(find.byKey(const Key('sign_in_forgot_password_help')), findsOneWidget);
@@ -114,8 +110,43 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('BEMA Discussion Group'), findsWidgets);
+    expect(find.text('About BEMA Discussion Group'), findsWidgets);
+    expect(find.bySemanticsLabel('About BEMA Discussion Group'), findsWidgets);
     expect(find.textContaining('Belong on the Spectrum'), findsNothing);
     expect(find.textContaining('Vote & Feedback'), findsNothing);
+  });
+
+  test('the about control and the dialog title use the same words', () {
+    expect(aboutActionLabel(const CommunityBrandConfig.belong()), 'About Belong');
+    expect(aboutActionLabel(const CommunityBrandConfig.bema()), 'About BEMA Discussion Group');
+  });
+
+  testWidgets('the home about button matches the dialog title for each brand', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Future<void> pump(CommunityBrandConfig brand) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 1600));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            communityBrandConfigProvider.overrideWithValue(brand),
+            postRepositoryProvider.overrideWithValue(LocalPostRepository()),
+          ],
+          child: const MaterialApp(home: RefugeHomeScreen()),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await pump(const CommunityBrandConfig.belong());
+    expect(find.byTooltip('About Belong'), findsOneWidget);
+
+    await pump(const CommunityBrandConfig.bema());
+    expect(find.byTooltip('About BEMA Discussion Group'), findsOneWidget);
+    expect(find.byTooltip('About Belong'), findsNothing);
+
+    await tester.tap(find.byTooltip('About BEMA Discussion Group'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('About BEMA Discussion Group'), findsWidgets);
   });
 }
