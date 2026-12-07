@@ -9,7 +9,6 @@ import '../../../core/presentation/unbroken_body_text.dart';
 import '../../../core/theme/belong_text_styles.dart';
 
 import '../../bema_weekly/bema_weekly_post_body.dart';
-import '../../navigation/presentation/large_font_home_layout.dart';
 import '../../branding/presentation/brand_config_provider.dart';
 import '../../bema_weekly/bema_weekly_study.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
@@ -32,6 +31,10 @@ class ReflectionCard extends ConsumerWidget {
   final bool isHighlighted;
   final VoidCallback? onNavigateToSaved;
 
+  /// When true, hide study links because the host already shows
+  /// [BemaThisWeekCard]. Search and Saved for Later leave this false.
+  final bool hideDuplicateWeeklyLinks;
+
   const ReflectionCard({
     super.key,
     required this.post,
@@ -40,6 +43,7 @@ class ReflectionCard extends ConsumerWidget {
     this.onOpenDiscussion,
     this.isHighlighted = false,
     this.onNavigateToSaved,
+    this.hideDuplicateWeeklyLinks = false,
   });
 
   @override
@@ -342,8 +346,7 @@ class ReflectionCard extends ConsumerWidget {
               isContrast: isContrast,
               // On Bema the This Week card already has the links. At large
               // text that card is hidden, so keep the links on the post.
-              showLinks: !brand.isBema ||
-                  useLargeFontHomeLayout(MediaQuery.textScalerOf(context).scale(1)),
+              showLinks: !hideDuplicateWeeklyLinks,
             )
           else
             Semantics(

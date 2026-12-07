@@ -156,7 +156,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     for (final raw in posts) {
       if (isStaleWeeklyDiscussionPost(raw)) {
         final index = _store.indexWhere((existing) => existing.id == raw.id);
-        if (index != -1) {
+        if (index != -1 && !_isSavedPost(_store[index])) {
           _store.removeAt(index);
           changed = true;
         }
@@ -365,13 +365,31 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   /// tests stay in control of their rows.
   void _ensureWeeklyDiscussion() {
     if (!kIsBemaBrand || _suppressOrganizerStarters) return;
-    final removed = _store.where(isStaleWeeklyDiscussionPost).length;
-    if (removed > 0) {
-      _store.removeWhere(isStaleWeeklyDiscussionPost);
-      _notify();
-    }
+    applyWeeklyDiscussionMaintenance();
+  }
+
+  bool _isSavedPost(Post post) => _savedPostIds.contains(post.id) || post.isSaved;
+
+  /// Removes earlier weekly auto-posts from the public feed, keeping a saved
+  /// snapshot so Saved for Later still has the bookmark.
+  void _removeStaleWeeklyDiscussionRows() {
+    final before = _store.length;
+    _store.removeWhere((post) => isStaleWeeklyDiscussionPost(post) && !_isSavedPost(post));
+    if (_store.length != before) _notify();
+  }
+
+  /// Refreshes this week's discussion row. If the live cloud copy uses a
+  /// generated document id, keep that thread instead of inserting a second
+  /// post for the same episode.
+  void _upsertCurrentWeeklyDiscussion() {
     final post = weeklyDiscussionPost(currentBemaWeeklyStudy);
-    final index = _store.indexWhere((existing) => existing.id == post.id);
+    var index = _store.indexWhere((existing) => existing.id == post.id);
+    if (index == -1) {
+      index = _store.indexWhere((existing) {
+        final study = weeklyStudyForPost(existing);
+        return study != null && study.episodeNumber == currentBemaWeeklyStudy.episodeNumber;
+      });
+    }
     if (index == -1) {
       _store.insert(0, post);
       _notify();
@@ -391,6 +409,13 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
       toneTag: post.toneTag,
     );
     _notify();
+  }
+
+  /// Visible for tests: [kIsBemaBrand] is compile-time, so widget tests that
+  /// only override the brand provider call this directly.
+  void applyWeeklyDiscussionMaintenance() {
+    _removeStaleWeeklyDiscussionRows();
+    _upsertCurrentWeeklyDiscussion();
   }
 
   @override

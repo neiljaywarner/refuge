@@ -392,4 +392,190 @@ Apple Podcasts: https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115
     expect(find.text('This space · Prayer'), findsOneWidget);
     expect(find.text('This space · Prayer Sanctuary'), findsNothing);
   });
+
+  test('default home space is Weekly Study on Bema and Prayer on Belong', () {
+    expect(defaultHomeSpace(const CommunityBrandConfig.belong()), 'prayer');
+    expect(defaultHomeSpace(const CommunityBrandConfig.bema()), 'study');
+  });
+
+  test(
+    'Bema public rooms hide older posts, but Saved for Later keeps them',
+    () {
+      final oldPrayer = Post(
+        id: 'saved-old-prayer',
+        authorName: 'Ada',
+        spaceKey: 'prayer',
+        toneTag: '[Prayer Request]',
+        content: 'Please pray for rest.',
+        timestamp: DateTime.utc(2026, 11, 1),
+        reactions: const {},
+        isSaved: true,
+      );
+      final current = Post(
+        id: 'current-prayer',
+        authorName: 'Ada',
+        spaceKey: 'prayer',
+        toneTag: '[Prayer Request]',
+        content: 'Grateful today.',
+        timestamp: DateTime.utc(2026, 12, 1),
+        reactions: const {},
+      );
+      const bema = CommunityBrandConfig.bema();
+      const belong = CommunityBrandConfig.belong();
+      expect(
+        visibleHomeFeedPosts(
+          brand: belong,
+          selectedSpace: 'prayer',
+          queried: [oldPrayer, current],
+        ).map((post) => post.id),
+        ['saved-old-prayer', 'current-prayer'],
+      );
+      expect(
+        visibleHomeFeedPosts(
+          brand: bema,
+          selectedSpace: 'prayer',
+          queried: [oldPrayer, current],
+        ).map((post) => post.id),
+        ['current-prayer'],
+      );
+      expect(
+        visibleHomeFeedPosts(
+          brand: bema,
+          selectedSpace: 'saved_for_later',
+          queried: [oldPrayer, current],
+        ).map((post) => post.id),
+        ['saved-old-prayer', 'current-prayer'],
+      );
+    },
+  );
+
+  test('opening the weekly discussion clears an active tone filter', () {
+    final filter = ValueNotifier('Prayer Request');
+    addTearDown(filter.dispose);
+    String? space;
+    final highlighted = ValueNotifier<String?>(null);
+    addTearDown(highlighted.dispose);
+    openBemaWeeklyDiscussion(
+      activeFilter: filter,
+      selectSpace: (key) => space = key,
+      highlightedPostId: highlighted,
+      study: currentBemaWeeklyStudy,
+    );
+    expect(filter.value, 'All');
+    expect(space, currentBemaWeeklyStudy.spaceKey);
+    expect(highlighted.value, currentBemaWeeklyStudy.discussionPostId);
+  });
+
+  test(
+    'a generated-id cloud row for this week is reused instead of a second post',
+    () async {
+      final generated = Post(
+        id: 'firestore-week-184',
+        authorName: 'Weekly Study',
+        spaceKey: 'study',
+        toneTag: '[Question]',
+        content: 'BEMA 184 — Revelation — Let the Games Begin\nListen: https://example.test/184',
+        timestamp: DateTime.utc(2026, 12, 1, 18),
+        reactions: const {'pray': 2},
+      );
+      final repository = LocalPostRepository(
+        isDevMode: false,
+        initialPosts: [generated],
+      );
+      repository.applyWeeklyDiscussionMaintenance();
+      final posts = await repository.getPosts(spaceKey: 'study');
+      final week = posts
+          .where(
+            (post) =>
+                weeklyStudyForPost(post)?.episodeNumber ==
+                currentBemaWeeklyStudy.episodeNumber,
+          )
+          .toList();
+      expect(week, hasLength(1));
+      expect(week.single.id, 'firestore-week-184');
+      expect(week.single.reactions['pray'], 2);
+    },
+  );
+
+  test(
+    'a saved earlier weekly post stays in Saved for Later after stale cleanup',
+    () async {
+      final stale = weeklyDiscussionPost(bemaEpisode183)
+          .copyWith(isSaved: true);
+      final repository = LocalPostRepository(
+        isDevMode: false,
+        initialPosts: [stale],
+      );
+      repository.applyWeeklyDiscussionMaintenance();
+      repository.absorbCloudPosts([stale]);
+      // Avoid getSavedPosts(): hydration can hang on SharedPreferences in this
+      // unit test. The in-memory bookmark and row are enough to prove the fix.
+      final kept = repository.findPost('bema-week-183');
+      expect(kept, isNotNull);
+      expect(repository.isPostSaved('bema-week-183'), isTrue);
+      expect(bemaKeepsFeedPost(kept!), isFalse);
+    },
+  );
+
+  testWidgets('Bema search still shows study links on the weekly card', (
+    tester,
+  ) async {
+    final post = weeklyDiscussionPost(currentBemaWeeklyStudy);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          communityBrandConfigProvider.overrideWithValue(
+            const CommunityBrandConfig.bema(),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                ReflectionCard(
+                  post: post,
+                  isContrast: false,
+                  onAddReaction: (_) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Transcript'), findsOneWidget);
+    expect(find.text('Show notes'), findsOneWidget);
+  });
+
+  testWidgets(
+    'the home feed can hide study links when the This Week card is already shown',
+    (tester) async {
+      final post = weeklyDiscussionPost(currentBemaWeeklyStudy);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            communityBrandConfigProvider.overrideWithValue(
+              const CommunityBrandConfig.bema(),
+            ),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: ListView(
+                children: [
+                  ReflectionCard(
+                    post: post,
+                    isContrast: false,
+                    onAddReaction: (_) {},
+                    hideDuplicateWeeklyLinks: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Transcript'), findsNothing);
+      expect(find.text('Show notes'), findsNothing);
+    },
+  );
 }

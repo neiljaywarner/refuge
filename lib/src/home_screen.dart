@@ -64,6 +64,36 @@ import 'features/sensory_themes/presentation/sensory_theme_controller.dart';
 String homeSpaceTitle(CommunityBrandConfig brand, String slug) =>
     brand.isBema ? bemaSpaceTitle(slug) : getBelongSpaceInfo(slug).title;
 
+/// First room shown on launch, and the room Back returns to.
+String defaultHomeSpace(CommunityBrandConfig brand) =>
+    brand.isBema ? 'study' : 'prayer';
+
+/// Public BEMA rooms hide older or off-brand rows. Saved for Later keeps
+/// every private bookmark, including posts from other rooms or earlier dates.
+List<Post> visibleHomeFeedPosts({
+  required CommunityBrandConfig brand,
+  required String selectedSpace,
+  required List<Post> queried,
+}) {
+  if (brand.isBema && selectedSpace != 'saved_for_later') {
+    return queried.where(bemaKeepsFeedPost).toList();
+  }
+  return queried;
+}
+
+/// Opens the current weekly thread and clears a leftover tone filter so
+/// [FeedQuery.apply] can still show the Question-tagged study post.
+void openBemaWeeklyDiscussion({
+  required ValueNotifier<String> activeFilter,
+  required void Function(String spaceKey) selectSpace,
+  required ValueNotifier<String?> highlightedPostId,
+  required BemaWeeklyStudy study,
+}) {
+  activeFilter.value = 'All';
+  selectSpace(study.spaceKey);
+  highlightedPostId.value = study.discussionPostId;
+}
+
 /// Sub-navigation mode below the Belong logo inside the `Home` bottom tab.
 enum BelongHomeSubView { feed, spaces, comingSoonItem, membersDirectory }
 
@@ -92,7 +122,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     final remoteConfig = ref.watch(organizerRemoteConfigProvider);
     final analytics = ref.watch(communityAnalyticsServiceProvider);
 
-    final selectedSpace = useState<String>(initialSpace ?? (brand.isBema ? 'study' : 'prayer'));
+    final selectedSpace = useState<String>(initialSpace ?? defaultHomeSpace(brand));
     final activeFilter = useState<String>('All');
     final activeSort = useState<FeedSortOption>(FeedSortOption.latest);
     final activityTimestampsAsync = ref.watch(postActivityTimestampsProvider);
@@ -396,7 +426,11 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   tagline: profile.tagline,
                 ),
               );
-              final posts = brand.isBema ? queried.where(bemaKeepsFeedPost).toList() : queried;
+              final posts = visibleHomeFeedPosts(
+                brand: brand,
+                selectedSpace: selectedSpace.value,
+                queried: queried,
+              );
 
               final showInlineComposer =
                   (kIsWeb || !isDesktop) &&
@@ -418,10 +452,12 @@ class RefugeHomeScreen extends HookConsumerWidget {
                         initialCallId: currentBemaWeeklyStudy.callRoom,
                         shareOrigin: Uri.parse(flavor.websiteUrl),
                       ),
-                      onOpenDiscussion: () {
-                        selectSpace(currentBemaWeeklyStudy.spaceKey);
-                        highlightedPostId.value = currentBemaWeeklyStudy.discussionPostId;
-                      },
+                      onOpenDiscussion: () => openBemaWeeklyDiscussion(
+                        activeFilter: activeFilter,
+                        selectSpace: selectSpace,
+                        highlightedPostId: highlightedPostId,
+                        study: currentBemaWeeklyStudy,
+                      ),
                     ),
                   ),
                 if (selectedSpace.value == 'saved_for_later')
@@ -572,6 +608,10 @@ class RefugeHomeScreen extends HookConsumerWidget {
                           isContrast: isContrast,
                           isHighlighted: highlightedPostId.value == p.id,
                           onNavigateToSaved: () => selectSpace('saved_for_later'),
+                          hideDuplicateWeeklyLinks:
+                              brand.isBema &&
+                              selectedSpace.value != 'saved_for_later' &&
+                              !largeFont,
                           onAddReaction: (reactionType) => activeRepository.toggleReaction(
                             postId: p.id,
                             reactionType: reactionType,
@@ -1190,7 +1230,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
         canPop:
             activeBottomTab.value == BelongBottomTab.home &&
             homeSubView.value == BelongHomeSubView.feed &&
-            selectedSpace.value == 'prayer',
+            selectedSpace.value == defaultHomeSpace(brand),
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
           if (homeSubView.value == BelongHomeSubView.comingSoonItem ||
@@ -1206,8 +1246,9 @@ class RefugeHomeScreen extends HookConsumerWidget {
             activeBottomTab.value = BelongBottomTab.home;
             return;
           }
-          if (selectedSpace.value != 'prayer') {
-            selectedSpace.value = 'prayer';
+          final rootSpace = defaultHomeSpace(brand);
+          if (selectedSpace.value != rootSpace) {
+            selectedSpace.value = rootSpace;
           }
         },
         child: RepaintBoundary(
