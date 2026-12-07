@@ -35,12 +35,39 @@ class BelongEndpoints extends EndpointDispatch {
   void initializeEndpoints(Server server) {}
 }
 
-/// One Serverpod [Route] per Belong path. [path] is the route key.
+/// Paths mounted on the web server. Each [BelongApiRoute] uses Relic path `/`
+/// and [registerBelongRoutes] passes the public path as the mount point.
+/// Mounting every route at `/` with its own child path makes PathTrie reject
+/// the second registration (`Conflicting children`).
+const belongWebPaths = <String>[
+  '/status',
+  '/api/v1/dm-mirror',
+  '/api/v1/mailbox',
+  '/api/v1/dm-push',
+  '/api/v1/feature-votes',
+  '/api/v1/feedback',
+  '/api/v1/session-audit',
+  '/api/v1/backup/rows',
+  '/api/v1/account-deletion',
+];
+
+/// Registers every Belong route on a real Serverpod [WebServer].
+void registerBelongRoutes(WebServer server, BelongHandlers handlers) {
+  for (final path in belongWebPaths) {
+    server.addRoute(BelongApiRoute(handlers, path), path);
+  }
+}
+
+/// One Serverpod [Route] per Belong path.
+///
+/// [Route.path] stays `/`. The public URL is the [addRoute] mount path.
+/// [dispatchPath] is what the handler switches on.
 class BelongApiRoute extends Route {
-  BelongApiRoute(this.handlers, String routePath)
-    : super(methods: const {Method.get, Method.post, Method.put, Method.options}, path: routePath);
+  BelongApiRoute(this.handlers, this.dispatchPath)
+    : super(methods: const {Method.get, Method.post, Method.put, Method.options});
 
   final BelongHandlers handlers;
+  final String dispatchPath;
 
   @override
   FutureOr<Result> handleCall(Session session, Request request) async {
@@ -75,7 +102,7 @@ class BelongApiRoute extends Route {
     );
     final result = await handlers.handle(
       method: request.method.name,
-      path: path,
+      path: dispatchPath,
       headers: headers,
       body: decoded,
       query: request.url.queryParameters,

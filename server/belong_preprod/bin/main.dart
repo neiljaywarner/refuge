@@ -47,21 +47,6 @@ Future<void> main(List<String> args) async {
   );
 
   final pod = Serverpod(args, BelongProtocol(), BelongEndpoints());
-  const paths = <String>[
-    '/api/v1/dm-mirror',
-    '/api/v1/mailbox',
-    '/api/v1/dm-push',
-    '/api/v1/feature-votes',
-    '/api/v1/feedback',
-    '/api/v1/session-audit',
-    '/api/v1/backup/rows',
-    '/api/v1/account-deletion',
-  ];
-  for (final path in paths) {
-    // Mount at `/`. Serverpod joins this argument with Route.path, so passing
-    // the same path twice would publish `/status/status`.
-    pod.webServer.addRoute(BelongApiRoute(handlers, path));
-  }
-  pod.webServer.addRoute(BelongApiRoute(handlers, '/status'));
+  registerBelongRoutes(pod.webServer, handlers);
   await pod.start();
 }
