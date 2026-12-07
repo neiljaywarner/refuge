@@ -8,6 +8,9 @@ import '../../../core/presentation/async_action_button.dart';
 import '../../../core/presentation/unbroken_body_text.dart';
 import '../../../core/theme/belong_text_styles.dart';
 
+import '../../bema_weekly/bema_weekly_post_body.dart';
+import '../../branding/presentation/brand_config_provider.dart';
+import '../../bema_weekly/bema_weekly_study.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../profile/domain/member_profile.dart';
@@ -28,6 +31,10 @@ class ReflectionCard extends ConsumerWidget {
   final bool isHighlighted;
   final VoidCallback? onNavigateToSaved;
 
+  /// When true, hide study links because the host already shows
+  /// [BemaThisWeekCard]. Search and Saved for Later leave this false.
+  final bool hideDuplicateWeeklyLinks;
+
   const ReflectionCard({
     super.key,
     required this.post,
@@ -36,10 +43,12 @@ class ReflectionCard extends ConsumerWidget {
     this.onOpenDiscussion,
     this.isHighlighted = false,
     this.onNavigateToSaved,
+    this.hideDuplicateWeeklyLinks = false,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final brand = ref.watch(communityBrandConfigProvider);
     final isMeme = post.toneTag.contains('Meme');
     final text = BelongTextStyles.of(context);
 
@@ -55,6 +64,7 @@ class ReflectionCard extends ConsumerWidget {
     final hasSupported = post.hasMemberReacted('peace', currentUserId);
     final hasEncouraged = post.hasMemberReacted('encouraged', currentUserId);
     final hasRelated = post.hasMemberReacted('relatable', currentUserId);
+    final weeklyStudy = weeklyStudyForPost(post);
 
     return Container(
       key: Key('reflection_card_${post.id}'),
@@ -177,7 +187,7 @@ class ReflectionCard extends ConsumerWidget {
                             borderRadius: .circular(6.0),
                           ),
                           child: Text(
-                            post.toneTag,
+                            _cardToneLabel(post.toneTag, bema: brand.isBema),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -329,15 +339,25 @@ class ReflectionCard extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: 8),
-          Semantics(
-            container: true,
-            label: post.content,
-            child: UnbrokenBodyText(
-              key: Key('post_body_${post.id}'),
-              text: post.content,
-              style: const TextStyle(fontSize: 13, height: 1.45),
+          if (weeklyStudy != null)
+            BemaWeeklyPostBody(
+              study: weeklyStudy,
+              postId: post.id,
+              isContrast: isContrast,
+              // On Bema the This Week card already has the links. At large
+              // text that card is hidden, so keep the links on the post.
+              showLinks: !hideDuplicateWeeklyLinks,
+            )
+          else
+            Semantics(
+              container: true,
+              label: post.content,
+              child: UnbrokenBodyText(
+                key: Key('post_body_${post.id}'),
+                text: post.content,
+                style: const TextStyle(fontSize: 13, height: 1.45),
+              ),
             ),
-          ),
           if (ReflectionPostMedia.isRenderableUrl(post.imageUrl)) ...[
             const SizedBox(height: 10),
             ReflectionPostMedia(
@@ -485,4 +505,10 @@ class ReflectionCard extends ConsumerWidget {
       [final first, ..., final last] => '${first[0]}${last[0]}'.toUpperCase(),
     };
   }
+}
+
+/// Belong keeps the bracketed tag. BEMA shows the words without brackets.
+String _cardToneLabel(String tag, {required bool bema}) {
+  if (!bema) return tag;
+  return tag.replaceAll('[', '').replaceAll(']', '').trim();
 }
