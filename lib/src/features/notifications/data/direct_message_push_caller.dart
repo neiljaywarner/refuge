@@ -41,7 +41,13 @@ Future<void> requestDirectMessagePush(String messageId) async {
 
 Future<void> _execute(Map<String, Object?> body, {bool waitForResponse = false}) async {
   try {
-    if (!directMessagePushEnabledForBrand(bema: kIsBemaBrand)) return;
+    if (!shouldExecuteDirectMessagePushCall(
+      bema: kIsBemaBrand,
+      action: body['action'] as String?,
+      enabled: body['enabled'] == true,
+    )) {
+      return;
+    }
     if (Firebase.apps.isEmpty) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;

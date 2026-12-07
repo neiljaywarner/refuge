@@ -119,4 +119,69 @@ void main() {
       'Fellow Member sent you a direct message: "Quiet hello from the fellowship."',
     );
   });
+
+
+  test('Bema may only send a disable-only registration update', () {
+    expect(
+      shouldExecuteDirectMessagePushCall(bema: false, action: 'send', enabled: true),
+      isTrue,
+    );
+    expect(
+      shouldExecuteDirectMessagePushCall(bema: false, action: 'register', enabled: true),
+      isTrue,
+    );
+    expect(
+      shouldExecuteDirectMessagePushCall(bema: true, action: 'send', enabled: true),
+      isFalse,
+    );
+    expect(
+      shouldExecuteDirectMessagePushCall(bema: true, action: 'register', enabled: true),
+      isFalse,
+    );
+    expect(
+      shouldExecuteDirectMessagePushCall(bema: true, action: 'register', enabled: false),
+      isTrue,
+    );
+  });
+
+  test('sample recipients stay on Belong and drop for Bema and production', () {
+    expect(
+      allowBelongSampleRecipients(includeSamples: true, isProduction: false, bema: false),
+      isTrue,
+    );
+    expect(
+      allowBelongSampleRecipients(includeSamples: true, isProduction: false, bema: true),
+      isFalse,
+    );
+    expect(
+      allowBelongSampleRecipients(includeSamples: true, isProduction: true, bema: false),
+      isFalse,
+    );
+    expect(
+      allowBelongSampleRecipients(includeSamples: false, isProduction: false, bema: false),
+      isFalse,
+    );
+  });
+
+  test('Bema does not open a Belong seed thread as the active conversation', () {
+    final threads = MessageThread.sampleThreads();
+    final seedId = 'thread-welcome';
+    expect(
+      eligibleThreadForBrand(threads: threads, id: seedId, bema: false)?.id,
+      seedId,
+    );
+    expect(eligibleThreadForBrand(threads: threads, id: seedId, bema: true), isNull);
+
+    final real = MessageThread(
+      id: 'real-thread',
+      participantName: 'Ada',
+      avatarInitials: 'A',
+      previewSnippet: 'Hello',
+      lastActivity: DateTime.utc(2026, 12, 7),
+    );
+    expect(
+      eligibleThreadForBrand(threads: [...threads, real], id: 'real-thread', bema: true)?.id,
+      'real-thread',
+    );
+  });
 }

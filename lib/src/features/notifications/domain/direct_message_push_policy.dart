@@ -28,3 +28,15 @@ String directMessagePushBody({required String senderName, required String conten
   final short = snippet.length <= 80 ? snippet : snippet.substring(0, 80);
   return '$name sent you a direct message: "$short"';
 }
+
+
+/// Belong may register and send. BEMA may only issue a disable-only
+/// registration update so a leftover Appwrite row is turned off.
+bool shouldExecuteDirectMessagePushCall({
+  required bool bema,
+  required String? action,
+  required bool enabled,
+}) {
+  if (directMessagePushEnabledForBrand(bema: bema)) return true;
+  return action == 'register' && !enabled;
+}

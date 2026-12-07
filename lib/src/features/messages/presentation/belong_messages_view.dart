@@ -42,7 +42,11 @@ class BelongMessagesView extends HookConsumerWidget {
     final flavor = ref.watch(appFlavorProvider);
     final brand = ref.watch(communityBrandConfigProvider);
     final includeSamples = ref.watch(messageRecipientIncludeSamplesProvider);
-    final allowSamples = includeSamples && !flavor.isProduction && !brand.isBema;
+    final allowSamples = allowBelongSampleRecipients(
+      includeSamples: includeSamples,
+      isProduction: flavor.isProduction,
+      bema: brand.isBema,
+    );
 
     final baseThreads =
         initialThreads ?? (allowSamples ? MessageThread.sampleThreads() : const <MessageThread>[]);
@@ -95,20 +99,36 @@ class BelongMessagesView extends HookConsumerWidget {
       return null;
     }, [mailbox]);
     final activeThread = useState<MessageThread?>(
-      initialActiveThreadId != null
-          ? baseThreads.where((t) => t.id == initialActiveThreadId).firstOrNull
-          : null,
+      eligibleThreadForBrand(
+        threads: baseThreads,
+        id: initialActiveThreadId,
+        bema: brand.isBema,
+      ),
     );
 
     useEffect(() {
       if (initialActiveThreadId != null) {
-        final matching = threads.value.where((t) => t.id == initialActiveThreadId).firstOrNull;
+        final matching = eligibleThreadForBrand(
+          threads: threads.value,
+          id: initialActiveThreadId,
+          bema: brand.isBema,
+        );
         if (matching != null) {
           activeThread.value = matching;
         }
       }
       return null;
-    }, [initialActiveThreadId]);
+    }, [initialActiveThreadId, brand.isBema]);
+
+    useEffect(() {
+      final current = activeThread.value;
+      if (current == null) return null;
+      if (eligibleThreadForBrand(threads: threads.value, id: current.id, bema: brand.isBema) ==
+          null) {
+        activeThread.value = null;
+      }
+      return null;
+    }, [threads.value, brand.isBema]);
     final searchQuery = useState('');
     final searchController = useTextEditingController();
     final replyController = useTextEditingController();

@@ -205,3 +205,25 @@ List<MessageThread> threadsForBrand({required List<MessageThread> threads, requi
       if (!isBelongSeedThread(thread)) thread,
   ];
 }
+
+
+/// Sample chats and sample recipients stay available on Belong in non-prod.
+/// BEMA and production omit them.
+bool allowBelongSampleRecipients({
+  required bool includeSamples,
+  required bool isProduction,
+  required bool bema,
+}) => includeSamples && !isProduction && !bema;
+
+/// The thread [id] only when it is still visible for this brand.
+MessageThread? eligibleThreadForBrand({
+  required List<MessageThread> threads,
+  required String? id,
+  required bool bema,
+}) {
+  if (id == null) return null;
+  for (final thread in threadsForBrand(threads: threads, bema: bema)) {
+    if (thread.id == id) return thread;
+  }
+  return null;
+}
