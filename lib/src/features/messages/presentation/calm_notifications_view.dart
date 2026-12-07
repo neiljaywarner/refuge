@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../branding/presentation/brand_config_provider.dart';
 import '../../messages/data/direct_message_providers.dart';
 import '../../navigation/presentation/belong_bottom_nav_bar.dart';
 import '../../notifications/data/notification_sync_service.dart';
@@ -45,11 +46,17 @@ class CalmNotificationsView extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
+    final brand = ref.watch(communityBrandConfigProvider);
     final currentMode = ref.watch(sensoryThemeModeProvider);
     final isContrast = currentMode == SensoryMode.contrast;
 
     final activeFilter = ref.watch(notificationActiveFilterProvider);
     final notifications = ref.watch(filteredNotificationsProvider);
+    final keptNotifications = notificationsForBrand(
+      notifications: ref.watch(belongNotificationsProvider),
+      bema: brand.isBema,
+    );
+    final hideEmptyBemaChrome = brand.isBema && keptNotifications.isEmpty;
     final unreadCount = ref.watch(unreadNotificationsCountProvider);
     final profile = ref.watch(currentUserProfileProvider);
     final mailbox = ref.watch(directMessageMailboxProvider);
@@ -157,9 +164,7 @@ class CalmNotificationsView extends HookConsumerWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               key: Key('notification_archived_snackbar'),
-              content: Text(
-                'This reflection was unhurriedly archived or moved',
-              ),
+              content: Text('This reflection was unhurriedly archived or moved'),
               duration: Duration(seconds: 3),
               behavior: SnackBarBehavior.floating,
             ),
@@ -167,8 +172,7 @@ class CalmNotificationsView extends HookConsumerWidget {
         }
 
         if (target != null) {
-          ref.read(notificationNavigationTargetProvider.notifier).state =
-              target;
+          ref.read(notificationNavigationTargetProvider.notifier).state = target;
           onNavigate?.call(target);
         }
       },
@@ -176,14 +180,26 @@ class CalmNotificationsView extends HookConsumerWidget {
 
     final emptyPlaceholder = Padding(
       padding: const EdgeInsets.all(32.0),
-      child: Text(
-        'No notifications in ${activeFilter.label.toLowerCase()} right now.',
-        key: const Key('empty_notifications_placeholder'),
-        style: TextStyle(
-          fontSize: 12,
-          color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.6),
-        ),
-      ),
+      child: hideEmptyBemaChrome
+          ? Text(
+              'No notifications yet\nThey show up here when someone writes to you.',
+              key: const Key('empty_notifications_placeholder'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 20,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurface,
+              ),
+            )
+          : Text(
+              'No notifications in ${activeFilter.label.toLowerCase()} right now.',
+              key: const Key('empty_notifications_placeholder'),
+              style: TextStyle(
+                fontSize: 12,
+                color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.6),
+              ),
+            ),
     );
 
     return Scaffold(
@@ -192,11 +208,7 @@ class CalmNotificationsView extends HookConsumerWidget {
             ? const FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  'Notifications',
-                  overflow: TextOverflow.visible,
-                  softWrap: false,
-                ),
+                child: Text('Notifications', overflow: TextOverflow.visible, softWrap: false),
               )
             : const Text('Notifications'),
         leading: onBackToHome != null
@@ -209,7 +221,7 @@ class CalmNotificationsView extends HookConsumerWidget {
         actions: [
           // Checkbox in upper right to mark all as read (greyed out if unreadCount == 0).
           // At large text the words move into the body so the title can stay whole.
-          if (!largeText)
+          if (!largeText && !hideEmptyBemaChrome)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
               child: Row(
@@ -220,28 +232,21 @@ class CalmNotificationsView extends HookConsumerWidget {
                     value: unreadCount == 0,
                     activeColor: isContrast ? Colors.yellow : primary,
                     checkColor: isContrast ? Colors.black : Colors.white,
-                    onChanged: markAllRead == null
-                        ? null
-                        : (_) => markAllRead(),
+                    onChanged: markAllRead == null ? null : (_) => markAllRead(),
                   ),
                   InkWell(
                     key: const Key('mark_all_notifications_as_read_button'),
                     borderRadius: BorderRadius.circular(4),
                     onTap: markAllRead,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4.0,
-                        vertical: 6.0,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 6.0),
                       child: Text(
                         'Mark all read',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           color: unreadCount == 0
-                              ? (isContrast
-                                    ? Colors.white38
-                                    : theme.disabledColor)
+                              ? (isContrast ? Colors.white38 : theme.disabledColor)
                               : (isContrast ? Colors.yellow : primary),
                         ),
                       ),
@@ -250,17 +255,18 @@ class CalmNotificationsView extends HookConsumerWidget {
                 ],
               ),
             ),
-          Semantics(
-            button: true,
-            identifier: 'notification-preferences-button',
-            label: 'Calm Notification Preferences',
-            child: IconButton(
-              key: const Key('notification-preferences-button'),
-              icon: const Icon(Icons.tune_rounded),
-              tooltip: 'Calm Notification Preferences',
-              onPressed: () => CalmNotificationPreferencesSheet.show(context),
+          if (!brand.isBema)
+            Semantics(
+              button: true,
+              identifier: 'notification-preferences-button',
+              label: 'Calm Notification Preferences',
+              child: IconButton(
+                key: const Key('notification-preferences-button'),
+                icon: const Icon(Icons.tune_rounded),
+                tooltip: 'Calm Notification Preferences',
+                onPressed: () => CalmNotificationPreferencesSheet.show(context),
+              ),
             ),
-          ),
         ],
       ),
       // At large text the wrapped filters can be taller than a short
@@ -269,57 +275,46 @@ class CalmNotificationsView extends HookConsumerWidget {
       body: largeText
           ? CustomScrollView(
               slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 12, 0),
-                    child: Row(
-                      children: [
-                        Checkbox(
-                          key: const Key('mark_all_read_checkbox'),
-                          value: unreadCount == 0,
-                          activeColor: isContrast ? Colors.yellow : primary,
-                          checkColor: isContrast ? Colors.black : Colors.white,
-                          onChanged: markAllRead == null
-                              ? null
-                              : (_) => markAllRead(),
-                        ),
-                        Expanded(
-                          child: InkWell(
-                            key: const Key(
-                              'mark_all_notifications_as_read_button',
-                            ),
-                            borderRadius: BorderRadius.circular(4),
-                            onTap: markAllRead,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4.0,
-                                vertical: 6.0,
-                              ),
-                              child: Text(
-                                'Mark all read',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: unreadCount == 0
-                                      ? (isContrast
-                                            ? Colors.white38
-                                            : theme.disabledColor)
-                                      : (isContrast ? Colors.yellow : primary),
+                if (!hideEmptyBemaChrome)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 12, 0),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            key: const Key('mark_all_read_checkbox'),
+                            value: unreadCount == 0,
+                            activeColor: isContrast ? Colors.yellow : primary,
+                            checkColor: isContrast ? Colors.black : Colors.white,
+                            onChanged: markAllRead == null ? null : (_) => markAllRead(),
+                          ),
+                          Expanded(
+                            child: InkWell(
+                              key: const Key('mark_all_notifications_as_read_button'),
+                              borderRadius: BorderRadius.circular(4),
+                              onTap: markAllRead,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 6.0),
+                                child: Text(
+                                  'Mark all read',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: unreadCount == 0
+                                        ? (isContrast ? Colors.white38 : theme.disabledColor)
+                                        : (isContrast ? Colors.yellow : primary),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -331,13 +326,7 @@ class CalmNotificationsView extends HookConsumerWidget {
                             isContrast: isContrast,
                             primary: primary,
                             onSelected: () {
-                              ref
-                                      .read(
-                                        notificationActiveFilterProvider
-                                            .notifier,
-                                      )
-                                      .state =
-                                  filter;
+                              ref.read(notificationActiveFilterProvider.notifier).state = filter;
                             },
                           ),
                       ],
@@ -345,33 +334,26 @@ class CalmNotificationsView extends HookConsumerWidget {
                   ),
                 ),
                 const SliverToBoxAdapter(child: Divider(height: 12)),
-                SliverToBoxAdapter(child: gentleBanner),
+                if (!brand.isBema) SliverToBoxAdapter(child: gentleBanner),
                 if (notifications.isEmpty)
                   SliverToBoxAdapter(child: emptyPlaceholder)
                 else
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     sliver: SliverList.separated(
                       itemCount: notifications.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (context, index) =>
-                          notificationTile(notifications[index]),
+                      itemBuilder: (context, index) => notificationTile(notifications[index]),
                     ),
                   ),
               ],
             )
           : Column(
               children: [
-                gentleBanner,
+                if (!brand.isBema) gentleBanner,
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Row(
                     children: [
                       for (final filter in BelongNotificationFilter.values)
@@ -383,13 +365,7 @@ class CalmNotificationsView extends HookConsumerWidget {
                             isContrast: isContrast,
                             primary: primary,
                             onSelected: () {
-                              ref
-                                      .read(
-                                        notificationActiveFilterProvider
-                                            .notifier,
-                                      )
-                                      .state =
-                                  filter;
+                              ref.read(notificationActiveFilterProvider.notifier).state = filter;
                             },
                           ),
                         ),
@@ -401,14 +377,10 @@ class CalmNotificationsView extends HookConsumerWidget {
                   child: notifications.isEmpty
                       ? Center(child: emptyPlaceholder)
                       : ListView.separated(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           itemCount: notifications.length,
                           separatorBuilder: (_, _) => const SizedBox(height: 6),
-                          itemBuilder: (context, index) =>
-                              notificationTile(notifications[index]),
+                          itemBuilder: (context, index) => notificationTile(notifications[index]),
                         ),
                 ),
               ],
@@ -435,21 +407,9 @@ class _BelongNotificationCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     // Lower-right badge icon and background color
-    final (
-      IconData badgeIcon,
-      Color badgeBgColor,
-      Color badgeIconColor,
-    ) = switch (item.type) {
-      BelongNotificationType.like => (
-        Icons.favorite,
-        const Color(0xFFE91E63),
-        Colors.white,
-      ),
-      BelongNotificationType.reply => (
-        Icons.reply_rounded,
-        const Color(0xFF2196F3),
-        Colors.white,
-      ),
+    final (IconData badgeIcon, Color badgeBgColor, Color badgeIconColor) = switch (item.type) {
+      BelongNotificationType.like => (Icons.favorite, const Color(0xFFE91E63), Colors.white),
+      BelongNotificationType.reply => (Icons.reply_rounded, const Color(0xFF2196F3), Colors.white),
       BelongNotificationType.mention => (
         Icons.alternate_email_rounded,
         const Color(0xFF4CAF50),
@@ -472,9 +432,7 @@ class _BelongNotificationCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       color: item.isRead
           ? (isContrast ? Colors.black : theme.cardColor)
-          : (isContrast
-                ? const Color(0xFF1A1A00)
-                : primaryColor.withValues(alpha: 0.06)),
+          : (isContrast ? const Color(0xFF1A1A00) : primaryColor.withValues(alpha: 0.06)),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
@@ -494,9 +452,7 @@ class _BelongNotificationCard extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 19,
-              backgroundColor: isContrast
-                  ? Colors.yellow
-                  : primaryColor.withValues(alpha: 0.15),
+              backgroundColor: isContrast ? Colors.yellow : primaryColor.withValues(alpha: 0.15),
               child: Text(
                 item.authorInitials,
                 style: TextStyle(
@@ -515,10 +471,7 @@ class _BelongNotificationCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: badgeBgColor,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).cardColor,
-                    width: 1.5,
-                  ),
+                  border: Border.all(color: Theme.of(context).cardColor, width: 1.5),
                 ),
                 child: Icon(badgeIcon, size: 10, color: badgeIconColor),
               ),
@@ -544,9 +497,7 @@ class _BelongNotificationCard extends StatelessWidget {
                   fontSize: 11,
                   color: isContrast
                       ? Colors.white70
-                      : theme.textTheme.bodySmall?.color?.withValues(
-                          alpha: 0.7,
-                        ),
+                      : theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                 ),
               ),
               if (item.commentSnippet != null) ...[
@@ -563,9 +514,7 @@ class _BelongNotificationCard extends StatelessWidget {
                       fontStyle: FontStyle.italic,
                       color: isContrast
                           ? Colors.white70
-                          : theme.textTheme.bodySmall?.color?.withValues(
-                              alpha: 0.7,
-                            ),
+                          : theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                     ),
                   ),
                 ),

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/appwrite/appwrite_config.dart';
+import '../../branding/domain/community_brand_config.dart';
 import '../domain/calm_notification_preferences.dart';
 import '../domain/direct_message_push_policy.dart';
 
@@ -40,6 +41,13 @@ Future<void> requestDirectMessagePush(String messageId) async {
 
 Future<void> _execute(Map<String, Object?> body, {bool waitForResponse = false}) async {
   try {
+    if (!shouldExecuteDirectMessagePushCall(
+      bema: kIsBemaBrand,
+      action: body['action'] as String?,
+      enabled: body['enabled'] == true,
+    )) {
+      return;
+    }
     if (Firebase.apps.isEmpty) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;

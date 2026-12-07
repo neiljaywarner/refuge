@@ -181,3 +181,49 @@ class MessageThread {
     ];
   }
 }
+
+const Set<String> _belongSeedThreadIds = {
+  'thread-welcome',
+  'thread-board-games',
+  'thread-quiet-cowork',
+};
+
+/// True for the Belong demo chats (welcome thread, game night, co-presence).
+///
+/// Identified by [MessageThread.isSample] or the known demo thread ids, not
+/// by message text — a real reply can say "belong" (#1035 CodeRabbit).
+bool isBelongSeedThread(MessageThread thread) {
+  if (thread.isSample) return true;
+  return _belongSeedThreadIds.contains(thread.id);
+}
+
+/// Drops Belong demo chats when [bema] is true. Other brands keep [threads].
+List<MessageThread> threadsForBrand({required List<MessageThread> threads, required bool bema}) {
+  if (!bema) return threads;
+  return [
+    for (final thread in threads)
+      if (!isBelongSeedThread(thread)) thread,
+  ];
+}
+
+
+/// Sample chats and sample recipients stay available on Belong in non-prod.
+/// BEMA and production omit them.
+bool allowBelongSampleRecipients({
+  required bool includeSamples,
+  required bool isProduction,
+  required bool bema,
+}) => includeSamples && !isProduction && !bema;
+
+/// The thread [id] only when it is still visible for this brand.
+MessageThread? eligibleThreadForBrand({
+  required List<MessageThread> threads,
+  required String? id,
+  required bool bema,
+}) {
+  if (id == null) return null;
+  for (final thread in threadsForBrand(threads: threads, bema: bema)) {
+    if (thread.id == id) return thread;
+  }
+  return null;
+}
