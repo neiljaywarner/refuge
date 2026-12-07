@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../logging/app_logger.dart';
+import '../preprod/belong_preprod_config.dart';
 import 'client_session_audit_snapshot.dart';
 import 'client_session_os_facts.dart';
 import 'client_session_os_reader.dart';
@@ -207,7 +208,9 @@ ClientSessionAuditBinding? startClientSessionAudit({
 }
 
 ClientSessionAuditController? _liveController() {
-  final endpoint = clientSessionAuditEndpoint(clientSessionAuditUrl);
+  final endpoint =
+      clientSessionAuditEndpoint(clientSessionAuditUrl) ??
+      BelongPreprodConfig.fromEnvironment.sessionAuditUri;
   if (endpoint == null) {
     AppLogger.info('client session audit skipped; admission URL is not configured');
     return null;
