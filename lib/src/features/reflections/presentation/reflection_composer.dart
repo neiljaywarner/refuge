@@ -2,13 +2,35 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/presentation/async_action_button.dart';
 import '../../../core/widgets/calm_media_image.dart';
+import '../../branding/presentation/brand_config_provider.dart';
 import '../domain/post.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
 import '../../memes/domain/calm_meme.dart';
 import '../../memes/presentation/meme_gallery_modal.dart';
+
+/// Collapsed composer placeholder.
+///
+/// Belong names the room. The BEMA build uses neutral wording so the hint
+/// does not name a Belong space.
+String collapsedComposerHint({required bool bema, required String spaceSlug}) {
+  if (bema) return 'Share an unhurried thought in this group...';
+  return 'Share an unhurried thought in the ${getBelongSpaceInfo(spaceSlug).title} space...';
+}
+
+bool _composerIsBema(BuildContext context) {
+  try {
+    return ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(communityBrandConfigProvider).isBema;
+  } on Object {
+    return false;
+  }
+}
 
 /// Intent / tone tags available in the dropdown
 const kToneOptions = [
@@ -224,8 +246,10 @@ class ReflectionComposer extends HookWidget {
                   },
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText:
-                        'Share an unhurried thought in the ${getBelongSpaceInfo(selectedSpace).title} space...',
+                    hintText: collapsedComposerHint(
+                      bema: _composerIsBema(context),
+                      spaceSlug: selectedSpace,
+                    ),
                     hintStyle: TextStyle(
                       fontSize: 12,
                       color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
