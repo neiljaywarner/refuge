@@ -37,12 +37,12 @@ void main() {
       expect(brand.shortName, 'Belong');
       expect(brand.fullName, 'Belong on the Spectrum');
       expect(brand.websiteUrl, 'https://www.belongonthespectrum.com/');
-      expect(brand.partnerOrgName, 'DFW Church');
-      expect(brand.partnerOrgUrl, 'https://dfwchurch.org');
+      expect(brand.partnerOrgName, 'International Churches of Christ (ICOC)');
+      expect(brand.partnerOrgUrl, 'https://disciplestoday.org');
       expect(brand.logoAssetPath, 'assets/images/belong_logo.png');
-      expect(brand.creamBackgroundColor, const Color(0xFFF3EFE6));
-      expect(brand.deepNavyPrimaryColor, const Color(0xFF112334));
-      expect(brand.warmGoldAccentColor, const Color(0xFFC99F49));
+      expect(brand.creamBackgroundColor, const Color(0xFFF7F5F0));
+      expect(brand.deepNavyPrimaryColor, const Color(0xFF1B2A4A));
+      expect(brand.warmGoldAccentColor, const Color(0xFFD49137));
     });
 
     patrolWidgetTest('Scenario: Custom white-label tenant override in ProviderScope', ($) async {
