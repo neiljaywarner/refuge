@@ -70,6 +70,7 @@ test/features/group_call/group_call_screen_share_log_test.dart
 test/features/group_call/group_call_screen_share_session_test.dart
 test/features/group_call/group_call_screen_share_manifest_test.dart
 test/features/group_call/group_call_screen_share_controls_test.dart
+test/features/group_call/group_call_lobby_brand_test.dart
 test/features/group_call/group_call_stage_test.dart
 test/features/group_call/group_call_screen_share_bdd_test.dart
 test/features/group_call/group_call_screen_share_web_peer_test.dart
