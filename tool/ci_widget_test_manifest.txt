@@ -230,3 +230,5 @@ test/features/notifications/direct_message_push_policy_test.dart
 test/features/notifications/notification_settings_help_test.dart
 test/features/notifications/present_incoming_push_test.dart
 test/features/bema_weekly/bema_spaces_chrome_test.dart
+test/features/bema_weekly/bema_demo_quickfixes_test.dart
+test/features/bema_weekly/bema_demo_red_flags_test.dart
