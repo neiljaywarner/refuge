@@ -77,11 +77,13 @@ Default builds do not set these, and `FLAVOR=prod` ignores them.
 
 `CLIENT_SESSION_AUDIT_URL`, when set, still wins over the preprod session route.
 
-The backup CLI in `tool/firestore_appwrite_backup` is not wired to this API.
-It still targets Appwrite and ignores `BACKUP_DESTINATION` and
-`BELONG_PREPROD_*`. Do not run it to fill preprod. With `APPWRITE_API_KEY`
-set, a `--write` sync stores rows in Appwrite. Without that key, the command
-fails. A later change will point the CLI at this server.
+The backup CLI in `tool/firestore_appwrite_backup` still targets Appwrite on
+this branch. Preprod backup support (`BACKUP_DESTINATION=preprod` and the
+`BELONG_PREPROD_*` env vars for sync) lands in
+[pull request #1077](https://github.com/neiljaywarner/refuge/pull/1077), not
+here. Do not run the CLI to fill preprod until that pull request merges.
+With `APPWRITE_API_KEY` set, a `--write` sync stores rows in Appwrite.
+Without that key, the command fails.
 
 ## Deploy on the RackNerd VPS
 

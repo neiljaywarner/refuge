@@ -27,6 +27,22 @@ void main() {
     expect(uid, 'member-a');
   });
 
+  test('token verification rejects an oversized body', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write('{"aud":');
+      request.response.write('x' * 70_000);
+      await request.response.close();
+    });
+    final uid = await verifyFirebaseIdToken(
+      'a' * 40,
+      tokenInfoUri: Uri.parse('http://127.0.0.1:${server.port}/tokeninfo'),
+    );
+    expect(uid, isNull);
+  });
+
   test('token verification returns when the body stalls', () async {
     final server = await _stall();
     addTearDown(() => server.close(force: true));

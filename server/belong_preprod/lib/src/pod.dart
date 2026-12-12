@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'http_limits.dart';
+
 import 'package:serverpod/protocol.dart' as sp_protocol;
 import 'package:serverpod/serverpod.dart';
 
@@ -175,6 +177,6 @@ Future<int> _postFcm({
   request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
   request.write(jsonEncode(payload));
   final response = await request.close();
-  await response.drain<void>();
+  await drainHttpBodyBounded(response);
   return response.statusCode;
 }

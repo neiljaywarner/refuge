@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'http_limits.dart';
+
 /// Checks a Firebase ID token with Google's public tokeninfo endpoint.
 ///
 /// This does not use a service-account key. A refused or unreadable token
@@ -27,6 +29,8 @@ Future<String?> verifyFirebaseIdToken(
   } on TimeoutException {
     unawaited(operation.catchError((Object _) => null));
     return null;
+  } on FormatException {
+    return null;
   } catch (_) {
     return null;
   } finally {
@@ -37,7 +41,7 @@ Future<String?> verifyFirebaseIdToken(
 Future<String?> _readTokenInfo(HttpClient http, Uri uri, String projectId) async {
   final request = await http.getUrl(uri);
   final response = await request.close();
-  final text = await utf8.decodeStream(response);
+  final text = await readUtf8BodyBounded(response);
   if (response.statusCode != 200) return null;
   final decoded = jsonDecode(text);
   if (decoded is! Map) return null;

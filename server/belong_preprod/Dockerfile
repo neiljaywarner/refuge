@@ -1,7 +1,7 @@
 FROM dart:3.13.5 AS build
 
 WORKDIR /app
-COPY pubspec.yaml ./
+COPY pubspec.yaml pubspec.lock ./
 RUN dart pub get
 
 COPY bin/ bin/
