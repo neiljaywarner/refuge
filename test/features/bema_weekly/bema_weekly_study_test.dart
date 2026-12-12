@@ -296,6 +296,49 @@ Transcript: https://docs.google.com/document/d/example/pub
     expect(weeklyStudyForPost(memberPost), isNull);
   });
 
+  test('inline BEMA episode mention in freeform text is not the auto weekly row', () {
+    const memberWords = 'BEMA 184 was good; these are my own thoughts.';
+    final memberPost = Post(
+      id: 'study-member-inline-bema-mention',
+      authorName: 'Weekly Study',
+      spaceKey: 'study',
+      toneTag: '[Relatable]',
+      content: memberWords,
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    expect(weeklyStudyForPost(memberPost), isNull);
+  });
+
+  testWidgets('discussion sheet keeps inline episode mention for Weekly Study author', (
+    tester,
+  ) async {
+    const memberWords = 'BEMA 184 was good; these are my own thoughts.';
+    final memberPost = Post(
+      id: 'study-member-inline-bema-mention',
+      authorName: 'Weekly Study',
+      spaceKey: 'study',
+      toneTag: '[Relatable]',
+      content: memberWords,
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.bema()),
+          commentRepositoryProvider.overrideWithValue(LocalCommentRepository(isDevMode: false)),
+          memberProfileProvider.overrideWith(_BemaWeeklyGuestProfile.new),
+        ],
+        child: MaterialApp(home: Scaffold(body: ThreadedDiscussionSheet(post: memberPost))),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining(memberWords), findsOneWidget);
+    expect(find.textContaining('Discussion questions'), findsNothing);
+  });
+
   testWidgets('discussion sheet keeps member text when author is named Weekly Study', (
     tester,
   ) async {

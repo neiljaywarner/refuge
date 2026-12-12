@@ -86,6 +86,21 @@ void main() {
     expect(bemaKeepsFeedPost(memberWeeklyName), isTrue);
   });
 
+  test('a member named Weekly Study keeps text that mentions an episode inline', () {
+    const memberWords = 'BEMA 184 was good; these are my own thoughts.';
+    final memberWeeklyName = Post(
+      id: 'study-weekly-episode-mention',
+      authorName: 'Weekly Study',
+      spaceKey: 'study',
+      toneTag: '[Relatable]',
+      content: memberWords,
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    expect(weeklyStudyForPost(memberWeeklyName), isNull);
+    expect(bemaKeepsFeedPost(memberWeeklyName), isTrue);
+  });
+
   test('member reflections about an earlier episode stay in the feed', () {
     final memberNote = Post(
       id: 'study-member-183',

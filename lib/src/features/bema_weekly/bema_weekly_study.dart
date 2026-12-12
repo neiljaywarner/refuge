@@ -193,7 +193,7 @@ bool _isAutomaticWeeklyStudyPost(Post post) {
 /// Body shapes from the old auto-post and Firestore seed, not member prose.
 bool _legacyCloudWeeklyStudyContent(String content) {
   if (content.startsWith('This week is BEMA ')) return true;
-  if (RegExp(r'BEMA\s*\d+').hasMatch(content)) return true;
+  if (_legacyEpisodeHeaderLeadsContent(content)) return true;
   if (content.contains('Gathering:') &&
       (content.contains('Listen:') ||
           content.contains('Show notes:') ||
@@ -201,6 +201,12 @@ bool _legacyCloudWeeklyStudyContent(String content) {
     return true;
   }
   return false;
+}
+
+/// True when the text opens with a seeded episode line, not a mid-sentence mention.
+bool _legacyEpisodeHeaderLeadsContent(String content) {
+  final trimmed = content.trimLeft();
+  return RegExp(r'^BEMA\s*\d+\s*(?:—|-|,)\s*\S').hasMatch(trimmed);
 }
 
 bool _cloudRowMatchesStudy(Post post, BemaWeeklyStudy study) {
