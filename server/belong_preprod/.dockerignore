@@ -1,0 +1,5 @@
+.dart_tool
+build
+test
+*.md
+config/passwords.yaml

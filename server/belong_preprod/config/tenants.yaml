@@ -1,0 +1,38 @@
+# Tenants for the shared preprod API. A new tenant is another block here.
+# Firebase project ids and host lists can be overridden with
+# TENANT_<SLUG>_FIREBASE_PROJECT_ID and TENANT_<SLUG>_HOSTS.
+# Placeholders only. No secrets.
+
+belong:
+  displayName: Belong
+  firebaseProjectId: belongonthespectrum
+  hosts: [belong-preprod.refugesite.com, localhost, 127.0.0.1]
+  origins: [https://dev-belongonthespectrum.web.app, https://stg-belongonthespectrum.web.app, https://qa-belongonthespectrum.web.app]
+  theme:
+    primary: "#1F4B3A"
+    surface: "#F4F7F5"
+  modules:
+    messages: true
+    push: true
+    votes: true
+    feedback: true
+    sessionAudit: true
+    backup: true
+    accountDeletion: true
+
+bema:
+  displayName: Bema
+  firebaseProjectId: bema-preprod-placeholder
+  hosts: [bema-preprod.refugesite.com]
+  origins: [https://bema-preprod.web.app]
+  theme:
+    primary: "#3D5A80"
+    surface: "#F3F6F8"
+  modules:
+    messages: true
+    push: true
+    votes: true
+    feedback: true
+    sessionAudit: true
+    backup: true
+    accountDeletion: true
