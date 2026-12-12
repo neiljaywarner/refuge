@@ -132,6 +132,10 @@ Headers _corsHeaders(String origin, {required bool preflight}) {
 }
 
 /// Sends one FCM HTTP v1 message when [accessToken] is set. The token is not logged.
+///
+/// [timeout] bounds the connection, response headers, and body drain. On expiry
+/// the owned client is closed and the send returns false.
+/// [endpoint] overrides the FCM URL in tests.
 Future<bool> sendFcmHttpV1({
   required String accessToken,
   required String token,
@@ -139,21 +143,38 @@ Future<bool> sendFcmHttpV1({
   required bool quiet,
   required String schedule,
   String projectId = 'belongonthespectrum',
+  Uri? endpoint,
+  Duration timeout = const Duration(seconds: 10),
 }) async {
   final payload = fcmMessage(token: token, body: body, quiet: quiet, schedule: schedule);
   final client = HttpClient();
+  final uri =
+      endpoint ?? Uri.parse('https://fcm.googleapis.com/v1/projects/$projectId/messages:send');
+  final operation = _postFcm(client: client, uri: uri, accessToken: accessToken, payload: payload);
   try {
-    final uri = Uri.parse('https://fcm.googleapis.com/v1/projects/$projectId/messages:send');
-    final request = await client.postUrl(uri);
-    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
-    request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-    request.write(jsonEncode(payload));
-    final response = await request.close();
-    await response.drain<void>();
-    return response.statusCode >= 200 && response.statusCode < 300;
+    final status = await operation.timeout(timeout);
+    return status >= 200 && status < 300;
+  } on TimeoutException {
+    unawaited(operation.catchError((Object _) => 0));
+    return false;
   } catch (_) {
     return false;
   } finally {
     client.close(force: true);
   }
+}
+
+Future<int> _postFcm({
+  required HttpClient client,
+  required Uri uri,
+  required String accessToken,
+  required Map<String, Object?> payload,
+}) async {
+  final request = await client.postUrl(uri);
+  request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
+  request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+  request.write(jsonEncode(payload));
+  final response = await request.close();
+  await response.drain<void>();
+  return response.statusCode;
 }

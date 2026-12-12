@@ -77,15 +77,11 @@ Default builds do not set these, and `FLAVOR=prod` ignores them.
 
 `CLIENT_SESSION_AUDIT_URL`, when set, still wins over the preprod session route.
 
-Backup CLI, still Appwrite unless you opt in:
-
-```bash
-BACKUP_DESTINATION=preprod \
-BELONG_PREPROD_API_URL=https://belong-preprod.refugesite.com \
-BELONG_PREPROD_BACKUP_TOKEN=<secret> \
-FIRESTORE_ACCESS_TOKEN=<secret> \
-dart run tool/firestore_appwrite_backup.dart sync --collection feature_votes --write
-```
+The backup CLI in `tool/firestore_appwrite_backup` is not wired to this API.
+It still targets Appwrite and ignores `BACKUP_DESTINATION` and
+`BELONG_PREPROD_*`. Do not run it to fill preprod. With `APPWRITE_API_KEY`
+set, a `--write` sync stores rows in Appwrite. Without that key, the command
+fails. A later change will point the CLI at this server.
 
 ## Deploy on the RackNerd VPS
 
@@ -122,7 +118,7 @@ Firebase Hosting at this API.
    | `runmode` | yes | `production` |
 
    Redis stays off. The image is `server/belong_preprod/Dockerfile`. On start
-   the process applies `migrations/0001_belong_appwrite_duplicate.sql`.
+   the process applies every `.sql` file in `migrations/`.
 
 3. Add `server/belong_preprod/ops/Caddyfile.snippet` to the VPS Caddyfile and
    reload Caddy. Create a DNS A record for `belong-preprod.refugesite.com` to

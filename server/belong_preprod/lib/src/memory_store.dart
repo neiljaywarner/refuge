@@ -9,6 +9,7 @@ class MemoryBelongStore implements BelongStore {
   final Map<String, PushDevice> devices = {};
   final List<Map<String, Object?>> outbox = [];
   final Map<String, FeatureVote> votes = {};
+  final Map<String, Map<String, int>> _memberRevisions = {};
   final Map<String, Future<void>> _voteLocks = {};
   final Map<String, FeedbackNote> feedback = {};
   final Map<String, SessionAuditRow> sessions = {};
@@ -17,6 +18,10 @@ class MemoryBelongStore implements BelongStore {
 
   @override
   Future<void> upsertMessage(DmMessage message) async {
+    final existing = messages[message.id];
+    if (existing != null && existing.senderId != message.senderId) {
+      throw const StoreConflict('not the sender');
+    }
     messages[message.id] = message;
   }
 
@@ -78,27 +83,19 @@ class MemoryBelongStore implements BelongStore {
     _voteLocks[featureId] = gate.future;
     return previous.then((_) async {
       try {
-        final existing = votes[featureId];
-        if (existing != null && revision > 0 && revision <= existing.revision) {
-          return existing;
-        }
-        final voters = {...?existing?.voterIds};
-        if (memberId != null) {
-          if (userVoted) {
-            voters.add(memberId);
-          } else {
-            voters.remove(memberId);
-          }
-        }
-        final count = memberId != null ? voters.length : (absoluteVotes ?? existing?.votes ?? 0);
-        final vote = FeatureVote(
+        final planned = planVote(
           featureId: featureId,
-          votes: count < 0 ? 0 : count,
-          voterIds: voters.toList()..sort(),
-          revision: revision > 0 ? revision : existing?.revision ?? 0,
+          existing: votes[featureId],
+          memberRevisions: _memberRevisions[featureId] ?? const {},
+          memberId: memberId,
+          userVoted: userVoted,
+          absoluteVotes: absoluteVotes,
+          revision: revision,
         );
-        votes[featureId] = vote;
-        return vote;
+        if (!planned.applied) return planned.vote;
+        votes[featureId] = planned.vote;
+        _memberRevisions[featureId] = planned.memberRevisions;
+        return planned.vote;
       } finally {
         gate.complete();
       }
@@ -113,6 +110,10 @@ class MemoryBelongStore implements BelongStore {
 
   @override
   Future<void> insertFeedback(FeedbackNote note) async {
+    final existing = feedback[note.id];
+    if (existing != null && existing.memberId != note.memberId) {
+      throw const StoreConflict('not the author');
+    }
     feedback[note.id] = note;
   }
 
