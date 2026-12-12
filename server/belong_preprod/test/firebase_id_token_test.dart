@@ -51,16 +51,23 @@ void main() {
     };
   }
 
-  test('RS256 signatures use the standard SHA-256 DigestInfo prefix', () {
-    final standard = RSASigner(SHA256Digest(), '0609608648016503040201')
+  test('production RS256 DigestInfo matches PKCS#1 SHA-256', () {
+    // DigestInfo DER for SHA-256 with RSA (RFC 8017); independent of production source.
+    const pkcs1Sha256DigestInfo = '0609608648016503040201';
+    expect(firebaseRs256DigestInfo, pkcs1Sha256DigestInfo);
+
+    const message = 'firebase-jwt-signing-input';
+    final messageBytes = utf8.encode(message);
+    final productionSigner = RSASigner(SHA256Digest(), firebaseRs256DigestInfo)
       ..init(true, PrivateKeyParameter<RSAPrivateKey>(pair.privateKey));
-    final ours = RSASigner(SHA256Digest(), '0609608648016503040201')
-      ..init(true, PrivateKeyParameter<RSAPrivateKey>(pair.privateKey));
-    const input = 'firebase-jwt-signing-input';
-    final bytes = utf8.encode(input);
+    final signature = productionSigner.generateSignature(messageBytes).bytes;
+
+    final pkcs1Verifier = RSASigner(SHA256Digest(), pkcs1Sha256DigestInfo)
+      ..init(false, PublicKeyParameter<RSAPublicKey>(pair.publicKey));
     expect(
-      standard.generateSignature(bytes).bytes,
-      ours.generateSignature(bytes).bytes,
+      pkcs1Verifier.verifySignature(messageBytes, RSASignature(signature)),
+      isTrue,
+      reason: 'changing production DigestInfo must break PKCS#1 SHA-256 verification',
     );
   });
 
@@ -229,6 +236,9 @@ void main() {
     const kidNew = 'jwks-new';
     const kidOld = 'jwks-old';
     final holdFirst = Completer<void>();
+    final staleResponseClosed = Completer<void>();
+    var jwksParseCount = 0;
+    final staleDownloadParsed = Completer<void>();
     var hits = 0;
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
@@ -239,6 +249,7 @@ void main() {
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode(jwkForPublicKey(kid: kidOld, publicKey: pair.publicKey)));
         await request.response.close();
+        staleResponseClosed.complete();
         return;
       }
       request.response.headers.contentType = ContentType.json;
@@ -255,7 +266,12 @@ void main() {
       timeout: const Duration(milliseconds: 250),
       minForceRefreshInterval: Duration.zero,
       clock: () => DateTime.utc(2026, 12, 12, 12),
-    );
+    )..jwksParsedHookForTests = () {
+        jwksParseCount++;
+        if (jwksParseCount == 2) {
+          staleDownloadParsed.complete();
+        }
+      };
     final tokenNew = signTestFirebaseIdToken(
       privateKey: rotated.privateKey,
       kid: kidNew,
@@ -267,11 +283,15 @@ void main() {
 
     expect(await verifier.verify(tokenNew), 'member-new');
     expect(hits, 2);
+    expect(jwksParseCount, 1);
 
     holdFirst.complete();
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    await staleResponseClosed.future;
+    await staleDownloadParsed.future;
 
     expect(await verifier.verify(tokenNew), 'member-new');
+    expect(hits, 2, reason: 'stale timed-out JWKS fetch must not trigger another download');
+    expect(jwksParseCount, 2);
   });
 
   test('returns null when JWKS fetch stalls', () async {

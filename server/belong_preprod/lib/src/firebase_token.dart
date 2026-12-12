@@ -17,6 +17,9 @@ final defaultFirebaseJwksUri = Uri.https(
 /// SHA-256 DigestInfo prefix for PKCS#1 v1.5 RSA (PointyCastle map key).
 const _rs256DigestInfo = '0609608648016503040201';
 
+/// Production RS256 DigestInfo identifier (unit tests assert against PKCS#1 SHA-256).
+const firebaseRs256DigestInfo = _rs256DigestInfo;
+
 class _JwksSnapshot {
   const _JwksSnapshot({required this.keysByKid, required this.expiresAt});
 
@@ -57,6 +60,9 @@ class FirebaseIdTokenVerifier {
   DateTime? _keysExpireAt;
   DateTime? _lastForceRefreshAt;
   Future<void>? _refreshInFlight;
+
+  /// Notifies tests when a JWKS download body has been parsed. Do not set in production.
+  void Function()? jwksParsedHookForTests;
 
   /// Verifies [idToken] and returns the Firebase `sub` uid, or null on refusal.
   Future<String?> verify(String idToken) async {
@@ -182,6 +188,7 @@ class FirebaseIdTokenVerifier {
       }
     }
     if (parsed.isEmpty) throw const FormatException('jwks empty');
+    jwksParsedHookForTests?.call();
     return _JwksSnapshot(
       keysByKid: parsed,
       expiresAt: _clock().add(_ttlFromHeaders(response.headers)),
