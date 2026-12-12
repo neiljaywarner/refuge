@@ -1,0 +1,24 @@
+# Add this site block to the RackNerd Caddyfile, next to demo.refugesite.com.
+# DNS: an A record for belong-preprod.refugesite.com pointing at the VPS.
+# The Flutter web app stays on Firebase Hosting. Only this API is proxied.
+
+belong-preprod.refugesite.com {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+
+	handle /status {
+		reverse_proxy belong-preprod-server:8082
+	}
+
+	handle /api/* {
+		reverse_proxy belong-preprod-server:8082
+	}
+
+	respond "Belong preprod API" 404
+}

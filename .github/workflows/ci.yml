@@ -48,6 +48,13 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
 
+      - name: Belong preprod API tests
+        working-directory: server/belong_preprod
+        run: |
+          dart pub get
+          dart analyze --fatal-infos .
+          dart test
+
       - name: Check formatting
         run: |
           BASE_REF="${{ github.base_ref || 'main' }}"
