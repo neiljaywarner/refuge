@@ -6,6 +6,7 @@ import 'package:belong_preprod_server/src/migrations.dart';
 import 'package:belong_preprod_server/src/pod.dart';
 import 'package:belong_preprod_server/src/postgres_store.dart';
 import 'package:belong_preprod_server/src/runtime.dart';
+import 'package:belong_preprod_server/src/tenant.dart';
 import 'package:serverpod/serverpod.dart';
 
 Future<void> main(List<String> args) async {
@@ -21,13 +22,24 @@ Future<void> main(List<String> args) async {
   final pool = config.openPool();
   final migrations = loadMigrations(Directory('migrations'));
   await applyMigrations(pool, migrations);
-  final store = PostgresBelongStore(pool);
+  final catalog = TenantCatalog.loadDefault(Platform.environment);
+  final certificates = SecureTokenCertificateCache();
+  final stores = {
+    for (final tenant in catalog.tenants)
+      tenant.slug: PostgresBelongStore(pool, tenantId: tenant.slug),
+  };
   final handlers = BelongHandlers(
-    store: store,
+    store: stores['belong']!,
+    stores: stores,
+    catalog: catalog,
     apiToken: config.apiToken,
     backupToken: config.backupToken,
     canSendPush: config.canSendPush,
-    memberVerifier: verifyFirebaseIdToken,
+    memberVerifier: (token) => verifyFirebaseIdToken(
+      token,
+      projectId: BelongHandlers.activeTenant.firebaseProjectId,
+      cache: certificates,
+    ),
     pushSender: config.canSendPush
         ? ({
             required String token,
@@ -41,6 +53,7 @@ Future<void> main(List<String> args) async {
               body: body,
               quiet: quiet,
               schedule: schedule,
+              projectId: BelongHandlers.activeTenant.firebaseProjectId,
             );
           }
         : null,
