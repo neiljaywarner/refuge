@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -221,6 +222,56 @@ void main() {
     );
     expect(await v.verify(token), isNull);
     await slow.close();
+  });
+
+  test('a timed-out JWKS fetch cannot overwrite a newer cache', () async {
+    final rotated = generateTestRsaKeyPair();
+    const kidNew = 'jwks-new';
+    const kidOld = 'jwks-old';
+    final holdFirst = Completer<void>();
+    var hits = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      hits++;
+      if (hits == 1) {
+        await holdFirst.future;
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(jwkForPublicKey(kid: kidOld, publicKey: pair.publicKey)));
+        await request.response.close();
+        return;
+      }
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode(jwkForPublicKey(kid: kidNew, publicKey: rotated.publicKey)));
+      await request.response.close();
+    });
+
+    final client = HttpClient()..maxConnectionsPerHost = 4;
+    addTearDown(() => client.close(force: true));
+    final verifier = FirebaseIdTokenVerifier(
+      projectId: _projectId,
+      jwksUri: Uri.parse('http://127.0.0.1:${server.port}/jwks'),
+      httpClient: client,
+      timeout: const Duration(milliseconds: 250),
+      minForceRefreshInterval: Duration.zero,
+      clock: () => DateTime.utc(2026, 12, 12, 12),
+    );
+    final tokenNew = signTestFirebaseIdToken(
+      privateKey: rotated.privateKey,
+      kid: kidNew,
+      claims: {...validClaims(), 'sub': 'member-new'},
+    );
+
+    expect(await verifier.verify(tokenNew), isNull);
+    expect(hits, 1);
+
+    expect(await verifier.verify(tokenNew), 'member-new');
+    expect(hits, 2);
+
+    holdFirst.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+
+    expect(await verifier.verify(tokenNew), 'member-new');
   });
 
   test('returns null when JWKS fetch stalls', () async {

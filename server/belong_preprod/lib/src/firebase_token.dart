@@ -17,6 +17,13 @@ final defaultFirebaseJwksUri = Uri.https(
 /// SHA-256 DigestInfo prefix for PKCS#1 v1.5 RSA (PointyCastle map key).
 const _rs256DigestInfo = '0609608648016503040201';
 
+class _JwksSnapshot {
+  const _JwksSnapshot({required this.keysByKid, required this.expiresAt});
+
+  final Map<String, RSAPublicKey> keysByKid;
+  final DateTime expiresAt;
+}
+
 /// Verifies Firebase Auth ID tokens with Google's published JWKS.
 ///
 /// Tokens are never logged. Invalid or expired tokens yield null.
@@ -28,7 +35,7 @@ class FirebaseIdTokenVerifier {
     this.timeout = const Duration(seconds: 5),
     DateTime Function()? clock,
     this.clockSkew = const Duration(seconds: 60),
-    this._minForceRefreshInterval = const Duration(seconds: 30),
+    this.minForceRefreshInterval = const Duration(seconds: 30),
     this._defaultJwksTtl = const Duration(hours: 1),
     this._minJwksTtl = const Duration(minutes: 5),
     this._maxJwksTtl = const Duration(hours: 24),
@@ -41,7 +48,7 @@ class FirebaseIdTokenVerifier {
   final Duration timeout;
   final Duration clockSkew;
   final DateTime Function() _clock;
-  final Duration _minForceRefreshInterval;
+  final Duration minForceRefreshInterval;
   final Duration _defaultJwksTtl;
   final Duration _minJwksTtl;
   final Duration _maxJwksTtl;
@@ -63,6 +70,8 @@ class FirebaseIdTokenVerifier {
       if (!_verifyRs256(jwt.signingInputBytes, jwt.signatureBytes, publicKey)) return null;
       return _validateClaims(jwt.payload);
     } on FormatException {
+      return null;
+    } on TimeoutException {
       return null;
     }
   }
@@ -95,7 +104,7 @@ class FirebaseIdTokenVerifier {
 
     final now = _clock();
     final last = _lastForceRefreshAt;
-    if (last != null && now.difference(last) < _minForceRefreshInterval) {
+    if (last != null && now.difference(last) < minForceRefreshInterval) {
       return _keysByKid[kid];
     }
     _lastForceRefreshAt = now;
@@ -132,7 +141,9 @@ class FirebaseIdTokenVerifier {
     final owned = httpClient == null;
     final client = httpClient ?? HttpClient();
     try {
-      await _downloadAndParseJwks(client).timeout(timeout);
+      final snapshot = await _downloadAndParseJwks(client).timeout(timeout);
+      _keysByKid = snapshot.keysByKid;
+      _keysExpireAt = snapshot.expiresAt;
     } on TimeoutException {
       rethrow;
     } on FormatException {
@@ -145,7 +156,7 @@ class FirebaseIdTokenVerifier {
     }
   }
 
-  Future<void> _downloadAndParseJwks(HttpClient client) async {
+  Future<_JwksSnapshot> _downloadAndParseJwks(HttpClient client) async {
     final request = await client.getUrl(jwksUri);
     final response = await request.close();
     final text = await readUtf8BodyBounded(response);
@@ -171,8 +182,10 @@ class FirebaseIdTokenVerifier {
       }
     }
     if (parsed.isEmpty) throw const FormatException('jwks empty');
-    _keysByKid = parsed;
-    _keysExpireAt = _clock().add(_ttlFromHeaders(response.headers));
+    return _JwksSnapshot(
+      keysByKid: parsed,
+      expiresAt: _clock().add(_ttlFromHeaders(response.headers)),
+    );
   }
 
   Duration _ttlFromHeaders(HttpHeaders headers) {
