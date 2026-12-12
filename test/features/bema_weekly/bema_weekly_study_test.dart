@@ -446,9 +446,9 @@ Apple Podcasts: https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115
     await tester.pump();
     await tester.tap(find.byKey(const Key('bema_weekly_join_call')));
     await tester.pumpAndSettle();
-    expect(find.text('Group call'), findsOneWidget);
-    final field = tester.widget<TextField>(find.byKey(const Key('group_call_name_field')));
-    expect(field.controller?.text, 'bema-weekly');
+    expect(find.text('Weekly call'), findsOneWidget);
+    expect(find.byKey(const Key('bema_call_welcome')), findsOneWidget);
+    expect(find.byKey(const Key('group_call_name_field')), findsNothing);
   });
 
   test('the subheader uses the same room name as the space header', () {
