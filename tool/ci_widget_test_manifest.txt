@@ -37,6 +37,8 @@
 #   test/widget_test.dart
 
 test/core/appwrite/appwrite_config_test.dart
+test/core/preprod/belong_preprod_config_test.dart
+test/core/preprod/preprod_clients_test.dart
 test/core/appwrite/client_session_audit_test.dart
 test/core/appwrite/client_session_audit_admission_test.dart
 test/tool/client_session_audit_server_test.dart
