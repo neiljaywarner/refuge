@@ -70,13 +70,13 @@ class FirstVisitWelcomeCard extends HookConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'How should we greet you in Start Here and the member directory?',
+                    brand.firstVisitGreetingPrompt,
                     style: Theme.of(context).textTheme.titleMedium,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Optional congregation helps fellowship hosts welcome visitors. You can change this anytime in your profile.',
+                    brand.firstVisitGreetingHint,
                     style: Theme.of(context).textTheme.bodySmall,
                     textAlign: TextAlign.center,
                   ),

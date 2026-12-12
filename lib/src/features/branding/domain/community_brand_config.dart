@@ -157,6 +157,21 @@ class CommunityBrandConfig {
 
   bool get isBema => tenantId == 'bema';
 
+  /// Placeholder name before a member sets a display name.
+  String get defaultMemberDisplayName =>
+      isBema ? 'Discussion Group Member' : 'Fellowship Member';
+
+  /// First-visit welcome headline.
+  String get firstVisitGreetingPrompt => isBema
+      ? 'How should we greet you in the member directory?'
+      : 'How should we greet you in Start Here and the member directory?';
+
+  /// First-visit welcome helper text under the headline.
+  String get firstVisitGreetingHint => isBema
+      ? 'You can change your display name anytime in your profile.'
+      : 'Optional congregation helps fellowship hosts welcome visitors. '
+          'You can change this anytime in your profile.';
+
   /// Null shows every space. The BEMA build keeps three rooms.
   List<String>? get visibleSpaceSlugs =>
       isBema ? const ['study', 'prayer', 'resources_videos'] : null;

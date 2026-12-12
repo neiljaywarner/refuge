@@ -296,10 +296,10 @@ class SpaceNavigationBar extends ConsumerWidget {
     child: Semantics(
       identifier: 'space_switcher_popup_button',
       button: true,
-      label: 'Switch fellowship space ($roomTitle)',
+      label: brand.isBema ? 'Switch space ($roomTitle)' : 'Switch fellowship space ($roomTitle)',
       child: PopupMenuButton<String>(
         key: const Key('space_switcher_popup_button'),
-        tooltip: 'Switch fellowship space',
+        tooltip: brand.isBema ? 'Switch space' : 'Switch fellowship space',
         offset: const Offset(0, 32),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),

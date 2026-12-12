@@ -9,6 +9,7 @@ import '../../account_deletion/data/account_deletion_provider.dart';
 import '../../account_deletion/domain/account_deletion_exception.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_session.dart';
+import '../../branding/domain/community_brand_config.dart';
 import '../data/member_directory_store.dart';
 import '../data/member_profile_cloud_store.dart';
 import '../data/profile_storage_service.dart';
@@ -70,6 +71,29 @@ class MemberProfile {
   /// Returns true when [displayName] is still the generic placeholder rather than a custom name.
   bool get hasDefaultDisplayName =>
       displayName.trim().isEmpty || displayName.trim() == 'Fellowship Member';
+
+  /// True when the stored name is still a brand placeholder (including legacy fellowship text on BEMA).
+  bool isPlaceholderDisplayName(CommunityBrandConfig brand) {
+    final trimmed = displayName.trim();
+    if (trimmed.isEmpty) return true;
+    if (trimmed == 'Fellowship Member') return true;
+    return trimmed == brand.defaultMemberDisplayName;
+  }
+
+  /// Title line for profile surfaces (dialog header, accessibility).
+  String profileDialogTitle(CommunityBrandConfig brand) {
+    if (!isSignedIn) return 'Member Profile & Sign-In';
+    if (isPlaceholderDisplayName(brand)) return brand.defaultMemberDisplayName;
+    return displayName;
+  }
+
+  /// Avatar initials respecting brand placeholder copy.
+  String avatarInitials(CommunityBrandConfig brand) {
+    if (isPlaceholderDisplayName(brand)) {
+      return brand.isBema ? 'M' : initials;
+    }
+    return initials;
+  }
 
   /// Member's first name extracted from [displayName], or empty if still on the default placeholder.
   String get firstName {

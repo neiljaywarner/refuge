@@ -5,6 +5,7 @@ import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:firebase_ui_auth/firebase_ui_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../features/auth/presentation/firebase_ui_auth_errors.dart';
 import '../../features/branding/domain/community_brand_config.dart';
 import '../config/app_flavor.dart';
 import '../logging/app_logger.dart';
@@ -132,6 +133,7 @@ class FirebaseInitializer {
 
       // 3. Configure Firebase UI Auth providers (Email / Password / Reset)
       FirebaseUIAuth.configureProviders([EmailAuthProvider()]);
+      configureFirebaseUiAuthErrorLocalization(bema: kIsBemaBrand);
 
       // 4. Configure In-App Messaging (Conditional on mobile, graceful stub on web)
       final fiam = createInAppMessagingService();

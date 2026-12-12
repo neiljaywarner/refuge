@@ -23,6 +23,7 @@ class BelongEditableAvatar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final brand = ref.watch(communityBrandConfigProvider);
     final profile = ref.watch(memberProfileProvider);
     final hasPhoto = profile.avatarUrl != null && profile.avatarUrl!.isNotEmpty;
 
@@ -46,7 +47,7 @@ class BelongEditableAvatar extends ConsumerWidget {
                 onBackgroundImageError: hasPhoto ? (_, _) {} : null,
                 child: !hasPhoto
                     ? Text(
-                        profile.initials,
+                        profile.avatarInitials(brand),
                         style: TextStyle(
                           fontSize: radius * 0.65,
                           fontWeight: FontWeight.bold,
@@ -233,7 +234,7 @@ class MemberProfileDialog extends HookConsumerWidget {
               mainAxisSize: .min,
               children: [
                 Text(
-                  profile.isSignedIn ? profile.displayName : 'Member Profile & Sign-In',
+                  profile.profileDialogTitle(brand),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 if (profile.isSignedIn && profile.email.isNotEmpty)
