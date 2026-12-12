@@ -55,7 +55,7 @@ text, matching the phone's admission rules. When the direct peer is a
 private address, as Caddy is on the Docker network, the rate-limit key is
 the client address from `X-Forwarded-For`. A public peer cannot choose that
 address. Other member routes require a Firebase ID token, checked with
-Google's tokeninfo endpoint for project `belongonthespectrum`, and the
+Firebase Auth ID token signatures (JWKS) for project `belongonthespectrum`, and the
 member id must match that token. They also require
 `X-Belong-Preprod-Token` when `BELONG_PREPROD_API_TOKEN` is set. Backup
 routes always require `BELONG_PREPROD_BACKUP_TOKEN`.

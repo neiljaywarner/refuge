@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// Upper bound for tokeninfo and small JSON API response bodies.
+/// Upper bound for JWKS and small JSON API response bodies.
 const int maxSmallHttpBodyBytes = 65_536;
 
 /// Reads [stream] as UTF-8 up to [maxBytes]. Larger bodies throw [FormatException].

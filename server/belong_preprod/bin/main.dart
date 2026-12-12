@@ -22,12 +22,13 @@ Future<void> main(List<String> args) async {
   final migrations = loadMigrations(Directory('migrations'));
   await applyMigrations(pool, migrations);
   final store = PostgresBelongStore(pool);
+  final firebaseVerifier = FirebaseIdTokenVerifier();
   final handlers = BelongHandlers(
     store: store,
     apiToken: config.apiToken,
     backupToken: config.backupToken,
     canSendPush: config.canSendPush,
-    memberVerifier: verifyFirebaseIdToken,
+    memberVerifier: firebaseVerifier.verify,
     pushSender: config.canSendPush
         ? ({
             required String token,
