@@ -40,6 +40,7 @@ BackupRequest preprodBackupPut({
       'X-Belong-Preprod-Token': token,
     },
     body: jsonEncode({'tableId': row.tableId, 'rowId': row.rowId, 'data': row.data}),
+    followRedirects: false,
   );
 }
 
@@ -68,6 +69,7 @@ Future<String> readPreprodBackup({
       method: 'GET',
       url: endpoint.replace(queryParameters: {'tableId': tableId}),
       headers: {'Accept': 'application/json', 'X-Belong-Preprod-Token': token},
+      followRedirects: false,
     ),
   );
   if (response.statusCode < 200 || response.statusCode >= 300) {

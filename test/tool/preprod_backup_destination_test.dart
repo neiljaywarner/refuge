@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/firestore_appwrite_backup/engine.dart';
+import '../../tool/firestore_appwrite_backup/errors.dart';
 import '../../tool/firestore_appwrite_backup/preprod_destination.dart';
 import '../../tool/firestore_appwrite_backup/transport.dart';
 
@@ -61,14 +62,14 @@ void main() {
     expect(data['note'], 'café');
   });
 
-  test('the HTTP transport does not follow redirects', () async {
+  test('preprod authenticated GET does not follow cross-origin redirects with the token', () async {
     final redirectSink = await HttpServer.bind('127.0.0.1', 0);
     final redirectPort = redirectSink.port;
     addTearDown(() => redirectSink.close(force: true));
 
-    var redirectSinkHit = false;
+    var tokenSeenOnRedirectSink = false;
     redirectSink.listen((request) async {
-      redirectSinkHit = true;
+      tokenSeenOnRedirectSink = request.headers.value('X-Belong-Preprod-Token') != null;
       request.response.statusCode = 200;
       await request.response.close();
     });
@@ -84,16 +85,62 @@ void main() {
       await request.response.close();
     });
 
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/api/v1/backup/rows');
+    final transport = IoBackupTransport();
+    await expectLater(
+      readPreprodBackup(
+        transport: transport,
+        endpoint: endpoint,
+        token: 'secret-token',
+        tableId: 'backup_users',
+      ),
+      throwsA(isA<BackupCliException>()),
+    );
+    expect(tokenSeenOnRedirectSink, isFalse);
+    expect(
+      preprodBackupPut(
+        endpoint: endpoint,
+        token: 'secret-token',
+        row: const MirrorRow(rowId: 'r', tableId: 'backup_users', data: {}),
+      ).followRedirects,
+      isFalse,
+    );
+  });
+
+  test('Appwrite backup requests still follow redirects by default', () async {
+    final redirectSink = await HttpServer.bind('127.0.0.1', 0);
+    final redirectPort = redirectSink.port;
+    addTearDown(() => redirectSink.close(force: true));
+
+    var redirectSinkHit = false;
+    redirectSink.listen((request) async {
+      redirectSinkHit = true;
+      request.response.statusCode = 200;
+      request.response.write('{}');
+      await request.response.close();
+    });
+
+    final server = await HttpServer.bind('127.0.0.1', 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      request.response.statusCode = 302;
+      request.response.headers.set(
+        HttpHeaders.locationHeader,
+        'http://127.0.0.1:$redirectPort/tables',
+      );
+      await request.response.close();
+    });
+
     final transport = IoBackupTransport();
     final response = await transport.send(
       BackupRequest(
         method: 'GET',
-        url: Uri.parse('http://127.0.0.1:${server.port}/api/v1/backup/rows'),
-        headers: const {'Accept': 'application/json', 'X-Belong-Preprod-Token': 'secret-token'},
+        url: Uri.parse('http://127.0.0.1:${server.port}/v1/tablesdb/db/tables'),
+        headers: const {'X-Appwrite-Project': 'test-project'},
       ),
     );
 
-    expect(response.statusCode, 302);
-    expect(redirectSinkHit, isFalse);
+    expect(response.statusCode, 200);
+    expect(redirectSinkHit, isTrue);
   });
 }

@@ -6,6 +6,8 @@ class const BackupRequest({
   required final Uri url,
   required final Map<String, String> headers,
   final String? body,
+  /// Defaults to Appwrite behavior. Preprod backup rows set this to `false`.
+  final bool followRedirects = true,
 });
 
 class const BackupResponse({required final int statusCode, required final String body});
@@ -31,7 +33,7 @@ class IoBackupTransport implements BackupTransport {
       'PATCH' => await _client.patchUrl(request.url),
       _ => throw ArgumentError('Unsupported method ${request.method}'),
     };
-    http.followRedirects = false;
+    http.followRedirects = request.followRedirects;
     request.headers.forEach(http.headers.set);
     final body = request.body;
     if (body != null) http.write(body);
