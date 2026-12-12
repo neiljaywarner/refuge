@@ -88,8 +88,8 @@ Without that key, the command fails.
 ## Deploy on the RackNerd VPS
 
 This repository does not have the VPS SSH key, the Postgres superuser
-password, or the Caddy host. Neil runs these steps. Do not point production
-Firebase Hosting at this API.
+password, or the Caddy host. The operator runs these steps on the VPS. Do
+not point production Firebase Hosting at this API.
 
 1. Create the database on the existing Postgres 16 container. The first-boot
    script will not run again. Substitute the container name if it is not

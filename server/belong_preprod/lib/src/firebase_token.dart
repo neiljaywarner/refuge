@@ -14,8 +14,8 @@ final defaultFirebaseJwksUri = Uri.https(
   '/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com',
 );
 
-/// RS256 digest info OID (SHA-256 with RSA, PKCS#1 v1.5).
-const _rs256DigestInfo = '060960864801650304020105';
+/// SHA-256 DigestInfo prefix for PKCS#1 v1.5 RSA (PointyCastle map key).
+const _rs256DigestInfo = '0609608648016503040201';
 
 /// Verifies Firebase Auth ID tokens with Google's published JWKS.
 ///
@@ -132,33 +132,7 @@ class FirebaseIdTokenVerifier {
     final owned = httpClient == null;
     final client = httpClient ?? HttpClient();
     try {
-      final request = await client.getUrl(jwksUri);
-      final response = await request.close().timeout(timeout);
-      final text = await readUtf8BodyBounded(response).timeout(timeout);
-      if (response.statusCode != 200) {
-        throw const HttpException('jwks fetch failed');
-      }
-      final decoded = jsonDecode(text);
-      if (decoded is! Map) throw const FormatException('jwks root');
-      final keys = decoded['keys'];
-      if (keys is! List) throw const FormatException('jwks keys');
-      final parsed = <String, RSAPublicKey>{};
-      for (final entry in keys) {
-        if (entry is! Map) continue;
-        final kty = entry['kty'];
-        final kid = entry['kid'];
-        final n = entry['n'];
-        final e = entry['e'];
-        if (kty != 'RSA' || kid is! String || kid.isEmpty || n is! String || e is! String) continue;
-        try {
-          parsed[kid] = rsaPublicKeyFromJwk(n, e);
-        } catch (_) {
-          continue;
-        }
-      }
-      if (parsed.isEmpty) throw const FormatException('jwks empty');
-      _keysByKid = parsed;
-      _keysExpireAt = _clock().add(_ttlFromHeaders(response.headers));
+      await _downloadAndParseJwks(client).timeout(timeout);
     } on TimeoutException {
       rethrow;
     } on FormatException {
@@ -169,6 +143,36 @@ class FirebaseIdTokenVerifier {
     } finally {
       if (owned) client.close(force: true);
     }
+  }
+
+  Future<void> _downloadAndParseJwks(HttpClient client) async {
+    final request = await client.getUrl(jwksUri);
+    final response = await request.close();
+    final text = await readUtf8BodyBounded(response);
+    if (response.statusCode != 200) {
+      throw const HttpException('jwks fetch failed');
+    }
+    final decoded = jsonDecode(text);
+    if (decoded is! Map) throw const FormatException('jwks root');
+    final keys = decoded['keys'];
+    if (keys is! List) throw const FormatException('jwks keys');
+    final parsed = <String, RSAPublicKey>{};
+    for (final entry in keys) {
+      if (entry is! Map) continue;
+      final kty = entry['kty'];
+      final kid = entry['kid'];
+      final n = entry['n'];
+      final e = entry['e'];
+      if (kty != 'RSA' || kid is! String || kid.isEmpty || n is! String || e is! String) continue;
+      try {
+        parsed[kid] = rsaPublicKeyFromJwk(n, e);
+      } catch (_) {
+        continue;
+      }
+    }
+    if (parsed.isEmpty) throw const FormatException('jwks empty');
+    _keysByKid = parsed;
+    _keysExpireAt = _clock().add(_ttlFromHeaders(response.headers));
   }
 
   Duration _ttlFromHeaders(HttpHeaders headers) {

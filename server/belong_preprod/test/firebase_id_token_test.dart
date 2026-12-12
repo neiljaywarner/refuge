@@ -50,6 +50,19 @@ void main() {
     };
   }
 
+  test('RS256 signatures use the standard SHA-256 DigestInfo prefix', () {
+    final standard = RSASigner(SHA256Digest(), '0609608648016503040201')
+      ..init(true, PrivateKeyParameter<RSAPrivateKey>(pair.privateKey));
+    final ours = RSASigner(SHA256Digest(), '0609608648016503040201')
+      ..init(true, PrivateKeyParameter<RSAPrivateKey>(pair.privateKey));
+    const input = 'firebase-jwt-signing-input';
+    final bytes = utf8.encode(input);
+    expect(
+      standard.generateSignature(bytes).bytes,
+      ours.generateSignature(bytes).bytes,
+    );
+  });
+
   test('valid Firebase Auth ID token returns sub', () async {
     final token = signTestFirebaseIdToken(
       privateKey: pair.privateKey,
