@@ -71,6 +71,21 @@ void main() {
     expect(bemaKeepsFeedPost(foreignBrand), isFalse);
   });
 
+  test('a member named Weekly Study keeps their own post text', () {
+    const memberWords = 'I chose this display name; this is my reflection.';
+    final memberWeeklyName = Post(
+      id: 'study-weekly-display-name',
+      authorName: 'Weekly Study',
+      spaceKey: 'study',
+      toneTag: '[Relatable]',
+      content: memberWords,
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    expect(weeklyStudyForPost(memberWeeklyName), isNull);
+    expect(bemaKeepsFeedPost(memberWeeklyName), isTrue);
+  });
+
   test('member reflections about an earlier episode stay in the feed', () {
     final memberNote = Post(
       id: 'study-member-183',

@@ -175,8 +175,33 @@ BemaWeeklyStudy? weeklyStudyForPost(Post post) {
   return null;
 }
 
-bool _isAutomaticWeeklyStudyPost(Post post) =>
-    post.authorName.trim().toLowerCase() == 'weekly study';
+/// Author id on auto-seeded weekly study rows. Legacy cloud copies may omit it.
+const String kBemaWeeklyStudyAuthorId = 'bema-weekly-study-system';
+
+bool _isAutomaticWeeklyStudyPost(Post post) {
+  if (isWeeklyDiscussionPostId(post.id)) return true;
+  final authorId = post.authorId?.trim();
+  if (authorId != null &&
+      authorId.isNotEmpty &&
+      authorId == kBemaWeeklyStudyAuthorId) {
+    return true;
+  }
+  if (post.authorName.trim().toLowerCase() != 'weekly study') return false;
+  return _legacyCloudWeeklyStudyContent(post.content);
+}
+
+/// Body shapes from the old auto-post and Firestore seed, not member prose.
+bool _legacyCloudWeeklyStudyContent(String content) {
+  if (content.startsWith('This week is BEMA ')) return true;
+  if (RegExp(r'BEMA\s*\d+').hasMatch(content)) return true;
+  if (content.contains('Gathering:') &&
+      (content.contains('Listen:') ||
+          content.contains('Show notes:') ||
+          content.contains('Transcript:'))) {
+    return true;
+  }
+  return false;
+}
 
 bool _cloudRowMatchesStudy(Post post, BemaWeeklyStudy study) {
   if (post.spaceKey.trim().toLowerCase() != study.spaceKey) return false;
@@ -194,7 +219,8 @@ bool _cloudRowMatchesStudy(Post post, BemaWeeklyStudy study) {
       namedEpisode.group(1) != '${study.episodeNumber}') {
     return false;
   }
-  return study.episodeNumber == currentBemaWeeklyStudy.episodeNumber;
+  return study.episodeNumber == currentBemaWeeklyStudy.episodeNumber &&
+      _legacyCloudWeeklyStudyContent(content);
 }
 
 /// True when [post] is an earlier week's auto-post. Only the current episode
@@ -345,6 +371,7 @@ String weeklyDiscussionBody(BemaWeeklyStudy study) {
 /// attach to one thread. [isDemo] stays false so a signed-in feed keeps it.
 Post weeklyDiscussionPost(BemaWeeklyStudy study) => Post(
   id: study.discussionPostId,
+  authorId: kBemaWeeklyStudyAuthorId,
   authorName: 'Weekly Study',
   spaceKey: study.spaceKey,
   toneTag: '[Question]',
