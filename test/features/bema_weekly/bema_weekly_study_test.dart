@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:refuge4serverpod/src/features/branding/domain/community_brand_config.dart';
 import 'package:refuge4serverpod/src/features/branding/presentation/brand_config_provider.dart';
 import 'package:refuge4serverpod/src/features/bema_weekly/bema_this_week_card.dart';
 import 'package:refuge4serverpod/src/features/bema_weekly/bema_weekly_study.dart';
+import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/comment_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/local_comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/post.dart';
 import 'package:refuge4serverpod/src/features/reflections/presentation/reflection_card.dart';
+import 'package:refuge4serverpod/src/features/reflections/presentation/threaded_discussion_sheet.dart';
 import 'package:refuge4serverpod/src/home_screen.dart';
 
 void main() {
@@ -275,6 +280,92 @@ Transcript: https://docs.google.com/document/d/example/pub
     );
     expect(weeklyStudyForPostId(cloud.id), isNull);
     expect(weeklyStudyForPost(cloud), same(bemaEpisode183));
+  });
+
+  test('a member display name Weekly Study does not map to the auto weekly row', () {
+    const memberWords = 'My own words, not the generated study intro.';
+    final memberPost = Post(
+      id: 'study-member-display-weekly-study',
+      authorName: 'Weekly Study',
+      spaceKey: 'study',
+      toneTag: '[Relatable]',
+      content: memberWords,
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    expect(weeklyStudyForPost(memberPost), isNull);
+  });
+
+  test('inline BEMA episode mention in freeform text is not the auto weekly row', () {
+    const memberWords = 'BEMA 184 was good; these are my own thoughts.';
+    final memberPost = Post(
+      id: 'study-member-inline-bema-mention',
+      authorName: 'Weekly Study',
+      spaceKey: 'study',
+      toneTag: '[Relatable]',
+      content: memberWords,
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    expect(weeklyStudyForPost(memberPost), isNull);
+  });
+
+  testWidgets('discussion sheet keeps inline episode mention for Weekly Study author', (
+    tester,
+  ) async {
+    const memberWords = 'BEMA 184 was good; these are my own thoughts.';
+    final memberPost = Post(
+      id: 'study-member-inline-bema-mention',
+      authorName: 'Weekly Study',
+      spaceKey: 'study',
+      toneTag: '[Relatable]',
+      content: memberWords,
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.bema()),
+          commentRepositoryProvider.overrideWithValue(LocalCommentRepository(isDevMode: false)),
+          memberProfileProvider.overrideWith(_BemaWeeklyGuestProfile.new),
+        ],
+        child: MaterialApp(home: Scaffold(body: ThreadedDiscussionSheet(post: memberPost))),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining(memberWords), findsOneWidget);
+    expect(find.textContaining('Discussion questions'), findsNothing);
+  });
+
+  testWidgets('discussion sheet keeps member text when author is named Weekly Study', (
+    tester,
+  ) async {
+    const memberWords = 'My own words, not the generated study intro.';
+    final memberPost = Post(
+      id: 'study-member-display-weekly-study',
+      authorName: 'Weekly Study',
+      spaceKey: 'study',
+      toneTag: '[Relatable]',
+      content: memberWords,
+      timestamp: DateTime.utc(2026, 11, 29),
+      reactions: const {},
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.bema()),
+          commentRepositoryProvider.overrideWithValue(LocalCommentRepository(isDevMode: false)),
+          memberProfileProvider.overrideWith(_BemaWeeklyGuestProfile.new),
+        ],
+        child: MaterialApp(home: Scaffold(body: ThreadedDiscussionSheet(post: memberPost))),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining(memberWords), findsOneWidget);
+    expect(find.textContaining('Discussion questions'), findsNothing);
   });
 
   testWidgets('the home feed paints the structured post, not the stored URL dump', (tester) async {
@@ -578,4 +669,9 @@ Apple Podcasts: https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115
       expect(find.text('Show notes'), findsNothing);
     },
   );
+}
+
+class _BemaWeeklyGuestProfile extends MemberProfileNotifier {
+  @override
+  MemberProfile build() => const MemberProfile.guest();
 }

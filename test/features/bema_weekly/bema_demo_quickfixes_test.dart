@@ -24,7 +24,6 @@ import 'package:refuge4serverpod/src/features/notifications/domain/belong_notifi
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
-import 'package:refuge4serverpod/src/features/reflections/presentation/reflection_card.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/post_repository.dart';
 import 'package:refuge4serverpod/src/home_screen.dart';
 
@@ -128,42 +127,42 @@ void main() {
     ]);
   });
 
-  testWidgets('bema weekly post keeps source links when large text hides the card', (tester) async {
-    final post = weeklyDiscussionPost(currentBemaWeeklyStudy);
-    final transcript = Key('bema_post_${post.id}_transcript');
+  testWidgets('bema home hides duplicate weekly links until text scale passes 1.3', (
+    tester,
+  ) async {
+    final repository = LocalPostRepository(isDevMode: false);
+    repository.applyWeeklyDiscussionMaintenance();
+    await repository.getPosts(spaceKey: 'study');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 1400);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const transcript = Key('bema_post_bema-week-184_transcript');
 
     Future<void> pumpAt(double scale) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.bema()),
+            postRepositoryProvider.overrideWithValue(repository),
+            appFlavorProvider.overrideWithValue(AppFlavor.dev),
           ],
           child: MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
             child: MaterialApp(
-              home: Scaffold(
-                body: ListView(
-                  children: [
-                    ReflectionCard(
-                      post: post,
-                      isContrast: false,
-                      // Matches home: hide duplicate links until large text.
-                      hideDuplicateWeeklyLinks: scale < 2,
-                      onAddReaction: (_) {},
-                    ),
-                  ],
-                ),
-              ),
+              theme: ThemeData.dark(),
+              home: RefugeHomeScreen(repository: repository),
             ),
           ),
         ),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
     }
 
     await pumpAt(1);
     expect(find.byKey(transcript), findsNothing);
-    await pumpAt(2);
+    await pumpAt(1.5);
     expect(find.byKey(transcript), findsOneWidget);
   });
 
