@@ -35,7 +35,7 @@ BackupRequest preprodBackupPut({
     method: 'PUT',
     url: endpoint,
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/json; charset=utf-8',
       'Accept': 'application/json',
       'X-Belong-Preprod-Token': token,
     },

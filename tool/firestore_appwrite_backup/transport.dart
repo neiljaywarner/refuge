@@ -31,6 +31,7 @@ class IoBackupTransport implements BackupTransport {
       'PATCH' => await _client.patchUrl(request.url),
       _ => throw ArgumentError('Unsupported method ${request.method}'),
     };
+    http.followRedirects = false;
     request.headers.forEach(http.headers.set);
     final body = request.body;
     if (body != null) http.write(body);
