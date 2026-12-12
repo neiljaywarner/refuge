@@ -11,6 +11,8 @@ void main() {
     expect(catalog.belong.firebaseProjectId, 'belongonthespectrum');
     expect(catalog.bySlug('bema')!.displayName, 'Bema');
     expect(catalog.bySlug('bema')!.firebaseProjectId, 'bema-preprod-placeholder');
+    expect(catalog.belong.configured, isTrue);
+    expect(catalog.bySlug('bema')!.configured, isFalse);
     expect(catalog.bySlug('bema')!.theme['primary'], '#3D5A80');
     expect(catalog.resolveHost(null)!.slug, 'belong');
     expect(catalog.resolveHost('belong-preprod.refugesite.com:443')!.slug, 'belong');
@@ -21,11 +23,12 @@ void main() {
       'TENANT_BEMA_FIREBASE_PROJECT_ID': 'bema-project-placeholder',
     });
     expect(overridden.bySlug('bema')!.firebaseProjectId, 'bema-project-placeholder');
+    expect(overridden.bySlug('bema')!.configured, isFalse);
     expect(File('config/tenants.yaml').readAsStringSync(), isNot(contains('@')));
   });
 
   test('two tenants do not see each other and an unknown host is refused', () async {
-    final api = _handlers();
+    final api = _handlers(catalog: _configuredBema());
 
     final absent = await api.handle(method: 'GET', path: '/status');
     expect(absent.status, 200);
@@ -108,8 +111,46 @@ void main() {
     ]);
   });
 
+  test('an unconfigured tenant fails closed and status stays open', () async {
+    final api = _handlers();
+    expect(api.catalog.bySlug('bema')!.firebaseProjectId, 'bema-preprod-placeholder');
+    expect(api.catalog.bySlug('bema')!.configured, isFalse);
+
+    final bemaMailbox = await api.handle(
+      method: 'GET',
+      path: '/api/v1/mailbox',
+      headers: {'host': 'bema-preprod.refugesite.com'},
+      query: {'participantId': 'member-a'},
+    );
+    expect(bemaMailbox.status, 503);
+    expect(bemaMailbox.body, {'error': 'tenant not configured'});
+
+    final belongMailbox = await api.handle(
+      method: 'GET',
+      path: '/api/v1/mailbox',
+      headers: {'host': 'belong-preprod.refugesite.com'},
+      query: {'participantId': 'member-a'},
+    );
+    expect(belongMailbox.status, 200);
+    expect(belongMailbox.body['tenant'], 'belong');
+    expect(belongMailbox.body['messages'], isEmpty);
+
+    final bemaStatus = await api.handle(
+      method: 'GET',
+      path: '/status',
+      headers: {'host': 'bema-preprod.refugesite.com'},
+    );
+    expect(bemaStatus.status, 200);
+    expect(bemaStatus.body['status'], 'ok');
+    expect(bemaStatus.body['tenant'], 'bema');
+
+    final belongStatus = await api.handle(method: 'GET', path: '/status');
+    expect(belongStatus.status, 200);
+    expect(belongStatus.body['tenant'], 'belong');
+  });
+
   test('a module that is off for bema still works for belong', () async {
-    final catalog = TenantCatalog.loadDefault();
+    final catalog = _configuredBema();
     final bema = catalog.bySlug('bema')!;
     final narrowed = catalog.replace(bema.copyWith(modules: {...bema.modules, 'backup': false}));
     final api = _handlers(catalog: narrowed, backupToken: 'backup-token');
@@ -136,6 +177,7 @@ void main() {
   test('the member token is checked against that tenant firebase project', () async {
     String? seen;
     final api = _handlers(
+      catalog: _configuredBema(),
       memberVerifier: (token) async {
         seen = BelongHandlers.activeTenant.firebaseProjectId;
         return token == 'token-placeholder-value' ? 'member-a' : null;
@@ -151,9 +193,12 @@ void main() {
       query: {'participantId': 'member-a'},
     );
     expect(result.status, 200);
-    expect(seen, 'bema-preprod-placeholder');
+    expect(seen, 'bema-preprod');
   });
 }
+
+TenantCatalog _configuredBema() =>
+    TenantCatalog.loadDefault(const {'TENANT_BEMA_FIREBASE_PROJECT_ID': 'bema-preprod'});
 
 BelongHandlers _handlers({
   TenantCatalog? catalog,

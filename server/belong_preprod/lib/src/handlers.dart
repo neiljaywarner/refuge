@@ -135,6 +135,11 @@ class BelongHandlers {
     if (resolved == null || bound == null) {
       return const HandlerResult(404, {'error': 'unknown tenant'});
     }
+    // Health checks stay open while a tenant's Firebase project is still a placeholder.
+    final openForHealth = verb == 'GET' && path == '/status';
+    if (!resolved.configured && !openForHealth) {
+      return const HandlerResult(503, {'error': 'tenant not configured'});
+    }
     final module = moduleForPath(path);
     if (module != null && !resolved.allows(module)) {
       return const HandlerResult(404, {'error': 'module is off'});

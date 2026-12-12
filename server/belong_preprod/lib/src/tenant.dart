@@ -15,6 +15,9 @@ class const Tenant({
 }) {
   bool allows(ApiModule module) => modules[module.name] == true;
 
+  /// False while the Firebase project id is still a shipped placeholder.
+  bool get configured => !firebaseProjectId.endsWith('-placeholder');
+
   Tenant copyWith({Map<String, bool>? modules}) => Tenant(
     slug: slug,
     displayName: displayName,
