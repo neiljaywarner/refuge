@@ -17,7 +17,7 @@ void main() {
 
     await $(find.bySemanticsIdentifier('bottom_nav_tab_notifications')).tap();
     await $.pumpAndSettle();
-    expect($('Notifications'), findsWidgets);
+    expect(find.bySemanticsIdentifier('notification-preferences-button'), findsOneWidget);
 
     await $(find.bySemanticsIdentifier('bottom_nav_tab_messages')).tap();
     await $.pumpAndSettle();

@@ -24,9 +24,11 @@ tags:
 - tapOn:
     id: "bottom_nav_tab_notifications"
 - extendedWaitUntil:
-    visible: "Notifications.*"
+    visible:
+      id: "notification-preferences-button"
     timeout: 15000
-- assertVisible: "Notifications.*"
+- assertVisible:
+    id: "notification-preferences-button"
 
 - tapOn:
     id: "bottom_nav_tab_messages"
