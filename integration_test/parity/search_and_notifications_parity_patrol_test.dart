@@ -43,7 +43,7 @@ void main() {
     expect($(const ValueKey('save-notification-preferences-button')), findsOneWidget);
     expect($(const ValueKey('toggle-notifications-switch')), findsOneWidget);
 
-    await $.native.pressBack();
+    await $.tester.tapAt(const Offset(20, 60)); // dismiss modal sheet via barrier
     await $.pumpAndSettle();
     expect($('Calm Notification Ethics'), findsNothing);
     expect(find.bySemanticsIdentifier('notification-preferences-button'), findsOneWidget);
@@ -56,7 +56,10 @@ bool _hasTextOutsideSearchField(
   String needle,
 ) {
   final haystack = needle.toLowerCase();
-  final matches = find.textContaining(needle, findRichText: true);
+  final matches = find.textContaining(
+    RegExp(RegExp.escape(needle), caseSensitive: false),
+    findRichText: true,
+  );
   for (final element in matches.evaluate()) {
     final insideField = find
         .ancestor(
