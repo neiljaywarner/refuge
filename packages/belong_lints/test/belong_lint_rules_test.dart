@@ -189,9 +189,36 @@ Future<void> andGuard(WidgetRef ref, BuildContext context, bool ready) async {
     ref.read();
   }
 }
+
+Future<void> guardThenLaterAwait(WidgetRef ref) async {
+  await Future<void>.value();
+  if (!mounted) return;
+  await Future<void>.value();
+  ref.read();
+}
+
+Future<void> mountedThenAwaitInCondition(WidgetRef ref, BuildContext context) async {
+  await Future<void>.value();
+  if (context.mounted && await Future<bool>.value(true)) {
+    ref.read();
+  }
+}
+
+Future<void> awaitThenMounted(WidgetRef ref, BuildContext context) async {
+  await Future<void>.value();
+  if (await Future<bool>.value(true) && context.mounted) {
+    ref.read();
+  }
+}
 ''');
       final names = widgetRefUsesAfterAwait(unit).map(_enclosingName).toSet();
-      expect(names, {'bad', 'unmountedBranch', 'insideTry'});
+      expect(names, {
+        'bad',
+        'unmountedBranch',
+        'insideTry',
+        'guardThenLaterAwait',
+        'mountedThenAwaitInCondition',
+      });
     });
   });
 }

@@ -87,7 +87,8 @@ List<SimpleIdentifier> _usesInBlock(Block block, {required bool afterAwait}) {
   var suspended = afterAwait;
   for (final statement in block.statements) {
     found.addAll(_usesInStatement(statement, afterAwait: suspended));
-    if (suspended && _guardsRestOfBlock(statement)) return found;
+    // A mounted return makes the rest of the block safe only until the next await.
+    if (suspended && _guardsRestOfBlock(statement)) suspended = false;
     if (_suspendsFollowingStatements(statement)) suspended = true;
   }
   return found;
@@ -168,7 +169,8 @@ List<SimpleIdentifier> _usesInStatementList(
   var suspended = afterAwait;
   for (final statement in statements) {
     found.addAll(_usesInStatement(statement, afterAwait: suspended));
-    if (suspended && _guardsRestOfBlock(statement)) return found;
+    // A mounted return makes the rest of the block safe only until the next await.
+    if (suspended && _guardsRestOfBlock(statement)) suspended = false;
     if (_suspendsFollowingStatements(statement)) suspended = true;
   }
   return found;
@@ -204,14 +206,18 @@ bool _guardsRestOfBlock(Statement statement) {
   return _trueImpliesMounted(statement.expression) && _definitelyAborts(elseStatement);
 }
 
-/// `true` when a true condition means the widget is still mounted.
+/// `true` when a true condition means the widget is still mounted, and no
+/// `await` in that condition runs after the mounted check.
 ///
 /// `mounted`, `context.mounted`, and `ready && context.mounted` count.
+/// `context.mounted && await ready()` does not: the check is stale by the time
+/// the branch runs. `await ready() && context.mounted` does.
 bool _trueImpliesMounted(Expression expression) {
   final node = _unwrap(expression);
   if (_mountedPolarity(node) == _Mounted.yes) return true;
   if (node is BinaryExpression && node.operator.lexeme == '&&') {
-    return _trueImpliesMounted(node.leftOperand) || _trueImpliesMounted(node.rightOperand);
+    if (_trueImpliesMounted(node.rightOperand)) return true;
+    return _trueImpliesMounted(node.leftOperand) && !_containsAwait(node.rightOperand);
   }
   if (node is BinaryExpression && node.operator.lexeme == '||') {
     return _trueImpliesMounted(node.leftOperand) && _trueImpliesMounted(node.rightOperand);
