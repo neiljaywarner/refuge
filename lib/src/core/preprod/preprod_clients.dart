@@ -23,13 +23,13 @@ class PreprodDirectMessageMirror implements DirectMessageMirror {
     this.config = BelongPreprodConfig.fromEnvironment,
     this.post,
     this.idTokenReader,
-    http.Client? client,
-  }) : _client = client;
+    this.client,
+  });
 
   final BelongPreprodConfig config;
   final PreprodPost? post;
   final Future<String?> Function()? idTokenReader;
-  final http.Client? _client;
+  final http.Client? client;
 
   @override
   Future<void> copyMessage(StoredDirectMessage message) async {
@@ -48,9 +48,8 @@ class PreprodDirectMessageMirror implements DirectMessageMirror {
     }
   }
 
-  Future<({int status, String body})> _send(Uri uri, Map<String, Object?> body) {
-    return sendPreprod(uri: uri, headers: config.headers, body: body, post: post, client: _client);
-  }
+  Future<({int status, String body})> _send(Uri uri, Map<String, Object?> body) =>
+      sendPreprod(uri: uri, headers: config.headers, body: body, post: post, client: client);
 }
 
 /// Picks the spare-copy writer. Inactive builds keep the Appwrite function.
@@ -121,7 +120,7 @@ Future<({int status, String body})> preprodStoreFeedback({
     body: {
       'sentiment': sentiment,
       'message': message,
-      if (rating != null) 'rating': rating,
+      'rating': ?rating,
       if (memberId != null && memberId.isNotEmpty) 'memberId': memberId,
     },
     post: post,
