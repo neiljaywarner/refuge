@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'http_limits.dart';
+
 import 'package:serverpod/protocol.dart' as sp_protocol;
 import 'package:serverpod/serverpod.dart';
 
@@ -35,12 +37,39 @@ class BelongEndpoints extends EndpointDispatch {
   void initializeEndpoints(Server server) {}
 }
 
-/// One Serverpod [Route] per Belong path. [path] is the route key.
+/// Paths mounted on the web server. Each [BelongApiRoute] uses Relic path `/`
+/// and [registerBelongRoutes] passes the public path as the mount point.
+/// Mounting every route at `/` with its own child path makes PathTrie reject
+/// the second registration (`Conflicting children`).
+const belongWebPaths = <String>[
+  '/status',
+  '/api/v1/dm-mirror',
+  '/api/v1/mailbox',
+  '/api/v1/dm-push',
+  '/api/v1/feature-votes',
+  '/api/v1/feedback',
+  '/api/v1/session-audit',
+  '/api/v1/backup/rows',
+  '/api/v1/account-deletion',
+];
+
+/// Registers every Belong route on a real Serverpod [WebServer].
+void registerBelongRoutes(WebServer server, BelongHandlers handlers) {
+  for (final path in belongWebPaths) {
+    server.addRoute(BelongApiRoute(handlers, path), path);
+  }
+}
+
+/// One Serverpod [Route] per Belong path.
+///
+/// [Route.path] stays `/`. The public URL is the [addRoute] mount path.
+/// [dispatchPath] is what the handler switches on.
 class BelongApiRoute extends Route {
-  BelongApiRoute(this.handlers, String routePath)
-    : super(methods: const {Method.get, Method.post, Method.put, Method.options}, path: routePath);
+  BelongApiRoute(this.handlers, this.dispatchPath)
+    : super(methods: const {Method.get, Method.post, Method.put, Method.options});
 
   final BelongHandlers handlers;
+  final String dispatchPath;
 
   @override
   FutureOr<Result> handleCall(Session session, Request request) async {
@@ -75,7 +104,7 @@ class BelongApiRoute extends Route {
     );
     final result = await handlers.handle(
       method: request.method.name,
-      path: path,
+      path: dispatchPath,
       headers: headers,
       body: decoded,
       query: request.url.queryParameters,
@@ -105,6 +134,10 @@ Headers _corsHeaders(String origin, {required bool preflight}) {
 }
 
 /// Sends one FCM HTTP v1 message when [accessToken] is set. The token is not logged.
+///
+/// [timeout] bounds the connection, response headers, and body drain. On expiry
+/// the owned client is closed and the send returns false.
+/// [endpoint] overrides the FCM URL in tests.
 Future<bool> sendFcmHttpV1({
   required String accessToken,
   required String token,
@@ -112,21 +145,38 @@ Future<bool> sendFcmHttpV1({
   required bool quiet,
   required String schedule,
   String projectId = 'belongonthespectrum',
+  Uri? endpoint,
+  Duration timeout = const Duration(seconds: 10),
 }) async {
   final payload = fcmMessage(token: token, body: body, quiet: quiet, schedule: schedule);
   final client = HttpClient();
+  final uri =
+      endpoint ?? Uri.parse('https://fcm.googleapis.com/v1/projects/$projectId/messages:send');
+  final operation = _postFcm(client: client, uri: uri, accessToken: accessToken, payload: payload);
   try {
-    final uri = Uri.parse('https://fcm.googleapis.com/v1/projects/$projectId/messages:send');
-    final request = await client.postUrl(uri);
-    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
-    request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-    request.write(jsonEncode(payload));
-    final response = await request.close();
-    await response.drain<void>();
-    return response.statusCode >= 200 && response.statusCode < 300;
+    final status = await operation.timeout(timeout);
+    return status >= 200 && status < 300;
+  } on TimeoutException {
+    unawaited(operation.catchError((Object _) => 0));
+    return false;
   } catch (_) {
     return false;
   } finally {
     client.close(force: true);
   }
+}
+
+Future<int> _postFcm({
+  required HttpClient client,
+  required Uri uri,
+  required String accessToken,
+  required Map<String, Object?> payload,
+}) async {
+  final request = await client.postUrl(uri);
+  request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
+  request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+  request.write(jsonEncode(payload));
+  final response = await request.close();
+  await drainHttpBodyBounded(response);
+  return response.statusCode;
 }

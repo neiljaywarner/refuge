@@ -12,6 +12,8 @@ import '../../admin/data/admin_banning_repository.dart';
 import '../../admin/domain/ban_standing.dart';
 import '../../admin/presentation/account_paused_banner.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../bema_weekly/bema_weekly_study.dart';
+import '../../branding/presentation/brand_config_provider.dart';
 import '../../profile/domain/member_profile.dart';
 import '../data/comment_repository.dart';
 import '../data/local_comment_repository.dart';
@@ -19,6 +21,15 @@ import '../domain/comment.dart';
 import '../domain/post.dart';
 import 'reaction_details_sheet.dart';
 import 'reflections_providers.dart';
+import 'tone_filter_row.dart';
+
+bool _isBemaContext(BuildContext context) {
+  try {
+    return ProviderScope.containerOf(context).read(communityBrandConfigProvider).isBema;
+  } catch (_) {
+    return false;
+  }
+}
 
 /// Modal bottom sheet providing calm, threaded discussion replies under reflections.
 class ThreadedDiscussionSheet extends HookConsumerWidget {
@@ -88,6 +99,8 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
 
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isBema = ref.watch(communityBrandConfigProvider).isBema;
+    final weeklyStudy = isBema ? weeklyStudyForPost(post) : null;
 
     if (isPaused) {
       return const Material(child: Center(child: AccountPausedLockout()));
@@ -200,7 +213,7 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                 borderRadius: .circular(4),
                               ),
                               child: Text(
-                                post.toneTag,
+                                toneTagLabel(post.toneTag, bema: isBema),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -215,7 +228,9 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       UnbrokenBodyText(
-                        text: post.content,
+                        text: weeklyStudy == null
+                            ? post.content
+                            : weeklyDiscussionBody(weeklyStudy),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -575,7 +590,7 @@ class _CommentTile extends StatelessWidget {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          comment.toneTag!,
+                          toneTagLabel(comment.toneTag!, bema: _isBemaContext(context)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

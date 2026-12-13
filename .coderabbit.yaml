@@ -1,0 +1,21 @@
+# CodeRabbit configuration for neiljaywarner/refuge
+language: en-US
+reviews:
+  path_filters:
+    - "!**/*.g.dart"
+    - "!**/*.freezed.dart"
+    - "!**/*.mocks.dart"
+    - "!**/*.gr.dart"
+    - "!**/*.config.dart"
+    - "!**/*.gen.dart"
+    - "!**/generated/**"
+    - "!**/lib/src/generated/**"
+    - "!**/*_client/lib/src/protocol/**"
+    - "!**/.dart_tool/**"
+    - "!**/.vscode/**"
+    - "!**/pubspec.lock"
+    - "!**/GeneratedPluginRegistrant.*"
+    - "!**/generated_plugin_registrant.*"
+    - "!**/*.pb.dart"
+    - "!**/*.pbenum.dart"
+    - "!**/*.pbjson.dart"

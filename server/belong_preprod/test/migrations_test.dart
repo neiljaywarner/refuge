@@ -25,6 +25,13 @@ void main() {
     expect(sql.toLowerCase(), isNot(contains('powersync')));
   });
 
+  test('vote revisions are stored per member', () {
+    final sql = File('migrations/0002_feature_vote_member_revisions.sql').readAsStringSync();
+    expect(sql, contains('member_revisions'));
+    expect(sql, contains('feature_votes'));
+    expect(sqlStatements(sql).single, contains('ADD COLUMN IF NOT EXISTS member_revisions'));
+  });
+
   test('passwords file is refused when the secret is missing', () {
     final directory = Directory.systemTemp.createTempSync('belong-preprod-');
     addTearDown(() => directory.deleteSync(recursive: true));

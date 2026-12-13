@@ -39,6 +39,7 @@
 test/core/appwrite/appwrite_config_test.dart
 test/core/preprod/belong_preprod_config_test.dart
 test/core/preprod/preprod_clients_test.dart
+test/tool/preprod_backup_destination_test.dart
 test/core/appwrite/client_session_audit_test.dart
 test/core/appwrite/client_session_audit_admission_test.dart
 test/tool/client_session_audit_server_test.dart
@@ -72,12 +73,15 @@ test/features/group_call/group_call_screen_share_log_test.dart
 test/features/group_call/group_call_screen_share_session_test.dart
 test/features/group_call/group_call_screen_share_manifest_test.dart
 test/features/group_call/group_call_screen_share_controls_test.dart
+test/features/group_call/group_call_lobby_brand_test.dart
 test/features/group_call/group_call_stage_test.dart
 test/features/group_call/group_call_screen_share_bdd_test.dart
 test/features/group_call/group_call_screen_share_web_peer_test.dart
 test/core/theme/belong_text_styles_test.dart
+test/features/bema_weekly/bema_brand_test.dart
 test/features/about/about_build_stamp_test.dart
 test/features/bema_weekly/bema_weekly_library_smoke_test.dart
+test/features/bema_weekly/bema_search_test.dart
 test/features/admin/admin_member_banning_widget_test.dart
 test/features/admin/ban_erase_failure_test.dart
 test/features/admin/admin_remote_config_and_soft_delete_test.dart
@@ -228,3 +232,6 @@ test/features/messages/notification_home_redirect_test.dart
 test/features/notifications/direct_message_push_policy_test.dart
 test/features/notifications/notification_settings_help_test.dart
 test/features/notifications/present_incoming_push_test.dart
+test/features/bema_weekly/bema_spaces_chrome_test.dart
+test/features/bema_weekly/bema_demo_quickfixes_test.dart
+test/features/bema_weekly/bema_demo_red_flags_test.dart

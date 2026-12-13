@@ -124,6 +124,8 @@ class BelongHandlers {
       };
     } on FormatException catch (error) {
       return HandlerResult(400, {'error': error.message});
+    } on StoreConflict catch (error) {
+      return HandlerResult(403, {'error': error.message});
     }
   }
 
@@ -404,12 +406,12 @@ class BelongHandlers {
     if (_endedSessions.contains(rowId)) {
       return const HandlerResult(200, {'ok': true});
     }
+    if (!_consumeSession(callerKey, _clock().toUtc())) {
+      return const HandlerResult(429, {'error': 'rate_limited'});
+    }
     final stored = await store.readSession(rowId);
     if (stored == null || stored.endTokenHash != _sha256(token)) {
       return const HandlerResult(400, {'error': 'rejected'});
-    }
-    if (!_consumeSession(callerKey, _clock().toUtc())) {
-      return const HandlerResult(429, {'error': 'rate_limited'});
     }
     final when = DateTime.parse(canonical);
     await store.markSessionEnded(id: rowId, sessionEndedAt: when);

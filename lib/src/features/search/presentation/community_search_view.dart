@@ -3,6 +3,8 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../bema_weekly/bema_weekly_study.dart';
+import '../../branding/presentation/brand_config_provider.dart';
 import '../../reflections/data/post_repository.dart';
 import '../../reflections/domain/post.dart';
 import '../../reflections/presentation/reflection_card.dart';
@@ -51,7 +53,11 @@ class CommunitySearchView extends HookConsumerWidget {
     final query = useValueListenable(queryController).text.trim().toLowerCase();
     final allPostsSnapshot = useFuture(useMemoized(_loadAllPosts, [repository]));
 
+    final isBema = ref.watch(communityBrandConfigProvider).isBema;
+
+    // On the BEMA brand, search shows only what the BEMA feed shows (#1020).
     final posts = (allPostsSnapshot.data ?? const <Post>[]).where((p) {
+      if (isBema && !bemaKeepsFeedPost(p)) return false;
       return communitySearchPostMatches(post: p, query: query);
     }).toList();
 
@@ -63,7 +69,9 @@ class CommunitySearchView extends HookConsumerWidget {
             key: const Key('community_search_text_field'),
             controller: queryController,
             decoration: InputDecoration(
-              hintText: 'Search posts, Memes, Online Resources / Videos, or special interests...',
+              hintText: isBema
+                  ? 'Search posts in this group...'
+                  : 'Search posts, Memes, Online Resources / Videos, or special interests...',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: query.isNotEmpty
                   ? IconButton(

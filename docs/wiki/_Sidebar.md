@@ -44,6 +44,7 @@
 * **[🧪 QA, Device Driving & Beta Testing](QA-and-Beta-Testing-Guide)**
 * **[🎥 Maestro UI Tests](Maestro-UI-Tests)**
 * **[🧪 Patrol UI Tests](Patrol-UI-Tests)**
+* **[🚩 Proactive QA & Test Automation Program](Proactive-QA-Test-Automation-Program)**
 * **[📱 Real Device Driving & Maestro Automation](https://github.com/neiljaywarner/refuge/blob/main/docs/real_device_driving_and_automation.md)**
 * **[📋 Comprehensive Test Cases & QA Matrix](Test-Cases)**
 * **[🧪 Firebase Test Lab & Patrol Integration Guide](Firebase-Test-Lab-and-Patrol-Guide)**

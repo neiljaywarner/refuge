@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/firebase/organizer_remote_config_service.dart';
+import '../../branding/presentation/brand_config_provider.dart';
 import '../../install/presentation/phone_install_guide_view.dart';
 import '../../notifications/data/notification_permissions_service.dart';
 import '../../notifications/presentation/calm_notification_preferences_sheet.dart';
@@ -59,18 +60,51 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
     onSelectSpaceItem(item);
   }
 
+  /// Belong keeps each room's catalog title. BEMA uses [bemaSpaceTitle].
+  String _spaceTitle(BelongSpaceItem item, {required bool bema}) {
+    if (!bema) return item.title;
+    return bemaSpaceTitle(item.slug);
+  }
+
+  /// Belong keeps each room's catalog subtitle. BEMA renames the three rooms
+  /// it shows.
+  String _spaceSubtitle(BelongSpaceItem item, {required bool bema}) {
+    if (!bema) return item.subtitle;
+    return switch (item.slug) {
+      'resources_videos' =>
+        'This week’s episode, discussion video, and transcript.',
+      'prayer' => 'A quiet place to pray with the group.',
+      'study' => 'This week’s episode and discussion questions.',
+      _ => item.subtitle,
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final remoteConfig = ref.watch(organizerRemoteConfigProvider);
     final notificationPrefs = ref.watch(calmNotificationPreferencesProvider);
+    final brand = ref.watch(communityBrandConfigProvider);
     final primary = Theme.of(context).colorScheme.primary;
     final isMutedInSettings = notificationPrefs.isSystemPermissionDenied;
+    final sections = [
+      for (final section in kBelongSpaceSections)
+        if (brand.visibleSpaceSlugs == null)
+          section
+        else
+          BelongSpaceSection(
+            heading: section.heading,
+            items: [
+              for (final item in section.items)
+                if (brand.visibleSpaceSlugs!.contains(item.slug)) item,
+            ],
+          ),
+    ].where((section) => section.items.isNotEmpty);
 
     return ListView(
       key: const Key('belong_spaces_directory_list'),
       padding: const .symmetric(horizontal: 12, vertical: 8),
       children: [
-        for (final section in kBelongSpaceSections)
+        for (final section in sections)
           Padding(
             padding: const .only(bottom: 12),
             child: Column(
@@ -98,14 +132,30 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < section.items.length; i++) ...[
-                        if (i > 0) Divider(height: 1, color: primary.withValues(alpha: 0.1)),
+                        if (i > 0)
+                          Divider(
+                            height: 1,
+                            color: primary.withValues(alpha: 0.1),
+                          ),
                         _SpaceRowTile(
                           key: Key('space_tile_${section.items[i].slug}'),
                           item: section.items[i],
+                          title: _spaceTitle(
+                            section.items[i],
+                            bema: brand.isBema,
+                          ),
+                          subtitle: _spaceSubtitle(
+                            section.items[i],
+                            bema: brand.isBema,
+                          ),
                           isSelected:
                               selectedSpaceSlug == section.items[i].slug &&
                               section.heading != 'PINNED',
-                          onTap: () => _handleTap(context, section.items[i], remoteConfig),
+                          onTap: () => _handleTap(
+                            context,
+                            section.items[i],
+                            remoteConfig,
+                          ),
                         ),
                       ],
                     ],
@@ -150,11 +200,15 @@ class _SpaceRowTile extends StatelessWidget {
   const _SpaceRowTile({
     super.key,
     required this.item,
+    required this.title,
+    required this.subtitle,
     required this.isSelected,
     required this.onTap,
   });
 
   final BelongSpaceItem item;
+  final String title;
+  final String subtitle;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -177,14 +231,18 @@ class _SpaceRowTile extends StatelessWidget {
               item.slug.startsWith('link_') ? 'Pending' : 'Coming Soon',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: primary),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: primary,
+              ),
             ),
           )
         : const Icon(Icons.chevron_right_rounded, size: 18);
     return Semantics(
       button: true,
       selected: isSelected,
-      label: opensLink ? 'Open ${item.title}' : item.title,
+      label: opensLink ? 'Open $title' : title,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
@@ -194,26 +252,32 @@ class _SpaceRowTile extends StatelessWidget {
             child: Row(
               crossAxisAlignment: .start,
               children: [
-                ExcludeSemantics(child: Text(item.emoji, style: const TextStyle(fontSize: 18))),
+                ExcludeSemantics(
+                  child: Text(item.emoji, style: const TextStyle(fontSize: 18)),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: .start,
                     children: [
                       Text(
-                        item.title,
+                        title,
                         style: TextStyle(
                           fontSize: 13.5,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w600,
                         ),
                       ),
-                      Text(item.subtitle, style: const TextStyle(fontSize: 11.5)),
+                      Text(subtitle, style: const TextStyle(fontSize: 11.5)),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.34),
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * 0.34,
+                  ),
                   child: trailing,
                 ),
               ],

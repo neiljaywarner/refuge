@@ -13,86 +13,102 @@ import 'package:refuge4serverpod/src/features/search/presentation/community_sear
 
 void main() {
   group('Sociable Golden Widgets - BDD Patrol Verification', () {
-    patrolWidgetTest('BelongBottomNavBar: renders navigation tabs with active indicator', (
-      $,
-    ) async {
-      BelongBottomTab selectedTab = BelongBottomTab.home;
-      await $.pumpWidgetAndSettle(
-        ProviderScope(
-          child: MaterialApp(
-            theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E6B56))),
-            home: Scaffold(
-              bottomNavigationBar: BelongBottomNavBar(
-                currentTab: selectedTab,
-                isContrast: false,
-                onSelectTab: (tab) => selectedTab = tab,
+    patrolWidgetTest(
+      'BelongBottomNavBar: renders navigation tabs with active indicator',
+      ($) async {
+        BelongBottomTab selectedTab = BelongBottomTab.home;
+        await $.pumpWidgetAndSettle(
+          ProviderScope(
+            child: MaterialApp(
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: const Color(0xFF2E6B56),
+                ),
+              ),
+              home: Scaffold(
+                bottomNavigationBar: BelongBottomNavBar(
+                  currentTab: selectedTab,
+                  isContrast: false,
+                  onSelectTab: (tab) => selectedTab = tab,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect($(BelongBottomNavBar), findsOneWidget);
-      expect($('Home'), findsOneWidget);
-      expect($('Notifications'), findsOneWidget);
-      expect($('Messages'), findsOneWidget);
-      expect($('Search'), findsOneWidget);
-    });
+        expect($(BelongBottomNavBar), findsOneWidget);
+        expect($('Home'), findsOneWidget);
+        expect($('Notifications'), findsOneWidget);
+        expect($('Messages'), findsOneWidget);
+        expect($('Search'), findsOneWidget);
+      },
+    );
 
-    patrolWidgetTest('CommunityAnchorBanner: renders community anchor banner with theme styling', (
-      $,
-    ) async {
-      await $.pumpWidgetAndSettle(
-        ProviderScope(
-          child: MaterialApp(
-            theme: ThemeData.light(),
-            home: const Scaffold(
-              body: CommunityAnchorBanner(primaryColor: Color(0xFF2E6B56), isContrast: false),
+    patrolWidgetTest(
+      'CommunityAnchorBanner: renders community anchor banner with theme styling',
+      ($) async {
+        await $.pumpWidgetAndSettle(
+          ProviderScope(
+            child: MaterialApp(
+              theme: ThemeData.light(),
+              home: const Scaffold(
+                body: CommunityAnchorBanner(
+                  primaryColor: Color(0xFF2E6B56),
+                  isContrast: false,
+                ),
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect($(CommunityAnchorBanner), findsOneWidget);
-    });
+        expect($(CommunityAnchorBanner), findsOneWidget);
+      },
+    );
 
-    patrolWidgetTest('QuietDigestBanner: displays quiet digest aggregate when data available', (
-      $,
-    ) async {
-      await $.pumpWidgetAndSettle(
-        const ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: QuietDigestBanner(primaryColor: Color(0xFF2E6B56), isContrast: false),
+    patrolWidgetTest(
+      'QuietDigestBanner: displays quiet digest aggregate when data available',
+      ($) async {
+        await $.pumpWidgetAndSettle(
+          const ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: QuietDigestBanner(
+                  primaryColor: Color(0xFF2E6B56),
+                  isContrast: false,
+                ),
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect($(QuietDigestBanner), findsOneWidget);
-    });
+        expect($(QuietDigestBanner), findsOneWidget);
+      },
+    );
 
-    patrolWidgetTest('ToneFilterRow: shows all 4 calm tone filters and handles selection', (
-      $,
-    ) async {
-      String activeFilter = 'All';
-      await $.pumpWidgetAndSettle(
-        MaterialApp(
-          theme: ThemeData.light(),
-          home: Scaffold(
-            body: ToneFilterRow(
-              activeFilter: activeFilter,
-              onSelectFilter: (filter) => activeFilter = filter,
+    patrolWidgetTest(
+      'ToneFilterRow: shows all 4 calm tone filters and handles selection',
+      ($) async {
+        String activeFilter = 'All';
+        await $.pumpWidgetAndSettle(
+          ProviderScope(
+            child: MaterialApp(
+              theme: ThemeData.light(),
+              home: Scaffold(
+                body: ToneFilterRow(
+                  activeFilter: activeFilter,
+                  onSelectFilter: (filter) => activeFilter = filter,
+                ),
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect($(ToneFilterRow), findsOneWidget);
-      expect($('All'), findsOneWidget);
-      expect($('[Prayer Request]'), findsOneWidget);
-      expect($('[Comfort Only]'), findsOneWidget);
-    });
+        expect($(ToneFilterRow), findsOneWidget);
+        expect($('All'), findsOneWidget);
+        expect($('[Prayer Request]'), findsOneWidget);
+        expect($('[Comfort Only]'), findsOneWidget);
+      },
+    );
 
     patrolWidgetTest(
       'ReflectionCard: renders sensory tags, clean typography, and reaction triggers',
@@ -112,7 +128,11 @@ void main() {
             child: MaterialApp(
               theme: ThemeData.light(),
               home: Scaffold(
-                body: ReflectionCard(post: post, isContrast: false, onAddReaction: (r) {}),
+                body: ReflectionCard(
+                  post: post,
+                  isContrast: false,
+                  onAddReaction: (r) {},
+                ),
               ),
             ),
           ),
@@ -121,7 +141,9 @@ void main() {
         expect($(ReflectionCard), findsOneWidget);
         expect($('Alex Autism Advocate'), findsOneWidget);
         expect(
-          $('Finding quiet in sensory overwhelm today at the botanical gardens.'),
+          $(
+            'Finding quiet in sensory overwhelm today at the botanical gardens.',
+          ),
           findsOneWidget,
         );
       },
@@ -134,7 +156,9 @@ void main() {
         await $.pumpWidgetAndSettle(
           ProviderScope(
             child: MaterialApp(
-              home: Scaffold(body: CommunitySearchView(repository: repo, isContrast: false)),
+              home: Scaffold(
+                body: CommunitySearchView(repository: repo, isContrast: false),
+              ),
             ),
           ),
         );

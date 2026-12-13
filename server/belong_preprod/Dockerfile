@@ -1,13 +1,14 @@
 FROM dart:3.13.5 AS build
 
 WORKDIR /app
-COPY pubspec.yaml ./
+COPY pubspec.yaml pubspec.lock ./
 RUN dart pub get
 
 COPY bin/ bin/
 COPY lib/ lib/
 COPY config/ config/
 COPY migrations/ migrations/
+RUN rm -f config/passwords.yaml
 RUN dart build cli --target bin/main.dart --output build
 RUN mv build/bundle/bin/main build/bundle/bin/server
 RUN mkdir -p config lib/src/generated migrations

@@ -12,6 +12,7 @@ class SignInRecoveryPanel extends StatelessWidget {
     super.key,
     required this.canUseAppWhileWaiting,
     this.onForgotPassword,
+    this.showForgotPasswordButton = true,
   });
 
   /// True when this flavor lets an unverified member into Home.
@@ -19,6 +20,13 @@ class SignInRecoveryPanel extends StatelessWidget {
 
   /// Opens the password-reset screen. Null when Firebase is not ready.
   final VoidCallback? onForgotPassword;
+
+  /// False when the host form already shows a forgot-password control.
+  ///
+  /// Defaults to true, which is the Belong path. The BEMA Firebase footer
+  /// passes false because that form already has its own link. The offline
+  /// wall has no form, so it keeps this button.
+  final bool showForgotPasswordButton;
 
   @override
   Widget build(BuildContext context) {
@@ -29,12 +37,13 @@ class SignInRecoveryPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: .stretch,
         children: [
-          TextButton(
-            key: const Key('sign_in_forgot_password'),
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: onForgotPassword,
-            child: const Text(VerifyEmailCopy.forgotPasswordButton),
-          ),
+          if (showForgotPasswordButton)
+            TextButton(
+              key: const Key('sign_in_forgot_password'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: onForgotPassword,
+              child: const Text(VerifyEmailCopy.forgotPasswordButton),
+            ),
           Semantics(
             identifier: 'sign_in_forgot_password_help',
             label: VerifyEmailCopy.forgotPasswordHelp,
@@ -50,15 +59,11 @@ class SignInRecoveryPanel extends StatelessWidget {
           const SizedBox(height: 12),
           Semantics(
             identifier: 'sign_in_resend_verification_help',
-            label: VerifyEmailCopy.signInVerifyHelp(
-              canUseAppWhileWaiting: canUseAppWhileWaiting,
-            ),
+            label: VerifyEmailCopy.signInVerifyHelp(canUseAppWhileWaiting: canUseAppWhileWaiting),
             container: true,
             excludeSemantics: true,
             child: Text(
-              VerifyEmailCopy.signInVerifyHelp(
-                canUseAppWhileWaiting: canUseAppWhileWaiting,
-              ),
+              VerifyEmailCopy.signInVerifyHelp(canUseAppWhileWaiting: canUseAppWhileWaiting),
               key: const Key('sign_in_resend_verification_help'),
               textAlign: TextAlign.center,
               style: style,

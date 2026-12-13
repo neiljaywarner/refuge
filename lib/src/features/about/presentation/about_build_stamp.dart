@@ -49,20 +49,27 @@ class AboutDialogTitle extends StatelessWidget {
     required this.version,
     required this.primaryColor,
     required this.isContrast,
+    this.communityName = 'Belong on the Spectrum',
+    this.includeVersion = true,
   });
 
   final Future<AppVersionLabel> version;
   final Color primaryColor;
   final bool isContrast;
+  final String communityName;
+
+  /// When false, the title is only [communityName]. Used by the Bema demo so
+  /// a placeholder package version is not shown.
+  final bool includeVersion;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<AppVersionLabel>(
     future: version,
     builder: (context, snapshot) {
-      final suffix = snapshot.connectionState == ConnectionState.done
+      final suffix = includeVersion && snapshot.connectionState == ConnectionState.done
           ? snapshot.data?.titleSuffix
           : null;
-      final title = suffix == null ? 'Belong on the Spectrum' : 'Belong on the Spectrum ($suffix)';
+      final title = suffix == null ? communityName : '$communityName ($suffix)';
       final titleStyle = BelongTextStyles.of(context).title
           .copyWith(color: isContrast ? const Color(0xFFFFEB3B) : primaryColor);
       return Text(title, key: const Key('about_dialog_title'), style: titleStyle);

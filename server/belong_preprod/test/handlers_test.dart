@@ -23,17 +23,24 @@ void main() {
     );
   }
 
-  Map<String, Object?> messageBody() => {
+  Map<String, Object?> messageBody({
+    String senderId = 'member-a',
+    String senderName = 'Fellow Member',
+    List<String> recipientIds = const ['member-b'],
+    List<String> recipientNames = const ['Sarah K.'],
+    List<String> participantIds = const ['member-a', 'member-b'],
+    String content = 'Hello from the preprod mirror',
+  }) => {
     'message': {
       'id': 'dm-1',
       'threadId': 'thread-1',
-      'senderId': 'member-a',
-      'senderName': 'Fellow Member',
-      'recipientIds': ['member-b'],
-      'recipientNames': ['Sarah K.'],
-      'participantIds': ['member-a', 'member-b'],
+      'senderId': senderId,
+      'senderName': senderName,
+      'recipientIds': recipientIds,
+      'recipientNames': recipientNames,
+      'participantIds': participantIds,
       'subject': '',
-      'content': 'Hello from the preprod mirror',
+      'content': content,
       'sentAt': '2026-12-06T18:00:00.000Z',
     },
   };
@@ -373,6 +380,217 @@ void main() {
       'https://qa-belongonthespectrum.web.app',
     );
     expect(accessControlAllowOrigin('http://127.0.0.1:8082'), 'http://127.0.0.1:8082');
+  });
+
+  test('a verified recipient cannot take ownership of a mirrored message', () async {
+    final store = MemoryBelongStore();
+    final api = BelongHandlers(store: store, memberVerifier: (token) async => token, clock: _clock);
+    final created = await api.handle(
+      method: 'POST',
+      path: '/api/v1/dm-mirror',
+      headers: {'Authorization': 'Bearer member-a'},
+      body: messageBody(),
+    );
+    expect(created.status, 200);
+    final rejected = await api.handle(
+      method: 'POST',
+      path: '/api/v1/dm-mirror',
+      headers: {'Authorization': 'Bearer member-b'},
+      body: messageBody(
+        senderId: 'member-b',
+        senderName: 'Sarah K.',
+        recipientIds: const [],
+        recipientNames: const [],
+        participantIds: const ['member-b'],
+        content: 'This message is mine now',
+      ),
+    );
+    expect(rejected.status, 403);
+    expect(rejected.body['error'], 'not the sender');
+    final kept = store.messages['dm-1']!;
+    expect(kept.senderId, 'member-a');
+    expect(kept.content, 'Hello from the preprod mirror');
+    expect(kept.participantIds, ['member-a', 'member-b']);
+  });
+
+  test('the original sender can update the same mirrored message', () async {
+    final api = handlers();
+    await api.handle(method: 'POST', path: '/api/v1/dm-mirror', body: messageBody());
+    final updated = await api.handle(
+      method: 'POST',
+      path: '/api/v1/dm-mirror',
+      body: messageBody(content: 'Updated spare copy'),
+    );
+    expect(updated.status, 200);
+    final mailbox = await api.handle(
+      method: 'GET',
+      path: '/api/v1/mailbox',
+      query: {'participantId': 'member-a'},
+    );
+    final messages = mailbox.body['messages'] as List;
+    expect((messages.single as Map)['senderId'], 'member-a');
+    expect((messages.single as Map)['content'], 'Updated spare copy');
+  });
+
+  test('one member revision does not discard another member vote', () async {
+    final api = handlers();
+    final first = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feature-votes',
+      body: {'featureId': 'quiet-hours', 'memberId': 'member-a', 'userVoted': true, 'revision': 1},
+    );
+    expect(first.body['votes'], 1);
+    final second = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feature-votes',
+      body: {'featureId': 'quiet-hours', 'memberId': 'member-b', 'userVoted': true, 'revision': 1},
+    );
+    expect(second.status, 200);
+    expect(second.body['votes'], 2);
+    expect(second.body['voterIds'], ['member-a', 'member-b']);
+    final removed = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feature-votes',
+      body: {'featureId': 'quiet-hours', 'memberId': 'member-a', 'userVoted': false, 'revision': 2},
+    );
+    expect(removed.body['votes'], 1);
+    expect(removed.body['voterIds'], ['member-b']);
+    final stale = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feature-votes',
+      body: {'featureId': 'quiet-hours', 'memberId': 'member-a', 'userVoted': true, 'revision': 1},
+    );
+    expect(stale.body['votes'], 1);
+    expect(stale.body['voterIds'], ['member-b']);
+    expect(stale.body['revision'], 2);
+  });
+
+  test('an older absolute revision does not lower the stored count', () async {
+    final api = handlers();
+    await api.handle(
+      method: 'POST',
+      path: '/api/v1/feature-votes',
+      body: {'featureId': 'quiet-hours', 'votes': 4, 'revision': 3},
+    );
+    final older = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feature-votes',
+      body: {'featureId': 'quiet-hours', 'votes': 1, 'revision': 2},
+    );
+    expect(older.body['votes'], 4);
+    expect(older.body['revision'], 3);
+  });
+
+  test('feedback from another member cannot replace a note', () async {
+    final api = handlers();
+    final stored = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feedback',
+      body: {'id': 'note-1', 'sentiment': 'note', 'message': 'First note', 'memberId': 'member-a'},
+    );
+    expect(stored.status, 200);
+    final rejected = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feedback',
+      body: {'id': 'note-1', 'sentiment': 'note', 'message': 'Replaced', 'memberId': 'member-b'},
+    );
+    expect(rejected.status, 403);
+    expect(rejected.body['error'], 'not the author');
+    final note = (api.store as MemoryBelongStore).feedback['note-1']!;
+    expect(note.memberId, 'member-a');
+    expect(note.message, 'First note');
+  });
+
+  test('the same member can update their feedback note', () async {
+    final api = handlers();
+    await api.handle(
+      method: 'POST',
+      path: '/api/v1/feedback',
+      body: {'id': 'note-1', 'message': 'First note', 'memberId': 'member-a'},
+    );
+    final updated = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feedback',
+      body: {'id': 'note-1', 'message': 'Clearer note', 'memberId': 'member-a'},
+    );
+    expect(updated.status, 200);
+    expect((api.store as MemoryBelongStore).feedback['note-1']!.message, 'Clearer note');
+  });
+
+  test('a note without a member can be retried and not taken', () async {
+    final api = handlers();
+    await api.handle(
+      method: 'POST',
+      path: '/api/v1/feedback',
+      body: {'id': 'note-2', 'message': 'Anonymous note'},
+    );
+    final retried = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feedback',
+      body: {'id': 'note-2', 'message': 'Anonymous retry'},
+    );
+    expect(retried.status, 200);
+    final stolen = await api.handle(
+      method: 'POST',
+      path: '/api/v1/feedback',
+      body: {'id': 'note-2', 'message': 'Taken', 'memberId': 'member-b'},
+    );
+    expect(stolen.status, 403);
+    expect((api.store as MemoryBelongStore).feedback['note-2']!.message, 'Anonymous retry');
+  });
+
+  test('wrong session end tokens consume the caller quota', () async {
+    final api = handlers();
+    Future<HandlerResult> probe() {
+      return api.handle(
+        method: 'POST',
+        path: '/api/v1/session-audit',
+        body: {
+          'action': 'end',
+          'rowId': 'missingrow1',
+          'endToken': 'not-the-token',
+          'sessionEndedAt': '2026-12-06T18:05:00.000Z',
+        },
+      );
+    }
+
+    for (var i = 0; i < 8; i++) {
+      expect((await probe()).status, 400, reason: 'probe $i');
+    }
+    expect((await probe()).status, 429);
+  });
+
+  test('a repeated session end does not take another rate-limit slot', () async {
+    final api = handlers();
+    final started = await api.handle(
+      method: 'POST',
+      path: '/api/v1/session-audit',
+      body: {
+        'action': 'start',
+        'row': {
+          'timezone': 'UTC',
+          'osName': 'android',
+          'appVersion': '0.9.9',
+          'platform': 'android',
+          'sessionStartedAt': '2026-12-06T18:00:00.000Z',
+        },
+      },
+    );
+    final rowId = started.body['rowId'] as String;
+    final token = started.body['endToken'] as String;
+    for (var i = 0; i < 10; i++) {
+      final ended = await api.handle(
+        method: 'POST',
+        path: '/api/v1/session-audit',
+        body: {
+          'action': 'end',
+          'rowId': rowId,
+          'endToken': token,
+          'sessionEndedAt': '2026-12-06T18:05:00.000Z',
+        },
+      );
+      expect(ended.status, 200, reason: 'end $i');
+    }
   });
 
   test('a private proxy uses the forwarded client and a public peer does not', () {

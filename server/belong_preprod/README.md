@@ -55,7 +55,7 @@ text, matching the phone's admission rules. When the direct peer is a
 private address, as Caddy is on the Docker network, the rate-limit key is
 the client address from `X-Forwarded-For`. A public peer cannot choose that
 address. Other member routes require a Firebase ID token, checked with
-Google's tokeninfo endpoint for project `belongonthespectrum`, and the
+Firebase Auth ID token signatures (JWKS) for project `belongonthespectrum`, and the
 member id must match that token. They also require
 `X-Belong-Preprod-Token` when `BELONG_PREPROD_API_TOKEN` is set. Backup
 routes always require `BELONG_PREPROD_BACKUP_TOKEN`.
@@ -77,21 +77,19 @@ Default builds do not set these, and `FLAVOR=prod` ignores them.
 
 `CLIENT_SESSION_AUDIT_URL`, when set, still wins over the preprod session route.
 
-Backup CLI, still Appwrite unless you opt in:
-
-```bash
-BACKUP_DESTINATION=preprod \
-BELONG_PREPROD_API_URL=https://belong-preprod.refugesite.com \
-BELONG_PREPROD_BACKUP_TOKEN=<secret> \
-FIRESTORE_ACCESS_TOKEN=<secret> \
-dart run tool/firestore_appwrite_backup.dart sync --collection feature_votes --write
-```
+The backup CLI in `tool/firestore_appwrite_backup` still targets Appwrite on
+this branch. Preprod backup support (`BACKUP_DESTINATION=preprod` and the
+`BELONG_PREPROD_*` env vars for sync) lands in
+[pull request #1077](https://github.com/neiljaywarner/refuge/pull/1077), not
+here. Do not run the CLI to fill preprod until that pull request merges.
+With `APPWRITE_API_KEY` set, a `--write` sync stores rows in Appwrite.
+Without that key, the command fails.
 
 ## Deploy on the RackNerd VPS
 
 This repository does not have the VPS SSH key, the Postgres superuser
-password, or the Caddy host. Neil runs these steps. Do not point production
-Firebase Hosting at this API.
+password, or the Caddy host. The operator runs these steps on the VPS. Do
+not point production Firebase Hosting at this API.
 
 1. Create the database on the existing Postgres 16 container. The first-boot
    script will not run again. Substitute the container name if it is not
@@ -122,7 +120,7 @@ Firebase Hosting at this API.
    | `runmode` | yes | `production` |
 
    Redis stays off. The image is `server/belong_preprod/Dockerfile`. On start
-   the process applies `migrations/0001_belong_appwrite_duplicate.sql`.
+   the process applies every `.sql` file in `migrations/`.
 
 3. Add `server/belong_preprod/ops/Caddyfile.snippet` to the VPS Caddyfile and
    reload Caddy. Create a DNS A record for `belong-preprod.refugesite.com` to

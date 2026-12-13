@@ -12,7 +12,7 @@ class PostgresBelongStore implements BelongStore {
 
   @override
   Future<void> upsertMessage(DmMessage message) async {
-    await pool.execute(
+    final result = await pool.execute(
       pg.Sql.named('''
         INSERT INTO dm_messages (
           id, thread_id, sender_id, sender_name, recipient_ids, recipient_names,
@@ -23,7 +23,6 @@ class PostgresBelongStore implements BelongStore {
         )
         ON CONFLICT (id) DO UPDATE SET
           thread_id = EXCLUDED.thread_id,
-          sender_id = EXCLUDED.sender_id,
           sender_name = EXCLUDED.sender_name,
           recipient_ids = EXCLUDED.recipient_ids,
           recipient_names = EXCLUDED.recipient_names,
@@ -31,6 +30,8 @@ class PostgresBelongStore implements BelongStore {
           subject = EXCLUDED.subject,
           content = EXCLUDED.content,
           sent_at = EXCLUDED.sent_at
+        WHERE dm_messages.sender_id = EXCLUDED.sender_id
+        RETURNING id
       '''),
       parameters: {
         'id': message.id,
@@ -45,6 +46,7 @@ class PostgresBelongStore implements BelongStore {
         'sent_at': message.sentAt.toUtc(),
       },
     );
+    if (result.isEmpty) throw const StoreConflict('not the sender');
   }
 
   @override
@@ -182,33 +184,36 @@ class PostgresBelongStore implements BelongStore {
         pg.Sql.named('SELECT * FROM feature_votes WHERE feature_id = @feature_id FOR UPDATE'),
         parameters: {'feature_id': featureId},
       );
-      final existing = existingResult.isEmpty ? null : _vote(existingResult.first.toColumnMap());
-      if (existing != null && revision > 0 && revision <= existing.revision) {
-        return existing;
+      FeatureVote? existing;
+      var memberRevisions = const <String, int>{};
+      if (existingResult.isNotEmpty) {
+        final row = existingResult.first.toColumnMap();
+        existing = _vote(row);
+        memberRevisions = decodeRevisionMap('${row['member_revisions'] ?? '{}'}');
       }
-      final voters = {...?existing?.voterIds};
-      if (memberId != null) {
-        if (userVoted) {
-          voters.add(memberId);
-        } else {
-          voters.remove(memberId);
-        }
-      }
-      final count = memberId != null ? voters.length : (absoluteVotes ?? existing?.votes ?? 0);
-      final vote = FeatureVote(
+      final planned = planVote(
         featureId: featureId,
-        votes: count < 0 ? 0 : count,
-        voterIds: voters.toList()..sort(),
-        revision: revision > 0 ? revision : existing?.revision ?? 0,
+        existing: existing,
+        memberRevisions: memberRevisions,
+        memberId: memberId,
+        userVoted: userVoted,
+        absoluteVotes: absoluteVotes,
+        revision: revision,
       );
+      if (!planned.applied) return planned.vote;
+      final vote = planned.vote;
       await session.execute(
         pg.Sql.named('''
-          INSERT INTO feature_votes (feature_id, votes, voter_ids, revision, updated_at)
-          VALUES (@feature_id, @votes, @voter_ids, @revision, NOW())
+          INSERT INTO feature_votes (
+            feature_id, votes, voter_ids, revision, member_revisions, updated_at
+          ) VALUES (
+            @feature_id, @votes, @voter_ids, @revision, @member_revisions, NOW()
+          )
           ON CONFLICT (feature_id) DO UPDATE SET
             votes = EXCLUDED.votes,
             voter_ids = EXCLUDED.voter_ids,
             revision = EXCLUDED.revision,
+            member_revisions = EXCLUDED.member_revisions,
             updated_at = NOW()
         '''),
         parameters: {
@@ -216,6 +221,7 @@ class PostgresBelongStore implements BelongStore {
           'votes': vote.votes,
           'voter_ids': encodeStringList(vote.voterIds),
           'revision': vote.revision,
+          'member_revisions': encodeRevisionMap(planned.memberRevisions),
         },
       );
       return vote;
@@ -230,7 +236,7 @@ class PostgresBelongStore implements BelongStore {
 
   @override
   Future<void> insertFeedback(FeedbackNote note) async {
-    await pool.execute(
+    final result = await pool.execute(
       pg.Sql.named('''
         INSERT INTO member_feedback (
           id, member_id, sentiment, message, rating, forward_status
@@ -238,11 +244,12 @@ class PostgresBelongStore implements BelongStore {
           @id, @member_id, @sentiment, @message, @rating, @forward_status
         )
         ON CONFLICT (id) DO UPDATE SET
-          member_id = EXCLUDED.member_id,
           sentiment = EXCLUDED.sentiment,
           message = EXCLUDED.message,
           rating = EXCLUDED.rating,
           forward_status = EXCLUDED.forward_status
+        WHERE member_feedback.member_id IS NOT DISTINCT FROM EXCLUDED.member_id
+        RETURNING id
       '''),
       parameters: {
         'id': note.id,
@@ -253,6 +260,7 @@ class PostgresBelongStore implements BelongStore {
         'forward_status': note.forwardStatus,
       },
     );
+    if (result.isEmpty) throw const StoreConflict('not the author');
   }
 
   @override

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/presentation/async_action_button.dart';
+import '../../branding/presentation/brand_config_provider.dart';
 import '../data/stream_token_client.dart';
 import '../domain/group_call_room.dart';
 import '../domain/guest_invite.dart';
@@ -233,91 +235,125 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
     }
   }
 
+  bool _brandIsBema(BuildContext context) {
+    try {
+      return ProviderScope.containerOf(context).read(communityBrandConfigProvider).isBema;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final bema = _brandIsBema(context);
+    final hostNotes = <Widget>[
+      Text(
+        'Invite someone who does not have an account. '
+        'They open the link, type a name, and join this call. '
+        'The link works for about 24 hours unless you revoke it. '
+        'At most ${_guestLimit ?? 10} guests can be in the call at once.',
+        style: theme.textTheme.bodyMedium,
+      ),
+      const SizedBox(height: 12),
+      AsyncActionButton(
+        key: const Key('group_call_invite_button'),
+        variant: AsyncButtonVariant.outlined,
+        busyLabel: 'Creating guest link',
+        onPressed: _busy ? null : _createInvite,
+        child: const Text('Create guest link'),
+      ),
+      const SizedBox(height: 8),
+      TextButton(
+        key: const Key('group_call_revoke_my_links_button'),
+        onPressed: _busy ? null : _revokeMyLinks,
+        child: const Text('Revoke my guest links for this call'),
+      ),
+      for (final link in _links) ...[
+        const SizedBox(height: 12),
+        SelectableText(link.url, key: Key('group_call_invite_link_${link.token}')),
+        const SizedBox(height: 8),
+        Text(
+          'Select the link to copy it. '
+          'Guests start muted, with the camera off. '
+          'They cannot end the call or remove people.',
+          style: theme.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          key: Key('group_call_revoke_invite_${link.token}'),
+          onPressed: _busy ? null : () => _revokeInvite(link),
+          child: const Text('Revoke link'),
+        ),
+      ],
+    ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Group call')),
+      appBar: AppBar(title: Text(bema ? 'Weekly call' : 'Group call')),
       body: SafeArea(
         child: ListView(
           padding: const .all(24),
           children: [
-            Text(
-              'You join with your microphone and camera off. '
-              'Turn them on when you are ready.',
-              style: theme.textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'This preview is for a small group, about an hour. '
-              'There is no 40-minute cutoff. '
-              'A signed-in host can end the call or remove someone. '
-              'A guest cannot. Leave only steps you out.',
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              key: const Key('group_call_name_field'),
-              controller: _name,
-              enabled: !_busy,
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(
-                labelText: 'Call name',
-                helperText: 'Share the same name, or open the preview link with ?call=name',
+            if (bema) ...[
+              Text(
+                'Sunday discussion, about an hour. You join with mic and camera off.',
+                key: const Key('bema_call_welcome'),
+                style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, height: 1.35),
               ),
-              onSubmitted: (_) => _join(),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 24),
+            ] else ...[
+              Text(
+                'You join with your microphone and camera off. '
+                'Turn them on when you are ready.',
+                style: theme.textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'This preview is for a small group, about an hour. '
+                'There is no 40-minute cutoff. '
+                'A signed-in host can end the call or remove someone. '
+                'A guest cannot. Leave only steps you out.',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                key: const Key('group_call_name_field'),
+                controller: _name,
+                enabled: !_busy,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                  labelText: 'Call name',
+                  helperText: 'Share the same name, or open the preview link with ?call=name',
+                ),
+                onSubmitted: (_) => _join(),
+              ),
+              const SizedBox(height: 20),
+            ],
             AsyncActionButton(
               key: const Key('group_call_confirm_join_button'),
               busyLabel: 'Joining call',
               isBusy: _busy,
+              style: bema
+                  ? FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56),
+                      textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    )
+                  : null,
               onPressed: _busy ? null : _join,
-              child: const Text('Join call'),
+              child: Text(bema ? 'Join' : 'Join call'),
             ),
             if (_message != null) ...[
               const SizedBox(height: 16),
               Text(_message!, style: theme.textTheme.bodyMedium),
             ],
             const SizedBox(height: 28),
-            Text(
-              'Invite someone who does not have an account. '
-              'They open the link, type a name, and join this call. '
-              'The link works for about 24 hours unless you revoke it. '
-              'At most ${_guestLimit ?? 10} guests can be in the call at once.',
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
-            AsyncActionButton(
-              key: const Key('group_call_invite_button'),
-              variant: AsyncButtonVariant.outlined,
-              busyLabel: 'Creating guest link',
-              onPressed: _busy ? null : _createInvite,
-              child: const Text('Create guest link'),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              key: const Key('group_call_revoke_my_links_button'),
-              onPressed: _busy ? null : _revokeMyLinks,
-              child: const Text('Revoke my guest links for this call'),
-            ),
-            for (final link in _links) ...[
-              const SizedBox(height: 12),
-              SelectableText(link.url, key: Key('group_call_invite_link_${link.token}')),
-              const SizedBox(height: 8),
-              Text(
-                'Select the link to copy it. '
-                'Guests start muted, with the camera off. '
-                'They cannot end the call or remove people.',
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                key: Key('group_call_revoke_invite_${link.token}'),
-                onPressed: _busy ? null : () => _revokeInvite(link),
-                child: const Text('Revoke link'),
-              ),
-            ],
+            if (bema)
+              ExpansionTile(
+                key: const Key('bema_call_host_options'),
+                title: const Text('Host options'),
+                children: hostNotes,
+              )
+            else
+              ...hostNotes,
           ],
         ),
       ),
