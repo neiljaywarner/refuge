@@ -12,8 +12,8 @@ appId: com.belongonthespectrum.refuge.dev
       - inputText: ${MAESTRO_TEST_PASSWORD}
       - hideKeyboard
       - tapOn:
-          text: ".*Sign [Ii]n.*"
-          index: 0
+          text: "Sign in"
+          below: ".*Forgotten password.*"
       - extendedWaitUntil:
           visible: ".*(Save & Enter Belong|This space|Vote & Feedback).*"
           timeout: 60000
@@ -22,11 +22,7 @@ appId: com.belongonthespectrum.refuge.dev
     when:
       visible: "Save & Enter Belong"
     commands:
-      - tapOn: ".*Display name.*"
-      - inputText: "Fellow Member"
-      - tapOn: ".*congregation.*"
-      - tapOn: "I am not a member of an ICOC church"
-      - tapOn: "Save & Enter Belong"
+      - tapOn: "Skip for now"
       - extendedWaitUntil:
           visible: ".*(This space|Vote & Feedback).*"
           timeout: 30000
