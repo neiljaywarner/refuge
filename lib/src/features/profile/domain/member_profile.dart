@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/config/preview_mode_override.dart';
@@ -102,8 +102,9 @@ class MemberProfile {
         .toList();
     return switch (parts) {
       [] => 'B', // Default 'B' monogram for Belong fellowship members
-      [final single] => single[0].toUpperCase(),
-      [final first, ..., final last] => '${first[0]}${last[0]}'.toUpperCase(),
+      [final single] => single.characters.first.toUpperCase(),
+      [final first, ..., final last] =>
+        '${first.characters.first}${last.characters.first}'.toUpperCase(),
     };
   }
 

@@ -1,6 +1,10 @@
 import 'package:analysis_server_plugin/plugin.dart';
 import 'package:analysis_server_plugin/registry.dart';
 
+import 'src/avoid_linear_text_scaler_from_scale_one.dart';
+import 'src/avoid_unsafe_string_initial.dart';
+import 'src/avoid_untyped_json_decode_cast.dart';
+import 'src/avoid_widget_ref_after_await.dart';
 import 'src/no_print_use_app_logger.dart';
 import 'src/prefer_use_text_editing_controller.dart';
 
@@ -20,5 +24,9 @@ class BelongLintsPlugin extends Plugin {
   void register(PluginRegistry registry) {
     registry.registerWarningRule(NoPrintUseAppLogger());
     registry.registerWarningRule(PreferUseTextEditingController());
+    registry.registerWarningRule(AvoidUntypedJsonDecodeCast());
+    registry.registerWarningRule(AvoidLinearTextScalerFromScaleOne());
+    registry.registerWarningRule(AvoidUnsafeStringInitial());
+    registry.registerWarningRule(AvoidWidgetRefAfterAwait());
   }
 }

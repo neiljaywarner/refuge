@@ -342,7 +342,9 @@ void showAboutRefugeDialog(
 CommunityBrandConfig _brandOrBelong(BuildContext context) {
   try {
     return ProviderScope.containerOf(context).read(communityBrandConfigProvider);
-  } on StateError {
+  } catch (error) {
+    // containerOf reports a missing ProviderScope as StateError.
+    if (error is! StateError) rethrow;
     return const CommunityBrandConfig.belong();
   }
 }

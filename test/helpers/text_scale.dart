@@ -109,8 +109,11 @@ Future<void> settleLargeText(WidgetTester tester) async {
       EnginePhase.sendSemanticsUpdate,
       const Duration(seconds: 3),
     );
-  } on FlutterError catch (error) {
-    if (!error.toString().contains('pumpAndSettle timed out')) rethrow;
+  } catch (error) {
+    // pumpAndSettle reports a timeout as FlutterError, an Error subclass.
+    if (error is! FlutterError || !error.toString().contains('pumpAndSettle timed out')) {
+      rethrow;
+    }
     await tester.pump();
   }
 }

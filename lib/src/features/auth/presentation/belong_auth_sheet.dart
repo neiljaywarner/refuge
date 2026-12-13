@@ -254,6 +254,7 @@ class BelongAuthSheet extends HookConsumerWidget {
         ),
       );
 
+      if (!context.mounted) return;
       if (requested == true) {
         final email = resetEmailController.text.trim();
         if (email.isEmpty) {
@@ -422,6 +423,7 @@ class BelongAuthSheet extends HookConsumerWidget {
                     await ref
                         .read(accountDeletionRepositoryProvider)
                         .restoreSelf(userId: userId, confirmed: true);
+                    if (!context.mounted) return;
                     ref.read(memberProfileProvider.notifier).publishDirectoryAfterRestore();
                     pendingReturnUserId.value = null;
                     errorMessage.value = null;

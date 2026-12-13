@@ -75,18 +75,18 @@ class BelongNotification extends Equatable {
           .toList();
       if (fallbackParts.isEmpty) return '?';
       final firstChar = fallbackParts[0].replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-      return firstChar.isNotEmpty ? firstChar[0].toUpperCase() : '?';
+      return firstChar.isNotEmpty ? firstChar.characters.first.toUpperCase() : '?';
     }
 
     final firstLetter = parts[0].replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
     if (parts.length == 1) {
-      return firstLetter.isNotEmpty ? firstLetter[0].toUpperCase() : '?';
+      return firstLetter.isNotEmpty ? firstLetter.characters.first.toUpperCase() : '?';
     }
     final lastLetter = parts.last.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
     if (firstLetter.isEmpty && lastLetter.isEmpty) return '?';
-    if (firstLetter.isEmpty) return lastLetter[0].toUpperCase();
-    if (lastLetter.isEmpty) return firstLetter[0].toUpperCase();
-    return (firstLetter[0] + lastLetter[0]).toUpperCase();
+    if (firstLetter.isEmpty) return lastLetter.characters.first.toUpperCase();
+    if (lastLetter.isEmpty) return firstLetter.characters.first.toUpperCase();
+    return '${firstLetter.characters.first}${lastLetter.characters.first}'.toUpperCase();
   }
 
   /// Human-readable title message following the user's specification:

@@ -52,7 +52,9 @@ class GitHubFeedbackClient {
           .timeout(timeout);
 
       if (response.statusCode == 201) {
-        final json = jsonDecode(response.body) as Map<String, dynamic>;
+        final decoded = jsonDecode(response.body);
+        if (decoded is! Map) return null;
+        final json = Map<String, dynamic>.from(decoded);
         final number = json['number'] as int?;
         final url = json['html_url'] as String?;
         if (number != null && url != null) {
