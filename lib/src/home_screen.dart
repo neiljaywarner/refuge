@@ -1496,27 +1496,24 @@ void _showCreatePostModal({
   );
 }
 
-/// Web Maestro reads semantics identifiers even when a chip's label text is
-/// dropped from the accessibility tree. Mobile keeps the chip unchanged.
+/// Stable semantics identifiers for home sub-nav chips (Patrol / Maestro parity).
 Widget _webSemanticsTarget({
   required String label,
   required String identifier,
   required VoidCallback onTap,
   bool selected = false,
   required Widget child,
-}) {
-  if (!kIsWeb) return child;
-  return Semantics(
-    label: label,
-    identifier: identifier,
-    button: true,
-    selected: selected,
-    container: true,
-    excludeSemantics: true,
-    onTap: onTap,
-    child: child,
-  );
-}
+}) =>
+    Semantics(
+      label: label,
+      identifier: identifier,
+      button: true,
+      selected: selected,
+      container: true,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: child,
+    );
 
 /// Short accessible name for [mode]. Menu items and the calm-tech status
 /// use the same words so Maestro can assert the theme that was just chosen.

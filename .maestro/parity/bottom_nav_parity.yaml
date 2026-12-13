@@ -1,0 +1,51 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box bottom-nav parity (Belong V1 mirror for RefugeSemantics v1).
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+name: "Bottom nav parity (Home → Notifications → Messages → Search)"
+tags:
+  - parity
+  - navigation
+  - black-box
+---
+- launchApp:
+    clearState: false
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+
+- assertVisible:
+    id: "feed_tab"
+- assertVisible: ".*Vote & Feedback.*"
+
+- tapOn:
+    id: "bottom_nav_tab_notifications"
+- extendedWaitUntil:
+    visible: "Notifications.*"
+    timeout: 15000
+- assertVisible: "Notifications.*"
+
+- tapOn:
+    id: "bottom_nav_tab_messages"
+- extendedWaitUntil:
+    visible: ".*Direct Messages.*"
+    timeout: 15000
+- assertVisible: ".*Direct Messages.*"
+
+- tapOn:
+    id: "bottom_nav_tab_search"
+- extendedWaitUntil:
+    visible: ".*Search posts.*"
+    timeout: 15000
+- assertVisible: ".*Search posts.*"
+
+- tapOn:
+    id: "bottom_nav_tab_home"
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 15000
+- assertVisible:
+    id: "feed_tab"

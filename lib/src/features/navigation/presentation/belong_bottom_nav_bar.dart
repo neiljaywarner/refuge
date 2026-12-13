@@ -17,6 +17,13 @@ enum BelongBottomTab {
   const BelongBottomTab(this.label, this.icon);
   final String label;
   final IconData icon;
+
+  /// Widget keys keep the enum [name] (`bottom_nav_tab_msgs`). V2 / RefugeSemantics
+  /// v1 uses `bottom_nav_tab_messages` for Patrol, Maestro, and web automation.
+  String get semanticsIdentifier => switch (this) {
+        BelongBottomTab.msgs => 'bottom_nav_tab_messages',
+        _ => 'bottom_nav_tab_$name',
+      };
 }
 
 final activeBottomTabProvider = StateProvider<BelongBottomTab>((ref) => BelongBottomTab.home);
@@ -163,7 +170,7 @@ class _BottomNavItem extends StatelessWidget {
 
     return Semantics(
       button: true,
-      identifier: 'bottom_nav_tab_${tab.name}',
+      identifier: tab.semanticsIdentifier,
       selected: isSelected,
       label: '${tab.label} tab${isSelected ? ", active" : ""}',
       child: Tooltip(
