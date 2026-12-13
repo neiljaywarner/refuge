@@ -6,19 +6,13 @@ import '../patrol_app_harness.dart';
 
 /// Black-box sensory theme, Feed/Spaces sub-nav, and reflection composer parity.
 void main() {
-  patrolTest('parity: sensory theme, Feed ↔ Spaces, reflection composer expand/collapse', ($) async {
+  patrolTest('parity: sensory theme, Feed ↔ Spaces, reflection composer expand and collapse', (
+    $,
+  ) async {
     await pumpDevReadOnlyHome($);
 
     expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
     expect($('Vote & Feedback'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('active_sensory_theme_clean'), findsOneWidget);
-
-    await $(find.bySemanticsIdentifier('sensory_theme_toggle_button')).tap();
-    await $.pumpAndSettle();
-    expect(find.bySemanticsIdentifier('sensory_theme_sage'), findsOneWidget);
-
-    await $(find.bySemanticsIdentifier('sensory_theme_sage')).tap();
-    await $.pumpAndSettle();
     expect(find.bySemanticsIdentifier('active_sensory_theme_sage'), findsOneWidget);
 
     await $(find.bySemanticsIdentifier('sensory_theme_toggle_button')).tap();
@@ -27,15 +21,23 @@ void main() {
     await $.pumpAndSettle();
     expect(find.bySemanticsIdentifier('active_sensory_theme_clean'), findsOneWidget);
 
+    await $(find.bySemanticsIdentifier('sensory_theme_toggle_button')).tap();
+    await $.pumpAndSettle();
+    await $(find.bySemanticsIdentifier('sensory_theme_sage')).tap();
+    await $.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('active_sensory_theme_sage'), findsOneWidget);
+
     await $(find.bySemanticsIdentifier('spaces_tab')).tap();
     await $.pumpAndSettle();
     expect($(const Key('belong_spaces_directory_list')), findsOneWidget);
     expect($('General Chat'), findsWidgets);
+    expect(find.bySemanticsIdentifier('active_sensory_theme_sage'), findsOneWidget);
 
     await $(find.bySemanticsIdentifier('feed_tab')).tap();
     await $.pumpAndSettle();
     expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
     expect($('Vote & Feedback'), findsOneWidget);
+    expect(find.bySemanticsIdentifier('active_sensory_theme_sage'), findsOneWidget);
 
     await $(find.bySemanticsIdentifier('reflection_composer')).tap();
     await $.pumpAndSettle();

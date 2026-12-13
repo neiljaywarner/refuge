@@ -29,6 +29,7 @@ tags:
     visible: ".*(prayer|No matching community posts found).*"
     timeout: 15000
 - eraseText: 40
+- hideKeyboard
 
 - tapOn:
     id: "bottom_nav_tab_notifications"
