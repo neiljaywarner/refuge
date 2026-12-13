@@ -1,0 +1,66 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box sensory theme, Feed/Spaces sub-nav, and reflection composer parity.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+name: "Sensory theme, Spaces directory, and reflection composer (parity)"
+tags:
+  - parity
+  - sensory
+  - spaces
+  - black-box
+---
+- launchApp:
+    clearState: false
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+- assertVisible:
+    id: "feed_tab"
+- assertVisible: ".*Vote & Feedback.*"
+
+- tapOn:
+    id: "sensory_theme_toggle_button"
+- tapOn:
+    id: "sensory_theme_sage"
+- extendedWaitUntil:
+    visible:
+      id: "active_sensory_theme_sage"
+    timeout: 10000
+
+- tapOn:
+    id: "sensory_theme_toggle_button"
+- tapOn:
+    id: "sensory_theme_clean"
+- extendedWaitUntil:
+    visible:
+      id: "active_sensory_theme_clean"
+    timeout: 10000
+
+- tapOn:
+    id: "spaces_tab"
+- extendedWaitUntil:
+    visible: ".*General Chat.*"
+    timeout: 15000
+- assertVisible: ".*Memes.*"
+
+- tapOn:
+    id: "feed_tab"
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 15000
+- assertVisible:
+    id: "reflection_composer"
+
+# Read-only: expand then collapse — do not publish.
+- tapOn:
+    id: "reflection_composer"
+- extendedWaitUntil:
+    visible: ".*Collapse.*"
+    timeout: 10000
+- tapOn: ".*Collapse.*"
+- extendedWaitUntil:
+    visible: ".*Expand.*"
+    timeout: 10000
