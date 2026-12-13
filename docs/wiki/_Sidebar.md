@@ -57,6 +57,7 @@
 * **[🛠️ Refuge CLI Developer Tool](Refuge-CLI)**
 * **[🧪 CI/CD FAQ and Troubleshooting](CI-CD-FAQ)**
 * **[🚦 Ops / Deploy readiness (Blaze $0–$5)](Ops-Deploy-Readiness)**
+* **[Fastlane (Mobile Release Automation)](Fastlane-Mobile-Release-Automation)**
 * **[🚌 Bus Protocol & Continuity](Bus-Protocol)**
 * **[🏆 Engineering Showcase](Resume-and-Engineering-Showcase)**
 
