@@ -13,7 +13,7 @@ tags:
     stopApp: true
 
 - extendedWaitUntil:
-    visible: ".*(Sign in to Belong on the Spectrum|This space|Vote & Feedback|Notifications tab).*"
+    visible: ".*(Sign in to Belong on the Spectrum|Save & Enter Belong|This space|Vote & Feedback|Notifications tab).*"
     timeout: 60000
 
 - runFlow:

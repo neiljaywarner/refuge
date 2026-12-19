@@ -12,7 +12,7 @@ tags:
     stopApp: true
 
 - extendedWaitUntil:
-    visible: ".*(Sign in to Belong on the Spectrum|This space|Vote & Feedback|Notifications tab).*"
+    visible: ".*(Sign in to Belong on the Spectrum|Save & Enter Belong|This space|Vote & Feedback|Notifications tab).*"
     timeout: 60000
 
 - runFlow:
@@ -34,7 +34,7 @@ tags:
     commands:
       - runFlow:
           when:
-            visible: "Parity slice four quiet thought"
+            visible: ".*Parity slice four quiet thought.*"
           commands:
             - tapOn:
                 id: "delete_own_reflection_button"
@@ -46,7 +46,7 @@ tags:
             - tapOn:
                 id: "delete_own_reflection_confirm_button"
             - extendedWaitUntil:
-                notVisible: "Parity slice four quiet thought"
+                notVisible: ".*Parity slice four quiet thought.*"
                 timeout: 15000
 
 - tapOn:
@@ -58,9 +58,9 @@ tags:
 - tapOn:
     id: "publish_reflection_button"
 - extendedWaitUntil:
-    visible: "Parity slice four quiet thought"
+    visible: ".*Parity slice four quiet thought.*"
     timeout: 20000
-- assertVisible: "Parity slice four quiet thought"
+- assertVisible: ".*Parity slice four quiet thought.*"
 - assertVisible:
     id: "delete_own_reflection_button"
     text: "Delete my reflection: Parity slice four quiet thought"
@@ -75,7 +75,7 @@ tags:
     timeout: 10000
 - tapOn:
     id: "delete_own_reflection_cancel_button"
-- assertVisible: "Parity slice four quiet thought"
+- assertVisible: ".*Parity slice four quiet thought.*"
 
 - tapOn:
     id: "delete_own_reflection_button"
@@ -87,7 +87,7 @@ tags:
 - tapOn:
     id: "delete_own_reflection_confirm_button"
 - extendedWaitUntil:
-    notVisible: "Parity slice four quiet thought"
+    notVisible: ".*Parity slice four quiet thought.*"
     timeout: 15000
 - assertVisible:
     id: "feed_tab"

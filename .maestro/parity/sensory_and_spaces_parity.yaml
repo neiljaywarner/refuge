@@ -44,6 +44,11 @@ tags:
 - extendedWaitUntil:
     visible: ".*General Chat.*"
     timeout: 15000
+# Memes sits below the first Spaces viewport on a phone.
+- scrollUntilVisible:
+    element: ".*Memes.*"
+    direction: DOWN
+    timeout: 15000
 - assertVisible: ".*Memes.*"
 
 - tapOn:
