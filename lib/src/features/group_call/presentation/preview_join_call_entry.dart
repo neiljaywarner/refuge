@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/presentation/async_action_button.dart';
 import '../data/stream_video_config.dart';
 import '../domain/group_call_room.dart';
+import '../domain/preview_in_call.dart';
 import '../domain/preview_join_call.dart';
+import 'preview_in_call_screen.dart';
 
 typedef PreviewJoinCallAction = Future<void> Function(PreviewJoinRequest request);
 
@@ -29,6 +31,9 @@ class PreviewJoinCallEntry extends StatelessWidget {
     this.initialCallId = GroupCallRoom.defaultId,
     this.hideWhenUnconfigured = false,
     this.compact = false,
+    this.inCallSession,
+    this.isHost = false,
+    this.inCallParticipants = const [],
   });
 
   final bool previewEnabled;
@@ -50,6 +55,16 @@ class PreviewJoinCallEntry extends StatelessWidget {
   /// When true, home shows a short banner. Link input stays on the sheet.
   final bool compact;
 
+  /// When set, a successful join opens [PreviewInCallScreen] with this fakeable
+  /// session. Tests inject a fake so join never needs a live Stream SDK call.
+  final PreviewInCallSession? inCallSession;
+
+  /// Host-only in-call actions. Ignored unless [inCallSession] is set.
+  final bool isHost;
+
+  /// Other people already in the preview room.
+  final List<PreviewInCallParticipant> inCallParticipants;
+
   @override
   Widget build(BuildContext context) {
     final surface = previewJoinCallSurface(
@@ -67,6 +82,9 @@ class PreviewJoinCallEntry extends StatelessWidget {
         initialPreviewLink: initialPreviewLink,
         initialCallId: initialCallId,
         compact: compact,
+        inCallSession: inCallSession,
+        isHost: isHost,
+        inCallParticipants: inCallParticipants,
       ),
     };
   }
@@ -96,6 +114,9 @@ class _PreviewJoinCallReady extends StatefulWidget {
     required this.initialCallId,
     required this.compact,
     this.onOpenPreviewLink,
+    this.inCallSession,
+    this.isHost = false,
+    this.inCallParticipants = const [],
   });
 
   final PreviewJoinCallAction onJoin;
@@ -103,6 +124,9 @@ class _PreviewJoinCallReady extends StatefulWidget {
   final String initialPreviewLink;
   final String initialCallId;
   final bool compact;
+  final PreviewInCallSession? inCallSession;
+  final bool isHost;
+  final List<PreviewInCallParticipant> inCallParticipants;
 
   @override
   State<_PreviewJoinCallReady> createState() => _PreviewJoinCallReadyState();
@@ -124,6 +148,9 @@ class _PreviewJoinCallReadyState extends State<_PreviewJoinCallReady> {
       onJoin: widget.onJoin,
       previewLink: link.isEmpty ? null : link,
       initialCallId: widget.initialCallId,
+      inCallSession: widget.inCallSession,
+      isHost: widget.isHost,
+      inCallParticipants: widget.inCallParticipants,
     );
   }
 
@@ -223,12 +250,21 @@ Future<void> showPreviewJoinCallSheet({
   required PreviewJoinCallAction onJoin,
   String? previewLink,
   String initialCallId = GroupCallRoom.defaultId,
+  PreviewInCallSession? inCallSession,
+  bool isHost = false,
+  List<PreviewInCallParticipant> inCallParticipants = const [],
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (context) =>
-      PreviewJoinCallSheet(onJoin: onJoin, previewLink: previewLink, initialCallId: initialCallId),
+  builder: (context) => PreviewJoinCallSheet(
+    onJoin: onJoin,
+    previewLink: previewLink,
+    initialCallId: initialCallId,
+    inCallSession: inCallSession,
+    isHost: isHost,
+    inCallParticipants: inCallParticipants,
+  ),
 );
 
 class PreviewJoinCallSheet extends StatefulWidget {
@@ -237,11 +273,17 @@ class PreviewJoinCallSheet extends StatefulWidget {
     required this.onJoin,
     this.previewLink,
     this.initialCallId = GroupCallRoom.defaultId,
+    this.inCallSession,
+    this.isHost = false,
+    this.inCallParticipants = const [],
   });
 
   final PreviewJoinCallAction onJoin;
   final String? previewLink;
   final String initialCallId;
+  final PreviewInCallSession? inCallSession;
+  final bool isHost;
+  final List<PreviewInCallParticipant> inCallParticipants;
 
   @override
   State<PreviewJoinCallSheet> createState() => _PreviewJoinCallSheetState();
@@ -268,8 +310,20 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
   Future<void> _join() async {
     setState(() => _message = null);
     try {
-      await widget.onJoin(_request);
-      if (mounted) Navigator.of(context).maybePop();
+      final request = _request;
+      await widget.onJoin(request);
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      navigator.maybePop();
+      final session = widget.inCallSession;
+      if (session == null) return;
+      await openPreviewInCallScreen(
+        context: navigator.context,
+        session: session,
+        isHost: widget.isHost,
+        request: request,
+        participants: widget.inCallParticipants,
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _message = previewJoinCallFailureMessage);

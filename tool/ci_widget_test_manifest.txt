@@ -62,6 +62,8 @@ test/features/group_call/group_call_preview_test.dart
 test/features/group_call/belong_qa_stream_environment_test.dart
 test/features/group_call/stream_video_config_test.dart
 test/features/group_call/preview_join_call_entry_test.dart
+test/features/group_call/preview_in_call_controller_test.dart
+test/features/group_call/preview_in_call_screen_test.dart
 test/features/group_call/group_call_guest_join_test.dart
 test/features/group_call/group_call_controls_test.dart
 test/features/group_call/group_call_909_log_test.dart
