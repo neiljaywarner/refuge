@@ -13,6 +13,10 @@ formatter:
   line_length: 100
 
 analyzer:
+  language:
+    # The two implicit downcasts in large-text notification tests are now
+    # explicit. A full-repo pass added no other errors.
+    strict-casts: true
   exclude:
     - build/**
     - android/**
@@ -46,6 +50,10 @@ linter:
     # belong_lints no_print_use_app_logger plugin rule.
     prefer_single_quotes: true
     prefer_expression_function_bodies: true
+    # CodeRabbit patterns. discarded_futures stays off: a full-repo pass found
+    # 81 info-level hits (76 in lib/), mostly fire-and-forget UI callbacks.
+    avoid_catching_errors: true
+    unawaited_futures: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

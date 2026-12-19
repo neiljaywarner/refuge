@@ -26,7 +26,10 @@ class IoProfileStorage implements BaseProfileStorage {
       final f = _file;
       if (f != null && f.existsSync()) {
         final content = f.readAsStringSync();
-        return jsonDecode(content) as Map<String, dynamic>?;
+        final decoded = jsonDecode(content);
+        if (decoded is Map<String, dynamic>) return decoded;
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+        return null;
       }
     } catch (_) {}
     return null;

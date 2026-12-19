@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Represents a persistent local receipt of a feedback submission so members
@@ -60,7 +61,9 @@ class LocalFeedbackReceiptStore {
     return raw
         .map((entry) {
           try {
-            return LocalFeedbackReceipt.fromJson(jsonDecode(entry) as Map<String, dynamic>);
+            final decoded = jsonDecode(entry);
+            if (decoded is! Map) return null;
+            return LocalFeedbackReceipt.fromJson(Map<String, dynamic>.from(decoded));
           } catch (_) {
             return null;
           }
@@ -76,9 +79,6 @@ class LocalFeedbackReceiptStore {
     if (updated.length > maxStoredReceipts) {
       updated.removeRange(maxStoredReceipts, updated.length);
     }
-    await prefs.setStringList(
-      prefKey,
-      updated.map((r) => jsonEncode(r.toJson())).toList(),
-    );
+    await prefs.setStringList(prefKey, updated.map((r) => jsonEncode(r.toJson())).toList());
   }
 }

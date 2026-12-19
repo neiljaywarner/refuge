@@ -58,8 +58,9 @@ class DevFellowshipMember {
         .toList();
     return switch (parts) {
       [] => 'B',
-      [final single] => single[0].toUpperCase(),
-      [final first, ..., final last] => '${first[0]}${last[0]}'.toUpperCase(),
+      [final single] => single.characters.first.toUpperCase(),
+      [final first, ..., final last] =>
+        '${first.characters.first}${last.characters.first}'.toUpperCase(),
     };
   }
 }
@@ -191,7 +192,12 @@ class _BelongMembersDirectoryViewState extends ConsumerState<BelongMembersDirect
         _ => true,
       };
 
-      if (isIdentityBanned(bans: bans, userId: m.accountId ?? m.name, email: '', displayName: m.name)) {
+      if (isIdentityBanned(
+        bans: bans,
+        userId: m.accountId ?? m.name,
+        email: '',
+        displayName: m.name,
+      )) {
         return false;
       }
       return matchesQuery && matchesFilter;

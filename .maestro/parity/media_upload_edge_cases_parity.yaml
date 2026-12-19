@@ -1,0 +1,83 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box composer media parity (Slice 5).
+# Opens attach media, checks picker affordances, exercises unsupported URL
+# feedback, then closes without publishing or attaching.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+name: "Composer media attach, cancel, and unsupported URL (parity)"
+tags:
+  - parity
+  - media
+  - black-box
+---
+- launchApp:
+    clearState: false
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+- assertVisible:
+    id: "feed_tab"
+- assertVisible:
+    id: "reflection_composer"
+
+- tapOn:
+    id: "composer_add_meme_button"
+- extendedWaitUntil:
+    visible: ".*Attach media.*"
+    timeout: 15000
+- assertVisible: ".*Attach media.*"
+- tapOn:
+    id: "attach_media_more"
+- extendedWaitUntil:
+    visible:
+      id: "attach_media_photo"
+    timeout: 10000
+- tapOn:
+    id: "attach_media_photo"
+- extendedWaitUntil:
+    visible:
+      id: "meme_upload_gallery_button"
+    timeout: 10000
+- assertVisible:
+    id: "meme_upload_camera_button"
+- assertVisible: ".*Choose Photo.*"
+- assertVisible: ".*Use Camera.*"
+
+- tapOn:
+    id: "attach_media_link"
+- extendedWaitUntil:
+    visible: ".*Image or GIF URL.*"
+    timeout: 10000
+- tapOn:
+    id: "meme_url_input"
+- inputText: "javascript:alert(1)"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "attach_custom_meme_button"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "attach_custom_meme_button"
+- extendedWaitUntil:
+    visible:
+      id: "attach_media_unsupported_url"
+    timeout: 10000
+- assertVisible: ".*not a supported media URL.*"
+
+- tapOn:
+    id: "meme_gallery_close_button"
+- extendedWaitUntil:
+    notVisible: ".*Attach media.*"
+    timeout: 10000
+- assertNotVisible: ".*Attached:.*"
+- tapOn:
+    id: "feed_tab"
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 15000
+- assertVisible:
+    id: "feed_tab"

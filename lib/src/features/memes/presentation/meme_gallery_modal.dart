@@ -85,6 +85,7 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
   bool _isUploading = false;
   String? _permissionDeniedMessage;
   bool _isPermanentDenial = false;
+  String? _unsupportedUrlMessage;
 
   @override
   void dispose() {
@@ -103,6 +104,7 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
     setState(() {
       _captionController.text = title;
       _urlController.text = url;
+      _unsupportedUrlMessage = null;
     });
   }
 
@@ -112,6 +114,15 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
         ? _captionController.text.trim()
         : 'Relatable Faith & Neurodiversity';
 
+    if (url.isNotEmpty && !_isSupportedMediaUrl(url)) {
+      setState(() {
+        _unsupportedUrlMessage =
+            'Use an https image or GIF link. This address is not a supported media URL.';
+      });
+      return;
+    }
+
+    setState(() => _unsupportedUrlMessage = null);
     _select(
       CalmMeme(
         title: caption,
@@ -122,6 +133,12 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
         imageUrl: url.isNotEmpty ? url : null,
       ),
     );
+  }
+
+  bool _isSupportedMediaUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return false;
+    return uri.scheme == 'https' || uri.scheme == 'http';
   }
 
   Future<void> _pickImage(AvatarImageSource source) async {
@@ -256,15 +273,21 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
-              IconButton(
-                key: const Key('meme_gallery_close_button'),
-                tooltip: 'Close',
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  tapTargetSize: MaterialTapTargetSize.padded,
+              Semantics(
+                identifier: 'meme_gallery_close_button',
+                button: true,
+                label: 'Close',
+                hint: 'Closes attach media without attaching',
+                child: IconButton(
+                  key: const Key('meme_gallery_close_button'),
+                  tooltip: 'Close',
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
                 ),
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
               ),
             ],
           ),
@@ -297,22 +320,27 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
             child: Semantics(
               identifier: 'attach_media_more',
               button: true,
-              child: TextButton.icon(
-                key: const Key('attach_media_more'),
-                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                onPressed: () {
-                  final opening = !_moreOpen;
-                  setState(() {
-                    _moreOpen = opening;
-                    if (!opening) _moreSection = _AttachMoreSection.none;
-                  });
-                  if (opening) {
-                    FocusManager.instance.primaryFocus?.unfocus();
-                    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
-                  }
-                },
-                icon: Icon(_moreOpen ? Icons.gif_box_outlined : Icons.expand_more, size: 18),
-                label: Text(_moreOpen ? 'Back to GIFs' : 'More'),
+              label: _moreOpen ? 'Back to GIFs' : 'More',
+              hint: 'Shows Belong memes, paste a link, and photo upload',
+              child: Tooltip(
+                message: _moreOpen ? 'Back to GIFs' : 'More',
+                child: TextButton.icon(
+                  key: const Key('attach_media_more'),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: () {
+                    final opening = !_moreOpen;
+                    setState(() {
+                      _moreOpen = opening;
+                      if (!opening) _moreSection = _AttachMoreSection.none;
+                    });
+                    if (opening) {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+                    }
+                  },
+                  icon: Icon(_moreOpen ? Icons.gif_box_outlined : Icons.expand_more, size: 18),
+                  label: Text(_moreOpen ? 'Back to GIFs' : 'More'),
+                ),
               ),
             ),
           ),
@@ -360,6 +388,8 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
         _AttachMoreSection.none => 'attach_media_section',
       },
       button: true,
+      label: title,
+      hint: 'Opens $title attachment options',
       child: ListTile(
         key: key,
         dense: true,
@@ -434,18 +464,24 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
         style: TextStyle(fontSize: 11, color: Colors.teal.shade900, height: 1.35),
       ),
       const SizedBox(height: 10),
-      TextField(
-        key: const Key('meme_url_input'),
-        controller: _urlController,
-        decoration: InputDecoration(
-          labelText: 'Image or GIF URL',
-          hintText: 'https://.../wholesome_meme.gif',
-          hintStyle: const TextStyle(fontSize: 11),
-          isDense: true,
-          prefixIcon: const Icon(Icons.link, size: 16),
-          border: OutlineInputBorder(borderRadius: .circular(10)),
+      Semantics(
+        identifier: 'meme_url_input',
+        textField: true,
+        label: 'Image or GIF URL',
+        hint: 'Paste an http or https image or GIF link',
+        child: TextField(
+          key: const Key('meme_url_input'),
+          controller: _urlController,
+          decoration: InputDecoration(
+            labelText: 'Image or GIF URL',
+            hintText: 'https://.../wholesome_meme.gif',
+            hintStyle: const TextStyle(fontSize: 11),
+            isDense: true,
+            prefixIcon: const Icon(Icons.link, size: 16),
+            border: OutlineInputBorder(borderRadius: .circular(10)),
+          ),
+          onChanged: (_) => setState(() => _unsupportedUrlMessage = null),
         ),
-        onChanged: (_) => setState(() {}),
       ),
       const SizedBox(height: 10),
       TextField(
@@ -519,10 +555,12 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
                     fit: BoxFit.cover,
                     fallbackWidget: Container(
                       color: Colors.grey.shade200,
-                      child: const Center(
+                      child: Center(
                         child: Text(
-                          'Image preview unavailable (URL will still be attached)',
-                          style: TextStyle(fontSize: 10),
+                          _isSupportedMediaUrl(_urlController.text.trim())
+                              ? 'Image preview unavailable (URL will still be attached)'
+                              : 'Image preview unavailable. This address is not a supported media URL.',
+                          style: const TextStyle(fontSize: 10),
                         ),
                       ),
                     ),
@@ -533,21 +571,39 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
           ),
         ),
       ],
+      if (_unsupportedUrlMessage != null) ...[
+        const SizedBox(height: 10),
+        Semantics(
+          identifier: 'attach_media_unsupported_url',
+          label: _unsupportedUrlMessage,
+          child: Text(
+            _unsupportedUrlMessage!,
+            key: const Key('attach_media_unsupported_url'),
+            style: TextStyle(fontSize: 12, color: Colors.red.shade800, height: 1.35),
+          ),
+        ),
+      ],
       const SizedBox(height: 10),
       SizedBox(
         width: double.infinity,
-        child: ElevatedButton.icon(
-          key: const Key('attach_custom_meme_button'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: .circular(10)),
-          ),
-          onPressed: _submitCustomMeme,
-          icon: const Icon(Icons.check_circle_outline, size: 16),
-          label: const Text(
-            'Attach Meme / GIF to Reflection',
-            style: TextStyle(fontWeight: FontWeight.bold),
+        child: MergeSemantics(
+          child: Semantics(
+            identifier: 'attach_custom_meme_button',
+            hint: 'Attaches the pasted link when it is a supported http or https URL',
+            child: ElevatedButton.icon(
+              key: const Key('attach_custom_meme_button'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: .circular(10)),
+              ),
+              onPressed: _submitCustomMeme,
+              icon: const Icon(Icons.check_circle_outline, size: 16),
+              label: const Text(
+                'Attach Meme / GIF to Reflection',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
           ),
         ),
       ),
@@ -565,48 +621,53 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
       ),
       const SizedBox(height: 10),
       if (_permissionDeniedMessage != null) ...[
-        Container(
-          key: const Key('meme_permission_denied_banner'),
-          padding: const .all(10),
-          decoration: BoxDecoration(
-            color: Colors.orange.withValues(alpha: 0.12),
-            borderRadius: .circular(8),
-            border: Border.all(color: Colors.orange.shade400),
-          ),
-          child: Column(
-            crossAxisAlignment: .start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.warning_amber_rounded, size: 16, color: Colors.orange),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _permissionDeniedMessage!,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.orange.shade900,
-                        fontWeight: FontWeight.w600,
+        Semantics(
+          identifier: 'meme_permission_denied_banner',
+          label: _permissionDeniedMessage,
+          hint: 'Photo permission was denied. You can cancel and return to the feed.',
+          child: Container(
+            key: const Key('meme_permission_denied_banner'),
+            padding: const .all(10),
+            decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: 0.12),
+              borderRadius: .circular(8),
+              border: Border.all(color: Colors.orange.shade400),
+            ),
+            child: Column(
+              crossAxisAlignment: .start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, size: 16, color: Colors.orange),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _permissionDeniedMessage!,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.orange.shade900,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
+                    ),
+                  ],
+                ),
+                if (_isPermanentDenial) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: const Key('meme_open_settings_button'),
+                      onPressed: () {
+                        ref.read(avatarUploadServiceProvider).openAppSettings();
+                      },
+                      icon: const Icon(Icons.settings, size: 14),
+                      label: const Text('Open Settings', style: TextStyle(fontSize: 11)),
                     ),
                   ),
                 ],
-              ),
-              if (_isPermanentDenial) ...[
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    key: const Key('meme_open_settings_button'),
-                    onPressed: () {
-                      ref.read(avatarUploadServiceProvider).openAppSettings();
-                    },
-                    icon: const Icon(Icons.settings, size: 14),
-                    label: const Text('Open Settings', style: TextStyle(fontSize: 11)),
-                  ),
-                ),
               ],
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -614,33 +675,51 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
       Row(
         children: [
           Expanded(
-            child: OutlinedButton.icon(
-              key: const Key('meme_upload_camera_button'),
-              style: OutlinedButton.styleFrom(
-                padding: const .symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: .circular(10)),
-              ),
-              onPressed: _isUploading ? null : () => _pickImage(AvatarImageSource.camera),
-              icon: const Icon(Icons.camera_alt_outlined, size: 18),
-              label: const Text(
-                'Use Camera',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            child: Semantics(
+              identifier: 'meme_upload_camera_button',
+              button: true,
+              label: 'Use Camera',
+              hint: 'Opens the camera picker. Cancel returns without attaching.',
+              child: Tooltip(
+                message: 'Use Camera',
+                child: OutlinedButton.icon(
+                  key: const Key('meme_upload_camera_button'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const .symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: .circular(10)),
+                  ),
+                  onPressed: _isUploading ? null : () => _pickImage(AvatarImageSource.camera),
+                  icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                  label: const Text(
+                    'Use Camera',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
               ),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: OutlinedButton.icon(
-              key: const Key('meme_upload_gallery_button'),
-              style: OutlinedButton.styleFrom(
-                padding: const .symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: .circular(10)),
-              ),
-              onPressed: _isUploading ? null : () => _pickImage(AvatarImageSource.gallery),
-              icon: const Icon(Icons.photo_library_outlined, size: 18),
-              label: const Text(
-                'Choose Photo',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            child: Semantics(
+              identifier: 'meme_upload_gallery_button',
+              button: true,
+              label: 'Choose Photo',
+              hint: 'Opens the photo picker. Cancel returns without attaching.',
+              child: Tooltip(
+                message: 'Choose Photo',
+                child: OutlinedButton.icon(
+                  key: const Key('meme_upload_gallery_button'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const .symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: .circular(10)),
+                  ),
+                  onPressed: _isUploading ? null : () => _pickImage(AvatarImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: const Text(
+                    'Choose Photo',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
               ),
             ),
           ),
@@ -716,18 +795,24 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
       const SizedBox(height: 10),
       SizedBox(
         width: double.infinity,
-        child: ElevatedButton.icon(
-          key: const Key('attach_uploaded_photo_button'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: .circular(10)),
-          ),
-          onPressed: _uploadedDataUri != null ? _submitUploadedPhoto : null,
-          icon: const Icon(Icons.check_circle_outline, size: 16),
-          label: const Text(
-            'Attach Photo to Reflection',
-            style: TextStyle(fontWeight: FontWeight.bold),
+        child: Semantics(
+          identifier: 'attach_uploaded_photo_button',
+          button: true,
+          label: 'Attach Photo to Reflection',
+          hint: 'Attaches the selected photo. Parity flows cancel instead.',
+          child: ElevatedButton.icon(
+            key: const Key('attach_uploaded_photo_button'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: .circular(10)),
+            ),
+            onPressed: _uploadedDataUri != null ? _submitUploadedPhoto : null,
+            icon: const Icon(Icons.check_circle_outline, size: 16),
+            label: const Text(
+              'Attach Photo to Reflection',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ),
       ),

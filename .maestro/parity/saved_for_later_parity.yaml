@@ -1,0 +1,71 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box parity (Slice 3): Saved for Later bookmark. Self-restoring.
+# If the first visible reflection is already saved, it is unsaved first, then saved,
+# checked in Saved for Later, and removed again so the account ends as it started.
+# Source V1: reflection_card.dart (tooltips "Save for Later (Private)" / "Remove from Saved",
+# snackbar "Saved to your private Saved for Later space." + "View Saved"), home_screen.dart.
+name: "parity: save a reflection for later, find it in Saved for Later, remove it"
+tags:
+  - parity
+  - bookmarks
+  - black-box
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+- assertVisible:
+    id: "feed_tab"
+
+# Make sure an unsaved reflection is visible.
+- runFlow:
+    when:
+      visible: "Remove from Saved"
+      notVisible: "Save for Later (Private)"
+    commands:
+      - tapOn: "Remove from Saved"
+      - extendedWaitUntil:
+          visible: "Save for Later (Private)"
+          timeout: 10000
+
+- scrollUntilVisible:
+    element: "Save for Later (Private)"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Save for Later (Private)"
+- extendedWaitUntil:
+    visible: ".*Saved to your private Saved for Later space.*"
+    timeout: 10000
+- tapOn: "View Saved"
+
+- extendedWaitUntil:
+    visible: ".*Saved from.*"
+    timeout: 15000
+- assertNotVisible: ".*No saved reflections yet.*"
+- takeScreenshot: screenshots/parity_saved_for_later_with_bookmark
+
+# Restore: remove the bookmark we just added.
+- scrollUntilVisible:
+    element: "Remove from Saved"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Remove from Saved"
+- waitForAnimationToEnd
+# Removing inside Saved for Later unmounts ReflectionCard before showSnackBar
+# (context.mounted == false), so assert empty state, remaining saved card, or snackbar.
+- extendedWaitUntil:
+    visible: ".*No saved reflections yet.*|.*Saved from.*|.*Removed from Saved for Later.*"
+    timeout: 10000
+
+- tapOn:
+    id: "bottom_nav_tab_home"
+- tapOn:
+    id: "feed_tab"
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 15000

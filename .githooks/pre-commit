@@ -15,7 +15,7 @@ printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 git add
 
 report=$(mktemp)
 dart analyze > "$report" || true
-if grep -E 'no_print_use_app_logger|prefer_use_text_editing_controller|dispose_controllers' "$report"; then
+if grep -E 'no_print_use_app_logger|prefer_use_text_editing_controller|avoid_untyped_json_decode_cast|avoid_linear_text_scaler_from_scale_one|avoid_unsafe_string_initial|avoid_widget_ref_after_await|dispose_controllers' "$report"; then
   echo "Belong lint failed. Fix the diagnostics above."
   rm -f "$report"
   exit 1

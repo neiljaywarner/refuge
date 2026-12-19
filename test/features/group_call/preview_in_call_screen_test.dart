@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/group_call/data/stream_video_config.dart';
 import 'package:refuge4serverpod/src/features/group_call/domain/preview_in_call.dart';
@@ -63,6 +64,9 @@ void main() {
     expect(find.bySemanticsLabel('Unmute'), findsOneWidget);
     expect(find.bySemanticsLabel('Turn camera on'), findsOneWidget);
     expect(find.bySemanticsLabel('Leave call'), findsOneWidget);
+    final leave = tester.getSemantics(find.bySemanticsLabel('Leave call')).getSemanticsData();
+    expect(leave.hasAction(SemanticsAction.tap), isTrue);
+    expect(leave.hint, 'Leaves this preview call only');
   });
 
   testWidgets('tapping mute and camera updates labels', (tester) async {
@@ -209,6 +213,72 @@ void main() {
     expect(find.byKey(const Key('preview_in_call_screen')), findsNothing);
     expect(find.byKey(const Key('preview_join_call_sheet')), findsNothing);
     expect(find.byKey(const Key('preview_join_call_button')), findsOneWidget);
+  });
+
+  testWidgets('successful join closes the sheet after a delayed onJoin with an in-call binder', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final session = FakePreviewInCallSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PreviewJoinCallEntry(
+            previewEnabled: true,
+            signedIn: true,
+            config: _configured,
+            inCallSessionFor: (_) => PreviewInCallBinding(session: session),
+            onJoin: (_) async {
+              await gate.future;
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('preview_join_call_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('preview_join_call_confirm_button')));
+    await tester.pump();
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsNothing);
+    expect(find.byKey(const Key('preview_in_call_screen')), findsOneWidget);
+  });
+
+  testWidgets('successful join closes the sheet after a delayed onJoin without an in-call binder', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PreviewJoinCallEntry(
+            previewEnabled: true,
+            signedIn: true,
+            config: _configured,
+            onJoin: (_) async {
+              await gate.future;
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('preview_join_call_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('preview_join_call_confirm_button')));
+    await tester.pump();
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsNothing);
+    expect(find.byKey(const Key('preview_in_call_screen')), findsNothing);
   });
 
   testWidgets('a failed in-call binder keeps the join sheet and shows the failure', (tester) async {

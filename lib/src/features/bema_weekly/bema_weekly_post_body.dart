@@ -30,11 +30,13 @@ class BemaWeeklyPostBody extends StatelessWidget {
     final ink = isContrast || dark ? Colors.white : const Color(0xFF14211C);
     final intro = TextStyle(color: ink, fontSize: 16, height: 1.4, fontWeight: FontWeight.w600);
     final prose = Semantics(
+      identifier: 'bema_weekly_post_body',
       container: true,
       // The visible lines say the same words as this label. Exclude them so
       // a screen reader announces the weekly post once.
       excludeSemantics: true,
       label: weeklyDiscussionBody(study),
+      hint: 'This week\'s study notes and discussion questions',
       child: Column(
         crossAxisAlignment: .start,
         children: [

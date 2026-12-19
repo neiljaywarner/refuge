@@ -1,0 +1,43 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box parity (Slice 3): Discussion & Replies sheet. Read-only: never types or submits a reply.
+# Source V1: reflection_card.dart (button text Reply / 1 Reply / N Replies),
+# threaded_discussion_sheet.dart (title, tooltip "Close discussion", input hint).
+name: "parity: open a reflection's Discussion & Replies sheet and close it"
+tags:
+  - parity
+  - replies
+  - black-box
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+- assertVisible:
+    id: "feed_tab"
+
+- scrollUntilVisible:
+    element: ".*(\\d+ Repl(y|ies)|Reply).*"
+    direction: DOWN
+    timeout: 20000
+    visibilityPercentage: 80
+- tapOn: ".*(\\d+ Repl(y|ies)|Reply).*"
+
+- extendedWaitUntil:
+    visible: ".*Discussion & Replies.*"
+    timeout: 15000
+- assertVisible: "Close discussion"
+- assertVisible: ".*Share an unhurried, gentle thought.*"
+- takeScreenshot: screenshots/parity_discussion_replies_sheet
+
+- tapOn: "Close discussion"
+- extendedWaitUntil:
+    notVisible: ".*Discussion & Replies.*"
+    timeout: 10000
+- assertVisible:
+    id: "feed_tab"
+- assertVisible: ".*Vote & Feedback.*"

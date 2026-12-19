@@ -552,8 +552,9 @@ class ReflectionCard extends ConsumerWidget {
         .toList();
     return switch (parts) {
       [] => 'B',
-      [final single] => single[0].toUpperCase(),
-      [final first, ..., final last] => '${first[0]}${last[0]}'.toUpperCase(),
+      [final single] => single.characters.first.toUpperCase(),
+      [final first, ..., final last] =>
+        '${first.characters.first}${last.characters.first}'.toUpperCase(),
     };
   }
 }

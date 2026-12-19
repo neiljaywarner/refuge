@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -22,9 +23,7 @@ void main() {
   testWidgets('turning the preview switch on shows the dialog', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          authBackendTargetProvider.overrideWithValue(BackendTarget.inMemory),
-        ],
+        overrides: [authBackendTargetProvider.overrideWithValue(BackendTarget.inMemory)],
         child: const MaterialApp(home: Scaffold(body: MemberProfileDialog())),
       ),
     );
@@ -47,47 +46,43 @@ void main() {
   });
 
   for (final scale in const [1.0, 1.3, 2.0, 3.0]) {
-    testWidgets(
-      'the preview dialog button stays on screen at text scale $scale',
-      (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(360, 640);
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        await tester.pumpWidget(
-          MaterialApp(
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
-              child: child ?? const SizedBox.shrink(),
-            ),
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => TextButton(
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => ExperimentalPreviewDialog(
-                      entries: experimentalPreviewEntries(videoCalls: true),
-                    ),
+    testWidgets('the preview dialog button stays on screen at text scale $scale', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => ExperimentalPreviewDialog(
+                    entries: experimentalPreviewEntries(videoCalls: true),
                   ),
-                  child: const Text('Open'),
                 ),
+                child: const Text('Open'),
               ),
             ),
           ),
-        );
-        await tester.tap(find.text('Open'));
-        await tester.pumpAndSettle();
-        expect(find.text('Video calls'), findsOneWidget);
-        expect(find.text('Screen share'), findsOneWidget);
-        final button = find.byKey(const Key('experimental_preview_ok'));
-        final rect = tester.getRect(button);
-        expect(rect.height, greaterThanOrEqualTo(48), reason: 'scale $scale');
-        expect(rect.top, greaterThanOrEqualTo(-0.5), reason: 'scale $scale');
-        expect(rect.bottom, lessThanOrEqualTo(640.5), reason: 'scale $scale');
-        expect(tester.takeException(), isNull);
-      },
-    );
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Video calls'), findsOneWidget);
+      expect(find.text('Screen share'), findsOneWidget);
+      final button = find.byKey(const Key('experimental_preview_ok'));
+      final rect = tester.getRect(button);
+      expect(rect.height, greaterThanOrEqualTo(48), reason: 'scale $scale');
+      expect(rect.top, greaterThanOrEqualTo(-0.5), reason: 'scale $scale');
+      expect(rect.bottom, lessThanOrEqualTo(640.5), reason: 'scale $scale');
+      expect(tester.takeException(), isNull);
+    });
   }
 
   // The committed PNG is the Linux CI golden (ubuntu-latest). macOS font
@@ -102,18 +97,18 @@ void main() {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Roboto'),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: const TextScaler.linear(3)),
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(3)),
           child: child ?? const SizedBox.shrink(),
         ),
         home: const Scaffold(body: SizedBox.shrink()),
       ),
     );
     final context = tester.element(find.byType(Scaffold));
-    showDialog<void>(
-      context: context,
-      builder: (_) => ExperimentalPreviewDialog(
-        entries: experimentalPreviewEntries(videoCalls: true),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) =>
+            ExperimentalPreviewDialog(entries: experimentalPreviewEntries(videoCalls: true)),
       ),
     );
     await tester.pumpAndSettle();

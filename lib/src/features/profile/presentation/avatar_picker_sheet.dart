@@ -96,6 +96,7 @@ class _AvatarPickerSheetState extends ConsumerState<AvatarPickerSheet> {
         filename: 'avatar_${DateTime.now().millisecondsSinceEpoch}.png',
       );
 
+      if (!mounted) return;
       ref.read(memberProfileProvider.notifier).setAvatarUrl(downloadUrl);
 
       if (!mounted) return;

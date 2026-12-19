@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -45,6 +47,7 @@ import 'features/profile/domain/member_profile.dart';
 import 'features/profile/presentation/belong_members_directory_view.dart';
 import 'features/profile/presentation/member_profile_sheet.dart';
 import 'features/reflections/data/appwrite_post_repository.dart';
+import 'features/events/presentation/actually_autistic_events_view.dart';
 import 'features/reflections/data/post_repository.dart';
 import 'features/reflections/domain/feed_sort_option.dart';
 import 'features/reflections/domain/feed_sort_service.dart';
@@ -235,7 +238,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes);
+        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 
@@ -295,7 +298,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
           : content.length <= 280
           ? 2
           : 3;
-      analytics.logReflectionPublished(tag: toneTag, lengthBucket: lengthBucket);
+      unawaited(analytics.logReflectionPublished(tag: toneTag, lengthBucket: lengthBucket));
+      if (!context.mounted) return status;
       try {
         await ref
             .read(memberNotificationStoreProvider)
@@ -338,6 +342,11 @@ class RefugeHomeScreen extends HookConsumerWidget {
       if (homeSubView.value == BelongHomeSubView.comingSoonItem &&
           activeComingSoonItem.value != null) {
         final item = activeComingSoonItem.value!;
+        if (item.slug == 'actually_autistic_events') {
+          return ActuallyAutisticEventsView(
+            onBackToSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
+          );
+        }
         return ComingSoonView(
           title: item.title,
           emoji: item.emoji,
@@ -687,7 +696,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   orElse: () => null,
                 );
                 if (context.mounted && post != null) {
-                  ThreadedDiscussionSheet.show(context, post: post);
+                  unawaited(ThreadedDiscussionSheet.show(context, post: post));
                 }
               }
             },
@@ -1383,7 +1392,7 @@ class _BelongSubHeaderBar extends StatelessWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes);
+        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 

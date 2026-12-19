@@ -99,11 +99,7 @@ class BelongMessagesView extends HookConsumerWidget {
       return null;
     }, [mailbox]);
     final activeThread = useState<MessageThread?>(
-      eligibleThreadForBrand(
-        threads: baseThreads,
-        id: initialActiveThreadId,
-        bema: brand.isBema,
-      ),
+      eligibleThreadForBrand(threads: baseThreads, id: initialActiveThreadId, bema: brand.isBema),
     );
 
     useEffect(() {
@@ -244,6 +240,7 @@ class BelongMessagesView extends HookConsumerWidget {
               threads.value = updated;
               activeThread.value = result.thread;
               if (user != null && result.outcome == DirectMessageSendOutcome.delivered) {
+                if (!context.mounted) return result.outcome;
                 await ref
                     .read(belongNotificationsProvider.notifier)
                     .syncDirectMessageNotifications(mailbox, user.uid);
