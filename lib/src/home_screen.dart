@@ -1284,7 +1284,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
                               signedIn: profile.isSignedIn,
                               config: StreamVideoConfig.fromDefines(),
                               hideWhenUnconfigured: true,
-                              initialPreviewLink: Uri.base.toString(),
+                              compact: true,
+                              initialCallId: previewCallIdFromLink(Uri.base.toString()),
                               onJoin: (request) => openGroupCallLobby(
                                 context: context,
                                 displayName: profile.displayName,

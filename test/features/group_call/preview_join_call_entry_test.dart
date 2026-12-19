@@ -43,6 +43,11 @@ void main() {
     expect(calm.startCameraOff, isTrue);
   });
 
+  test('malformed preview links fall back to the default room', () {
+    expect(previewCallIdFromLink('https://preview.example/?call=%FF'), 'monthly');
+    expect(previewCallIdFromLink('https://preview.example/?call=monthly'), 'monthly');
+  });
+
   testWidgets('entry is visible when preview flag and config are present, muted and camera off', (
     tester,
   ) async {
@@ -184,5 +189,60 @@ void main() {
     expect(opened!.callId, 'monthly');
     expect(opened!.startMuted, isTrue);
     expect(opened!.startCameraOff, isTrue);
+  });
+
+  testWidgets('compact home entry does not paint a pasted page URL', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        PreviewJoinCallEntry(
+          previewEnabled: true,
+          signedIn: true,
+          config: _configured,
+          compact: true,
+          initialCallId: 'monthly',
+          onJoin: (_) async {},
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('preview_join_call_button')), findsOneWidget);
+    expect(find.byKey(const Key('preview_join_call_link_field')), findsNothing);
+    expect(find.textContaining('invite='), findsNothing);
+    expect(find.textContaining('https://'), findsNothing);
+  });
+
+  testWidgets('join sheet stays reachable at large text scales', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(3)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: PreviewJoinCallEntry(
+            previewEnabled: true,
+            signedIn: true,
+            config: _configured,
+            compact: true,
+            onJoin: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    final join = find.byKey(const Key('preview_join_call_button'));
+    await tester.ensureVisible(join);
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+
+    final confirm = find.byKey(const Key('preview_join_call_confirm_button'));
+    await tester.ensureVisible(confirm);
+    expect(confirm, findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsWidgets);
   });
 }

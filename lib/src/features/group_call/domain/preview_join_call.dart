@@ -47,12 +47,19 @@ PreviewJoinCallSurface previewJoinCallSurface({
 }
 
 /// Call name from a pasted preview link, a `?call=` address, or a short name.
+///
+/// Malformed percent-escapes fall back to the default room. This helper never
+/// throws and never returns query tokens from the pasted address.
 String previewCallIdFromLink(String raw) {
-  final trimmed = raw.trim();
-  if (trimmed.isEmpty) return GroupCallRoom.defaultId;
-  final uri = Uri.tryParse(trimmed);
-  if (uri != null && (uri.hasScheme || trimmed.contains('?'))) {
-    return groupCallIdFromLocation(uri);
+  try {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return GroupCallRoom.defaultId;
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null && (uri.hasScheme || trimmed.contains('?'))) {
+      return groupCallIdFromLocation(uri);
+    }
+    return GroupCallRoom.tryParse(trimmed)?.id ?? GroupCallRoom.defaultId;
+  } on FormatException {
+    return GroupCallRoom.defaultId;
   }
-  return GroupCallRoom.tryParse(trimmed)?.id ?? GroupCallRoom.defaultId;
 }
