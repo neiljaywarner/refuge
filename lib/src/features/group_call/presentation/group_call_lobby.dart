@@ -50,6 +50,7 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
   late final TextEditingController _name = TextEditingController(text: widget.initialCallId);
   StreamTokenClient? _active;
   bool _busy = false;
+  bool _joining = false;
   bool _handedOff = false;
   String? _message;
   final List<_GuestLink> _links = [];
@@ -84,6 +85,7 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
     _handedOff = false;
     setState(() {
       _busy = true;
+      _joining = true;
       _message = null;
     });
     try {
@@ -106,7 +108,12 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
     } finally {
       if (!_handedOff) client.close();
       if (identical(_active, client)) _active = null;
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _joining = false;
+        });
+      }
     }
   }
 
@@ -287,74 +294,111 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
         ),
       ],
     ];
-    return Scaffold(
-      appBar: AppBar(title: Text(bema ? 'Weekly call' : 'Group call')),
-      body: SafeArea(
-        child: ListView(
-          padding: const .all(24),
-          children: [
-            if (bema) ...[
-              Text(
-                'Sunday discussion, about an hour. You join with mic and camera off.',
-                key: const Key('bema_call_welcome'),
-                style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, height: 1.35),
-              ),
-              const SizedBox(height: 24),
-            ] else ...[
-              Text(
-                'You join with your microphone and camera off. '
-                'Turn them on when you are ready.',
-                style: theme.textTheme.bodyLarge,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'This preview is for a small group, about an hour. '
-                'There is no 40-minute cutoff. '
-                'A signed-in host can end the call or remove someone. '
-                'A guest cannot. Leave only steps you out.',
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                key: const Key('group_call_name_field'),
-                controller: _name,
-                enabled: !_busy,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(
-                  labelText: 'Call name',
-                  helperText: 'Share the same name, or open the preview link with ?call=name',
-                ),
-                onSubmitted: (_) => _join(),
-              ),
-              const SizedBox(height: 20),
-            ],
-            AsyncActionButton(
-              key: const Key('group_call_confirm_join_button'),
-              busyLabel: 'Joining call',
-              isBusy: _busy,
-              style: bema
-                  ? FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(56),
-                      textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                    )
-                  : null,
-              onPressed: _busy ? null : _join,
-              child: Text(bema ? 'Join' : 'Join call'),
+    return Semantics(
+      identifier: 'group_call_lobby',
+      label: bema ? 'Weekly call' : 'Group call',
+      hint: 'Pre-join lobby. Leave without tapping Join call.',
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(bema ? 'Weekly call' : 'Group call'),
+          leading: Semantics(
+            identifier: 'group_call_lobby_back_button',
+            button: true,
+            label: 'Back',
+            hint: 'Leaves the lobby without joining a live call',
+            child: IconButton(
+              key: const Key('group_call_lobby_back_button'),
+              tooltip: 'Back',
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(context).maybePop(),
             ),
-            if (_message != null) ...[
-              const SizedBox(height: 16),
-              Text(_message!, style: theme.textTheme.bodyMedium),
+          ),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const .all(24),
+            children: [
+              if (bema) ...[
+                Semantics(
+                  identifier: 'bema_call_welcome',
+                  child: Text(
+                    'Sunday discussion, about an hour. You join with mic and camera off.',
+                    key: const Key('bema_call_welcome'),
+                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, height: 1.35),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ] else ...[
+                Text(
+                  'You join with your microphone and camera off. '
+                  'Turn them on when you are ready.',
+                  style: theme.textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'This preview is for a small group, about an hour. '
+                  'There is no 40-minute cutoff. '
+                  'A signed-in host can end the call or remove someone. '
+                  'A guest cannot. Leave only steps you out.',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 20),
+                Semantics(
+                  identifier: 'group_call_name_field',
+                  textField: true,
+                  label: 'Call name',
+                  hint: 'Share the same name, or open the preview link with ?call=name',
+                  child: TextField(
+                    key: const Key('group_call_name_field'),
+                    controller: _name,
+                    enabled: !_busy,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(
+                      labelText: 'Call name',
+                      helperText: 'Share the same name, or open the preview link with ?call=name',
+                    ),
+                    onSubmitted: (_) => _join(),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+              Semantics(
+                identifier: 'group_call_confirm_join_button',
+                button: true,
+                label: bema ? 'Join' : 'Join call',
+                hint: 'Starts the call. Parity flows leave with Back instead.',
+                child: Tooltip(
+                  message: bema ? 'Join' : 'Join call',
+                  child: AsyncActionButton(
+                    key: const Key('group_call_confirm_join_button'),
+                    busyLabel: 'Joining call',
+                    isBusy: _joining,
+                    style: bema
+                        ? FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(56),
+                            textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                          )
+                        : null,
+                    onPressed: _busy ? null : _join,
+                    child: Text(bema ? 'Join' : 'Join call'),
+                  ),
+                ),
+              ),
+              if (_message != null) ...[
+                const SizedBox(height: 16),
+                Text(_message!, style: theme.textTheme.bodyMedium),
+              ],
+              const SizedBox(height: 28),
+              if (bema)
+                ExpansionTile(
+                  key: const Key('bema_call_host_options'),
+                  title: const Text('Host options'),
+                  children: hostNotes,
+                )
+              else
+                ...hostNotes,
             ],
-            const SizedBox(height: 28),
-            if (bema)
-              ExpansionTile(
-                key: const Key('bema_call_host_options'),
-                title: const Text('Host options'),
-                children: hostNotes,
-              )
-            else
-              ...hostNotes,
-          ],
+          ),
         ),
       ),
     );

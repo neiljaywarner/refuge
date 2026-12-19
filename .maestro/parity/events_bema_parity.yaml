@@ -1,0 +1,101 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box Events and Bema weekly parity (Slice 5).
+# Opens Actually Autistic Events, verifies accessible cards and local RSVP,
+# then Weekly Study / Bema gathering surfaces, and returns to the feed.
+# Does not join a live call.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+name: "Events, Bema weekly, and safe RSVP/join surfaces (parity)"
+tags:
+  - parity
+  - events
+  - bema
+  - black-box
+---
+- launchApp:
+    clearState: false
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+- assertVisible:
+    id: "feed_tab"
+
+- tapOn:
+    id: "spaces_tab"
+- scrollUntilVisible:
+    element:
+      id: "space_tile_actually_autistic_events"
+    direction: DOWN
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "space_tile_actually_autistic_events"
+    timeout: 15000
+- tapOn:
+    id: "space_tile_actually_autistic_events"
+- extendedWaitUntil:
+    visible:
+      id: "actually_autistic_events_view"
+    timeout: 15000
+- assertVisible: ".*Coming Soon.*"
+- assertVisible: ".*Actually Autistic Weekly Online Fellowship.*"
+- assertVisible:
+    id: "event_card_event-weekly-online"
+- tapOn:
+    id: "event_open_event-weekly-online"
+- extendedWaitUntil:
+    visible:
+      id: "event_detail_event-weekly-online"
+    timeout: 10000
+- assertVisible: ".*Quiet room available.*"
+- tapOn:
+    id: "event_rsvp_event-weekly-online"
+- extendedWaitUntil:
+    visible: ".*Cancel RSVP.*"
+    timeout: 10000
+- tapOn:
+    id: "event_rsvp_event-weekly-online"
+- extendedWaitUntil:
+    visible: ".*RSVP.*"
+    timeout: 10000
+- assertNotVisible: ".*Cancel RSVP.*"
+- tapOn:
+    id: "event_detail_back_button"
+- tapOn:
+    id: "events_back_button"
+- scrollUntilVisible:
+    element:
+      id: "space_tile_study"
+    direction: UP
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "space_tile_study"
+    timeout: 15000
+- tapOn:
+    id: "space_tile_study"
+- extendedWaitUntil:
+    visible: ".*Weekly Study.*"
+    timeout: 15000
+
+- runFlow:
+    when:
+      visible:
+        id: "bema_this_week_card"
+    commands:
+      - assertVisible:
+          id: "bema_weekly_join_call"
+      - assertVisible: ".*Join the weekly call.*"
+
+- tapOn:
+    id: "feed_tab"
+- tapOn:
+    id: "bottom_nav_tab_home"
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 15000
+- assertVisible:
+    id: "feed_tab"

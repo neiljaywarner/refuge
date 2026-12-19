@@ -1,0 +1,92 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box group call pre-join parity (Slice 5).
+# Opens the join entry when the preview build shows it, verifies muted/camera-off
+# pre-join copy, then cancels or leaves. Never taps Join call confirm and never
+# starts a live production call.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+name: "Group call entry, pre-join preview, and cancel (parity)"
+tags:
+  - parity
+  - group-call
+  - black-box
+---
+- launchApp:
+    clearState: false
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+- assertVisible:
+    id: "feed_tab"
+
+- runFlow:
+    when:
+      visible:
+        id: "preview_join_call_button"
+    commands:
+      - tapOn:
+          id: "preview_join_call_button"
+      - extendedWaitUntil:
+          visible:
+            id: "preview_join_call_sheet"
+          timeout: 15000
+      - assertVisible:
+          id: "preview_join_call_muted_status"
+      - assertVisible:
+          id: "preview_join_call_camera_status"
+      - assertVisible: ".*Microphone off.*"
+      - assertVisible: ".*Camera off.*"
+      - tapOn:
+          id: "preview_join_call_cancel_button"
+      - extendedWaitUntil:
+          notVisible:
+            id: "preview_join_call_sheet"
+          timeout: 10000
+
+- runFlow:
+    when:
+      visible:
+        id: "group_call_join_button"
+    commands:
+      - tapOn:
+          id: "group_call_join_button"
+      - extendedWaitUntil:
+          visible:
+            id: "group_call_lobby"
+          timeout: 15000
+      - assertVisible: ".*microphone and camera off.*"
+      - tapOn:
+          id: "group_call_lobby_back_button"
+      - extendedWaitUntil:
+          visible:
+            id: "feed_tab"
+          timeout: 15000
+
+- runFlow:
+    when:
+      visible:
+        id: "bema_weekly_join_call"
+    commands:
+      - tapOn:
+          id: "bema_weekly_join_call"
+      - extendedWaitUntil:
+          visible:
+            id: "group_call_lobby"
+          timeout: 15000
+      - tapOn:
+          id: "group_call_lobby_back_button"
+
+- assertNotVisible:
+    id: "group_call_leave_button"
+- tapOn:
+    id: "bottom_nav_tab_home"
+- tapOn:
+    id: "feed_tab"
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 15000
+- assertVisible:
+    id: "feed_tab"

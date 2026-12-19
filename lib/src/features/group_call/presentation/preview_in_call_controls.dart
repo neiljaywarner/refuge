@@ -68,17 +68,23 @@ class PreviewInCallControls extends StatelessWidget {
                   onPressed: enabled ? () => _endForEveryone(context) : null,
                 ),
               ],
-              AsyncActionButton(
-                key: const Key('preview_in_call_leave_button'),
-                busyLabel: 'Leaving call',
-                isBusy: controller.isLeaving,
-                onPressed: controller.hasLeft ? null : controller.leave,
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  foregroundColor: Colors.white,
+              MergeSemantics(
+                child: Semantics(
+                  identifier: 'preview_in_call_leave_button',
+                  hint: 'Leaves this preview call only',
+                  child: AsyncActionButton(
+                    key: const Key('preview_in_call_leave_button'),
+                    busyLabel: 'Leaving call',
+                    isBusy: controller.isLeaving,
+                    onPressed: controller.hasLeft ? null : controller.leave,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.call_end_rounded),
+                    child: const Text('Leave call'),
+                  ),
                 ),
-                icon: const Icon(Icons.call_end_rounded),
-                child: const Text('Leave call'),
               ),
             ],
           ),
@@ -186,6 +192,20 @@ class _LabeledCallButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) =>
-      FilledButton.tonalIcon(onPressed: onPressed, icon: Icon(icon), label: Text(label));
+  Widget build(BuildContext context) {
+    final identifier = switch (key) {
+      ValueKey<String>(:final value) => value,
+      _ => label,
+    };
+    return MergeSemantics(
+      child: Semantics(
+        identifier: identifier,
+        hint: 'Preview call control. Parity flows leave without staying in a live call.',
+        child: Tooltip(
+          message: label,
+          child: FilledButton.tonalIcon(onPressed: onPressed, icon: Icon(icon), label: Text(label)),
+        ),
+      ),
+    );
+  }
 }

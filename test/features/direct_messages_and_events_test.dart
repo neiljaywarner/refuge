@@ -99,16 +99,15 @@ void main() {
   );
 
   patrolWidgetTest(
-    'BDD (patrol_finders): Actually Autistic Events shows Coming Soon placeholder (#689)',
+    'BDD (patrol_finders): Actually Autistic Events shows sample cards and local RSVP',
     ($) async {
       await $.pumpWidgetAndSettle(const MaterialApp(home: ActuallyAutisticEventsView()));
 
       expect($('Actually Autistic Events'), findsWidgets);
       expect($('Coming Soon'), findsOneWidget);
       expect($('Upcoming sensory-friendly meetups & gatherings'), findsOneWidget);
-      expect($('Tracked on GitHub Roadmap • Issue #28'), findsOneWidget);
-      expect($('Actually Autistic Weekly Online Fellowship'), findsNothing);
-      expect($(const Key('rsvp-button-event-weekly-online')), findsNothing);
+      expect($('Actually Autistic Weekly Online Fellowship'), findsOneWidget);
+      expect($(const Key('rsvp-button-event-weekly-online')), findsOneWidget);
     },
   );
 
