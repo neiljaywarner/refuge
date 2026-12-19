@@ -23,7 +23,8 @@ tags:
 - tapOn:
     id: "fm_tab"
     optional: true
-- tapOn: ".*FM.*"
+- tapOn:
+    text: ".*FM.*"
     optional: true
 
 - extendedWaitUntil:
@@ -34,7 +35,8 @@ tags:
 - tapOn:
     id: "edit_avatar_button"
     optional: true
-- tapOn: ".*Edit.*avatar.*|.*Change.*avatar.*"
+- tapOn:
+    text: ".*Edit.*avatar.*|.*Change.*avatar.*"
     optional: true
 
 - extendedWaitUntil:

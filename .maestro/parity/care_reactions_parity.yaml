@@ -1,0 +1,43 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box parity (Slice 3): care reaction chips and Care Affirmations (who reacted).
+# Read-only: LONG-press Praying. A plain tap would add/remove a reaction.
+# Source V1: reflection_card.dart (chips "<count> Praying" / "<count> Support"),
+# reaction_details_sheet.dart (title "Care Affirmations", close tooltip "Close").
+name: "parity: care reactions, long-press Praying to see who reacted"
+tags:
+  - parity
+  - reactions
+  - black-box
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+- assertVisible:
+    id: "feed_tab"
+
+- scrollUntilVisible:
+    element: ".*\\d+ Praying.*"
+    direction: DOWN
+    timeout: 20000
+    visibilityPercentage: 80
+- assertVisible: ".*\\d+ Support.*"
+
+- longPressOn: ".*\\d+ Praying.*"
+- extendedWaitUntil:
+    visible: ".*Care Affirmations.*"
+    timeout: 15000
+- assertVisible: ".*Praying.*"
+- takeScreenshot: screenshots/parity_care_affirmations_sheet
+
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "^Care Affirmations$"
+    timeout: 10000
+- assertVisible:
+    id: "feed_tab"
