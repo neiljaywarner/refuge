@@ -13,6 +13,7 @@ class SignInRecoveryPanel extends StatelessWidget {
     required this.canUseAppWhileWaiting,
     this.onForgotPassword,
     this.showForgotPasswordButton = true,
+    this.forgotPasswordHelp = VerifyEmailCopy.forgotPasswordHelp,
   });
 
   /// True when this flavor lets an unverified member into Home.
@@ -27,6 +28,12 @@ class SignInRecoveryPanel extends StatelessWidget {
   /// passes false because that form already has its own link. The offline
   /// wall has no form, so it keeps this button.
   final bool showForgotPasswordButton;
+
+  /// Plain sentence under the forgot-password control.
+  ///
+  /// Belong keeps [VerifyEmailCopy.forgotPasswordHelp]. The BEMA wall passes
+  /// [VerifyEmailCopy.bemaForgotPasswordHelp].
+  final String forgotPasswordHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -46,11 +53,11 @@ class SignInRecoveryPanel extends StatelessWidget {
             ),
           Semantics(
             identifier: 'sign_in_forgot_password_help',
-            label: VerifyEmailCopy.forgotPasswordHelp,
+            label: forgotPasswordHelp,
             container: true,
             excludeSemantics: true,
             child: Text(
-              VerifyEmailCopy.forgotPasswordHelp,
+              forgotPasswordHelp,
               key: const Key('sign_in_forgot_password_help'),
               textAlign: TextAlign.center,
               style: style,

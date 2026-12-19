@@ -58,6 +58,10 @@ void main() {
     );
     expect(find.byKey(const Key('sign_in_forgot_password')), findsNothing);
     expect(find.byKey(const Key('sign_in_forgot_password_help')), findsOneWidget);
+    expect(
+      find.text('We email a BEMA Discussion Group link to choose a new password.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('bema sign-in does not say Belong and keeps the offline password button', (
