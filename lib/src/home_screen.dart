@@ -25,9 +25,12 @@ import 'features/branding/presentation/brand_config_provider.dart';
 import 'features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
 import 'features/feedback/presentation/feedback_drawing_canvas.dart';
 import 'features/group_call/data/belong_qa_stream_environment.dart';
+import 'features/group_call/data/stream_video_config.dart';
 import 'features/group_call/data/stream_video_preview_config.dart';
 import 'features/group_call/domain/group_call_room.dart';
+import 'features/group_call/domain/preview_join_call.dart';
 import 'features/group_call/presentation/group_call_preview_banner.dart';
+import 'features/group_call/presentation/preview_join_call_entry.dart';
 import 'features/fellowship_spaces/domain/fellowship_space.dart';
 import 'features/fellowship_spaces/presentation/belong_spaces_directory_view.dart';
 import 'features/messages/presentation/belong_messages_view.dart';
@@ -65,8 +68,7 @@ String homeSpaceTitle(CommunityBrandConfig brand, String slug) =>
     brand.isBema ? bemaSpaceTitle(slug) : getBelongSpaceInfo(slug).title;
 
 /// First room shown on launch, and the room Back returns to.
-String defaultHomeSpace(CommunityBrandConfig brand) =>
-    brand.isBema ? 'study' : 'prayer';
+String defaultHomeSpace(CommunityBrandConfig brand) => brand.isBema ? 'study' : 'prayer';
 
 /// Public BEMA rooms hide older or off-brand rows. Saved for Later keeps
 /// every private bookmark, including posts from other rooms or earlier dates.
@@ -1266,7 +1268,34 @@ class RefugeHomeScreen extends HookConsumerWidget {
                       child: Column(
                         children: [
                           const UnverifiedEmailBanner(),
-                          if (groupCallEntryVisible(
+                          if (previewJoinCallSurface(
+                                previewEnabled:
+                                    streamVideoPreviewEnabled &&
+                                    ref.watch(previewFeaturesEnabledProvider),
+                                signedIn: profile.isSignedIn,
+                                config: StreamVideoConfig.fromDefines(),
+                                hideWhenUnconfigured: true,
+                              ) ==
+                              PreviewJoinCallSurface.ready)
+                            PreviewJoinCallEntry(
+                              previewEnabled:
+                                  streamVideoPreviewEnabled &&
+                                  ref.watch(previewFeaturesEnabledProvider),
+                              signedIn: profile.isSignedIn,
+                              config: StreamVideoConfig.fromDefines(),
+                              hideWhenUnconfigured: true,
+                              initialPreviewLink: Uri.base.toString(),
+                              onJoin: (request) => openGroupCallLobby(
+                                context: context,
+                                displayName: profile.displayName,
+                                initialCallId: request.callId,
+                                shareOrigin: belongStreamGroupCallShareOrigin(
+                                  flavor: ref.watch(appFlavorProvider),
+                                  pageLocation: Uri.base,
+                                ),
+                              ),
+                            )
+                          else if (groupCallEntryVisible(
                             compileTimePreview: streamVideoPreviewEnabled,
                             previewFeaturesEnabled: ref.watch(previewFeaturesEnabledProvider),
                             signedIn: profile.isSignedIn,
@@ -1503,17 +1532,16 @@ Widget _webSemanticsTarget({
   required VoidCallback onTap,
   bool selected = false,
   required Widget child,
-}) =>
-    Semantics(
-      label: label,
-      identifier: identifier,
-      button: true,
-      selected: selected,
-      container: true,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: child,
-    );
+}) => Semantics(
+  label: label,
+  identifier: identifier,
+  button: true,
+  selected: selected,
+  container: true,
+  excludeSemantics: true,
+  onTap: onTap,
+  child: child,
+);
 
 /// Short accessible name for [mode]. Menu items and the calm-tech status
 /// use the same words so Maestro can assert the theme that was just chosen.
