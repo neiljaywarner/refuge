@@ -108,6 +108,11 @@ tags:
     visible:
       id: "about_belong_dialog"
     timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "about_sensory_theme_sage"
+    direction: DOWN
+    timeout: 15000
 - tapOn:
     id: "about_sensory_theme_sage"
 - tapOn:

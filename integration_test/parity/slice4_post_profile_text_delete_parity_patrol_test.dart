@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
@@ -24,6 +25,11 @@ void main() {
     await $.pumpAndSettle();
     await $.tester.enterText(find.byKey(const Key('reflection_composer_input')), _parityReflection);
     await $.pumpAndSettle();
+    // On a Pixel the IME covers Publish. Dismiss it, then scroll the button
+    // into the hit-testable area before tapping.
+    await _dismissIme($);
+    await $.tester.ensureVisible(find.bySemanticsIdentifier('publish_reflection_button'));
+    await $.pumpAndSettle();
     await $(find.bySemanticsIdentifier('publish_reflection_button')).tap();
     await $.pumpAndSettle();
 
@@ -46,7 +52,13 @@ void main() {
   });
 
   patrolTest('parity: profile edit fields and avatar picker cancel', ($) async {
-    await pumpDevReadOnlyHome($);
+    // Guest home shows Sign In, not the avatar. Use the same signed-in
+    // override as the delete-account cancel test so the avatar is present
+    // without opening the sign-in wall.
+    await pumpDevReadOnlyHome(
+      $,
+      extraOverrides: [memberProfileProvider.overrideWith(_SignedInParityProfile.new)],
+    );
 
     await $(find.bySemanticsIdentifier('profile_avatar_button')).tap();
     await $.pumpAndSettle();
@@ -103,6 +115,9 @@ void main() {
     await $.pumpAndSettle();
     await $(find.bySemanticsIdentifier('banner_learn_more_button')).tap();
     await $.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('about_belong_dialog'), findsOneWidget);
+    await $.tester.ensureVisible(find.bySemanticsIdentifier('about_sensory_theme_sage'));
+    await $.pumpAndSettle();
     await $(find.bySemanticsIdentifier('about_sensory_theme_sage')).tap();
     await $.pumpAndSettle();
 
@@ -120,9 +135,17 @@ void main() {
     await $(find.bySemanticsIdentifier('sensory_font_scale_standard')).tap();
     await $.pumpAndSettle();
 
-    expect(find.bySemanticsIdentifier('about_belong_info_button'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
-    expect($('Vote & Feedback'), findsOneWidget);
+    // Standard keeps the operating-system text scale. When the large-font
+    // layout remains, feed_tab lives only in the closed drawer.
+    if (find.bySemanticsIdentifier('large_font_open_drawer_button').evaluate().isNotEmpty) {
+      await $(find.bySemanticsIdentifier('large_font_open_drawer_button')).tap();
+      await $.pumpAndSettle();
+      expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
+    } else {
+      expect(find.bySemanticsIdentifier('about_belong_info_button'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
+      expect($('Vote & Feedback'), findsOneWidget);
+    }
   });
 
   patrolTest('parity: delete account confirmation cancel and return', ($) async {
@@ -175,6 +198,12 @@ class _SignedInParityProfile extends MemberProfileNotifier {
 }
 
 Finder _parityDeleteButton() => find.bySemanticsLabel('Delete my reflection: $_parityReflection');
+
+Future<void> _dismissIme(PatrolIntegrationTester $) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+  await $.pump();
+}
 
 Future<void> _deleteParityReflectionIfPresent(PatrolIntegrationTester $) async {
   if ($(_parityReflection).evaluate().isEmpty) return;

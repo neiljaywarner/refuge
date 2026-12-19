@@ -18,6 +18,11 @@ appId: com.belongonthespectrum.refuge.dev
           visible: ".*(Save & Enter Belong|This space|Vote & Feedback).*"
           timeout: 60000
 
+# Google Password Manager can cover Welcome after a physical-device sign-in.
+- tapOn:
+    text: "Not now"
+    optional: true
+
 - runFlow:
     when:
       visible: "Save & Enter Belong"
