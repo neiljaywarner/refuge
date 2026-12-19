@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/presentation/async_action_button.dart';
 import '../data/stream_video_config.dart';
 import '../domain/group_call_room.dart';
+import '../domain/preview_in_call.dart';
 import '../domain/preview_join_call.dart';
+import 'preview_in_call_screen.dart';
 
 typedef PreviewJoinCallAction = Future<void> Function(PreviewJoinRequest request);
 
@@ -29,6 +31,7 @@ class PreviewJoinCallEntry extends StatelessWidget {
     this.initialCallId = GroupCallRoom.defaultId,
     this.hideWhenUnconfigured = false,
     this.compact = false,
+    this.inCallSessionFor,
   });
 
   final bool previewEnabled;
@@ -50,6 +53,11 @@ class PreviewJoinCallEntry extends StatelessWidget {
   /// When true, home shows a short banner. Link input stays on the sheet.
   final bool compact;
 
+  /// When set, a successful join opens the in-call screen with the binding for
+  /// that join request. Tests inject a fake so join never needs a live Stream
+  /// SDK call.
+  final PreviewInCallBinder? inCallSessionFor;
+
   @override
   Widget build(BuildContext context) {
     final surface = previewJoinCallSurface(
@@ -67,6 +75,7 @@ class PreviewJoinCallEntry extends StatelessWidget {
         initialPreviewLink: initialPreviewLink,
         initialCallId: initialCallId,
         compact: compact,
+        inCallSessionFor: inCallSessionFor,
       ),
     };
   }
@@ -96,6 +105,7 @@ class _PreviewJoinCallReady extends StatefulWidget {
     required this.initialCallId,
     required this.compact,
     this.onOpenPreviewLink,
+    this.inCallSessionFor,
   });
 
   final PreviewJoinCallAction onJoin;
@@ -103,6 +113,7 @@ class _PreviewJoinCallReady extends StatefulWidget {
   final String initialPreviewLink;
   final String initialCallId;
   final bool compact;
+  final PreviewInCallBinder? inCallSessionFor;
 
   @override
   State<_PreviewJoinCallReady> createState() => _PreviewJoinCallReadyState();
@@ -124,6 +135,7 @@ class _PreviewJoinCallReadyState extends State<_PreviewJoinCallReady> {
       onJoin: widget.onJoin,
       previewLink: link.isEmpty ? null : link,
       initialCallId: widget.initialCallId,
+      inCallSessionFor: widget.inCallSessionFor,
     );
   }
 
@@ -223,12 +235,17 @@ Future<void> showPreviewJoinCallSheet({
   required PreviewJoinCallAction onJoin,
   String? previewLink,
   String initialCallId = GroupCallRoom.defaultId,
+  PreviewInCallBinder? inCallSessionFor,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (context) =>
-      PreviewJoinCallSheet(onJoin: onJoin, previewLink: previewLink, initialCallId: initialCallId),
+  builder: (context) => PreviewJoinCallSheet(
+    onJoin: onJoin,
+    previewLink: previewLink,
+    initialCallId: initialCallId,
+    inCallSessionFor: inCallSessionFor,
+  ),
 );
 
 class PreviewJoinCallSheet extends StatefulWidget {
@@ -237,11 +254,13 @@ class PreviewJoinCallSheet extends StatefulWidget {
     required this.onJoin,
     this.previewLink,
     this.initialCallId = GroupCallRoom.defaultId,
+    this.inCallSessionFor,
   });
 
   final PreviewJoinCallAction onJoin;
   final String? previewLink;
   final String initialCallId;
+  final PreviewInCallBinder? inCallSessionFor;
 
   @override
   State<PreviewJoinCallSheet> createState() => _PreviewJoinCallSheetState();
@@ -268,8 +287,21 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
   Future<void> _join() async {
     setState(() => _message = null);
     try {
-      await widget.onJoin(_request);
-      if (mounted) Navigator.of(context).maybePop();
+      final request = _request;
+      await widget.onJoin(request);
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      final binder = widget.inCallSessionFor;
+      final binding = binder?.call(request);
+      final dismissed = await navigator.maybePop();
+      if (!dismissed || binding == null || !navigator.mounted) return;
+      await openPreviewInCallScreen(
+        context: navigator.context,
+        session: binding.session,
+        isHost: binding.isHost,
+        request: request,
+        participants: binding.participants,
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _message = previewJoinCallFailureMessage);
