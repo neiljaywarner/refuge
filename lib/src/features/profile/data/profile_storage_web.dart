@@ -14,7 +14,10 @@ class WebProfileStorage implements BaseProfileStorage {
     try {
       final raw = html.window.localStorage[_key];
       if (raw != null && raw.isNotEmpty) {
-        return jsonDecode(raw) as Map<String, dynamic>?;
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) return decoded;
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+        return null;
       }
     } catch (_) {}
     return null;

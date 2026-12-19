@@ -90,8 +90,8 @@ class _ReactionDetailsSheetState extends State<ReactionDetailsSheet> {
   String _extractInitials(String name) {
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty || parts[0].isEmpty) return '?';
-    if (parts.length == 1) return parts[0][0].toUpperCase();
-    return (parts[0][0] + parts.last[0]).toUpperCase();
+    if (parts.length == 1) return parts[0].characters.first.toUpperCase();
+    return '${parts[0].characters.first}${parts.last.characters.first}'.toUpperCase();
   }
 
   @override

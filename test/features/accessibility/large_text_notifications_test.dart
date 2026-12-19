@@ -51,10 +51,7 @@ Future<void> _pumpNotifications(
       key: UniqueKey(),
       overrides: [
         belongNotificationsProvider.overrideWith(
-          () => BelongNotificationsNotifier(
-            initialList: notices,
-            badgeService: _QuietBadge(),
-          ),
+          () => BelongNotificationsNotifier(initialList: notices, badgeService: _QuietBadge()),
         ),
       ],
       child: MaterialApp(
@@ -101,29 +98,18 @@ void _expectFilterChipsOnFirstFrame(WidgetTester tester) {
       lessThanOrEqualTo(view.height + 0.5),
       reason: '$keyName is below the first frame ($rect)',
     );
-    expect(
-      finder.hitTestable(),
-      findsOneWidget,
-      reason: '$keyName is not hittable',
-    );
+    expect(finder.hitTestable(), findsOneWidget, reason: '$keyName is not hittable');
   }
 }
 
 /// The app bar paints the whole word. DefaultTextStyle ellipsizes a squeezed
 /// title to "Not…" while the [Text] data stays "Notifications".
 void _expectReadableNotificationsTitle(WidgetTester tester) {
-  final title = find.descendant(
-    of: find.byType(AppBar),
-    matching: find.text('Notifications'),
-  );
+  final title = find.descendant(of: find.byType(AppBar), matching: find.text('Notifications'));
   expect(title, findsOneWidget);
   final paragraph = tester.renderObject<RenderParagraph>(title);
   expect(paragraph.text.toPlainText(), 'Notifications');
-  expect(
-    paragraph.didExceedMaxLines,
-    isFalse,
-    reason: 'app bar title is ellipsized',
-  );
+  expect(paragraph.didExceedMaxLines, isFalse, reason: 'app bar title is ellipsized');
 
   final full = TextPainter(
     text: paragraph.text,
@@ -150,73 +136,55 @@ void _expectReadableNotificationsTitle(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets(
-    'notification filters and title stay readable at text scales 2 and 3',
-    (tester) async {
-      for (final scale in <double>[2, 3]) {
-        await _pumpNotifications(tester, scale);
-        final layoutErrors = <Object>[];
-        while (true) {
-          final error = tester.takeException();
-          if (error == null) break;
-          layoutErrors.add(error);
-        }
-
-        _expectFilterChipsOnFirstFrame(tester);
-        _expectReadableNotificationsTitle(tester);
-        expect(find.byKey(const Key('mark_all_read_checkbox')), findsOneWidget);
-        expect(
-          find.byKey(const Key('mark_all_notifications_as_read_button')),
-          findsOneWidget,
-        );
-        expect(
-          layoutErrors,
-          isEmpty,
-          reason: 'text scale $scale: $layoutErrors',
-        );
+  testWidgets('notification filters and title stay readable at text scales 2 and 3', (
+    tester,
+  ) async {
+    for (final scale in <double>[2, 3]) {
+      await _pumpNotifications(tester, scale);
+      final layoutErrors = <Object>[];
+      while (true) {
+        final error = tester.takeException();
+        if (error == null) break;
+        layoutErrors.add(error as Object);
       }
-    },
-  );
 
-  testWidgets(
-    'first notification stays reachable on a short screen at text scales 2 and 3',
-    (tester) async {
-      const surface = Size(568, 320);
-      final notice = BelongNotification(
-        id: 'compact-1',
-        type: BelongNotificationType.like,
-        authorName: 'Fellow Member',
-        postTitle: 'A quiet note',
-        timestamp: DateTime.utc(2026, 10, 22, 15),
-      );
-      final tile = find.byKey(const Key('notification_list_tile_compact-1'));
+      _expectFilterChipsOnFirstFrame(tester);
+      _expectReadableNotificationsTitle(tester);
+      expect(find.byKey(const Key('mark_all_read_checkbox')), findsOneWidget);
+      expect(find.byKey(const Key('mark_all_notifications_as_read_button')), findsOneWidget);
+      expect(layoutErrors, isEmpty, reason: 'text scale $scale: $layoutErrors');
+    }
+  });
 
-      for (final scale in <double>[2, 3]) {
-        await _pumpNotifications(
-          tester,
-          scale,
-          surface: surface,
-          notices: [notice],
-        );
-        final layoutErrors = <Object>[];
-        while (true) {
-          final error = tester.takeException();
-          if (error == null) break;
-          layoutErrors.add(error);
-        }
-        expect(
-          layoutErrors,
-          isEmpty,
-          reason: 'text scale $scale: $layoutErrors',
-        );
+  testWidgets('first notification stays reachable on a short screen at text scales 2 and 3', (
+    tester,
+  ) async {
+    const surface = Size(568, 320);
+    final notice = BelongNotification(
+      id: 'compact-1',
+      type: BelongNotificationType.like,
+      authorName: 'Fellow Member',
+      postTitle: 'A quiet note',
+      timestamp: DateTime.utc(2026, 10, 22, 15),
+    );
+    final tile = find.byKey(const Key('notification_list_tile_compact-1'));
 
-        await tester.scrollUntilVisible(tile, 200);
-        await tester.pump();
-        expect(tile, findsOneWidget);
-        final rect = tester.getRect(tile);
-        expect(rect.bottom, greaterThan(0));
-        expect(rect.top, lessThan(surface.height));
+    for (final scale in <double>[2, 3]) {
+      await _pumpNotifications(tester, scale, surface: surface, notices: [notice]);
+      final layoutErrors = <Object>[];
+      while (true) {
+        final error = tester.takeException();
+        if (error == null) break;
+        layoutErrors.add(error as Object);
       }
-    },
-  );
+      expect(layoutErrors, isEmpty, reason: 'text scale $scale: $layoutErrors');
+
+      await tester.scrollUntilVisible(tile, 200);
+      await tester.pump();
+      expect(tile, findsOneWidget);
+      final rect = tester.getRect(tile);
+      expect(rect.bottom, greaterThan(0));
+      expect(rect.top, lessThan(surface.height));
+    }
+  });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -234,7 +236,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes);
+        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 
@@ -287,7 +289,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
           : content.length <= 280
           ? 2
           : 3;
-      analytics.logReflectionPublished(tag: toneTag, lengthBucket: lengthBucket);
+      unawaited(analytics.logReflectionPublished(tag: toneTag, lengthBucket: lengthBucket));
+      if (!context.mounted) return status;
       try {
         await ref
             .read(memberNotificationStoreProvider)
@@ -679,7 +682,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   orElse: () => null,
                 );
                 if (context.mounted && post != null) {
-                  ThreadedDiscussionSheet.show(context, post: post);
+                  unawaited(ThreadedDiscussionSheet.show(context, post: post));
                 }
               }
             },
@@ -1362,7 +1365,7 @@ class _BelongSubHeaderBar extends StatelessWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes);
+        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 

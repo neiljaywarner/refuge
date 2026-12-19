@@ -62,8 +62,7 @@ const List<BelongSpaceSection> kBelongSpaceSections = [
         slug: 'prayer',
         title: 'Prayer Sanctuary',
         emoji: '🙏',
-        subtitle:
-            'Quiet fellowship, prayer requests & peaceful encouragement (Home)',
+        subtitle: 'Quiet fellowship, prayer requests & peaceful encouragement (Home)',
       ),
       BelongSpaceItem(
         slug: 'general_chat',
@@ -103,15 +102,13 @@ const List<BelongSpaceSection> kBelongSpaceSections = [
         slug: 'saved_for_later',
         title: 'Saved for Later',
         emoji: '🔖',
-        subtitle:
-            'Private bookmarks — unhurried reflections saved for quiet reading',
+        subtitle: 'Private bookmarks — unhurried reflections saved for quiet reading',
       ),
       BelongSpaceItem(
         slug: 'members_directory',
         title: 'Members Section & Directory',
         emoji: '👥',
-        subtitle:
-            'Community profiles, church affiliations & fellowship connections',
+        subtitle: 'Community profiles, church affiliations & fellowship connections',
       ),
       BelongSpaceItem(
         slug: 'memes',
@@ -195,8 +192,7 @@ const List<BelongSpaceSection> kBelongSpaceSections = [
         slug: 'link_ios_app',
         title: 'Download the iOS App',
         emoji: '🍎',
-        subtitle:
-            'App Store and TestFlight are pending. Website steps are inside.',
+        subtitle: 'App Store and TestFlight are pending. Website steps are inside.',
         phoneInstallFocus: PhoneInstallFocus.ios,
         trackedIssueNumber: 31,
       ),
@@ -220,11 +216,7 @@ final activeSpaceKeyProvider = StateProvider<String>((ref) => 'general_chat');
 /// Human-friendly display metadata for a fellowship space (#618).
 @immutable
 class BelongSpaceInfo {
-  const BelongSpaceInfo({
-    required this.slug,
-    required this.title,
-    required this.emoji,
-  });
+  const BelongSpaceInfo({required this.slug, required this.title, required this.emoji});
 
   final String slug;
   final String title;
@@ -236,11 +228,7 @@ BelongSpaceInfo getBelongSpaceInfo(String slug) {
   for (final section in kBelongSpaceSections) {
     for (final item in section.items) {
       if (item.slug == slug) {
-        return BelongSpaceInfo(
-          slug: item.slug,
-          title: item.title,
-          emoji: item.emoji,
-        );
+        return BelongSpaceInfo(slug: item.slug, title: item.title, emoji: item.emoji);
       }
     }
   }
@@ -256,7 +244,9 @@ BelongSpaceInfo getBelongSpaceInfo(String slug) {
       .replaceAll('_', ' ')
       .replaceAll('-', ' ')
       .split(' ')
-      .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
+      .map(
+        (w) => w.isEmpty ? '' : '${w.characters.first.toUpperCase()}${w.characters.skip(1).join()}',
+      )
       .join(' ');
   return BelongSpaceInfo(
     slug: slug,
@@ -273,11 +263,7 @@ BelongSpaceInfo getBelongSpaceInfo(String slug) {
 /// and stays in its own feed. Special Interests posts stay on
 /// `special_interests`; Memes is the canonical space for new posts.
 BelongSpaceInfo? _legacyFellowshipSpace(String slug) => switch (slug) {
-  'general' => const BelongSpaceInfo(
-    slug: 'general',
-    title: 'Main Hall',
-    emoji: '🌿',
-  ),
+  'general' => const BelongSpaceInfo(slug: 'general', title: 'Main Hall', emoji: '🌿'),
   'special_interests' => const BelongSpaceInfo(
     slug: 'special_interests',
     title: 'Special Interests & Memes',
@@ -297,9 +283,7 @@ List<BelongSpaceItem> bemaFeedSpaces() {
   for (final section in kBelongSpaceSections) {
     for (final item in section.items) {
       if (!allowed.contains(item.slug) || !seen.add(item.slug)) continue;
-      if (item.externalUrl != null ||
-          item.isComingSoon ||
-          item.phoneInstallFocus != null) {
+      if (item.externalUrl != null || item.isComingSoon || item.phoneInstallFocus != null) {
         continue;
       }
       items.add(item);

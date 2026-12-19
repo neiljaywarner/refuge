@@ -1,5 +1,5 @@
 name: belong_lints
-description: Analyzer plugin that keeps Belong diagnostics on AppLogger and flutter_hooks controllers.
+description: Analyzer plugin for Belong diagnostics and CodeRabbit bug patterns.
 publish_to: none
 version: 0.1.0
 
@@ -13,3 +13,4 @@ dependencies:
 
 dev_dependencies:
   lints: ^6.0.0
+  test: ^1.26.0
