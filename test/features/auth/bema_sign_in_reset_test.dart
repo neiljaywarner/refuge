@@ -43,7 +43,50 @@ void main() {
     await tester.tap(find.byKey(const Key('sign_in_forgot_password')));
     await tester.pumpAndSettle();
     expect(find.text('Reset your BEMA Discussion Group password'), findsOneWidget);
+    expect(find.byKey(const Key('bema_password_reset_unavailable')), findsOneWidget);
+    expect(
+      find.text('BEMA Discussion Group password reset is unavailable until sign-in is connected.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('auth_send_password_reset_button')), findsNothing);
+    expect(
+      find.text('We sent a BEMA Discussion Group password reset link to tester@example.com.'),
+      findsNothing,
+    );
     _expectNoBelongCopy(tester);
+  });
+
+  testWidgets('offline bema reset does not send or claim a link was sent', (tester) async {
+    final repository = _RecordingReset();
+    await tester.pumpWidget(
+      _brandApp(
+        brand: const CommunityBrandConfig.bema(),
+        repository: repository,
+        home: const SimpleSignInScreen(firebaseReady: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('sign_in_forgot_password')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('bema_password_reset_unavailable')), findsOneWidget);
+    expect(find.byKey(const Key('auth_send_password_reset_button')), findsNothing);
+    expect(find.byKey(const Key('bema_password_reset_confirmation')), findsNothing);
+    expect(repository.emails, isEmpty);
+    _expectNoBelongCopy(tester);
+  });
+
+  testWidgets('ready bema reset sends and confirms with discussion group copy', (tester) async {
+    final repository = _RecordingReset();
+    await tester.pumpWidget(
+      _brandApp(
+        brand: const CommunityBrandConfig.bema(),
+        repository: repository,
+        home: const Scaffold(body: BemaPasswordResetDialog()),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const Key('auth_reset_password_email_field')),
@@ -51,6 +94,8 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('auth_send_password_reset_button')));
     await tester.pumpAndSettle();
+
+    expect(repository.emails, ['tester@example.com']);
     expect(
       find.text('We sent a BEMA Discussion Group password reset link to tester@example.com.'),
       findsOneWidget,
@@ -63,13 +108,11 @@ void main() {
       _brandApp(
         brand: const CommunityBrandConfig.bema(),
         repository: _MissingAccountReset(),
-        home: const SimpleSignInScreen(firebaseReady: false),
+        home: const Scaffold(body: BemaPasswordResetDialog()),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('sign_in_forgot_password')));
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('auth_reset_password_email_field')),
       'tester@example.com',
@@ -153,6 +196,16 @@ Widget _brandApp({
   ],
   child: MaterialApp(home: home),
 );
+
+class _RecordingReset extends InMemoryAuthRepository {
+  final emails = <String>[];
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    emails.add(email);
+    await super.sendPasswordResetEmail(email: email);
+  }
+}
 
 class _MissingAccountReset extends InMemoryAuthRepository {
   @override

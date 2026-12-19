@@ -103,7 +103,7 @@ class SimpleSignInScreen extends ConsumerWidget {
                             ? VerifyEmailCopy.bemaForgotPasswordHelp
                             : VerifyEmailCopy.forgotPasswordHelp,
                         onForgotPassword: brand.isBema
-                            ? () => showBemaPasswordResetDialog(context)
+                            ? () => showBemaPasswordResetDialog(context, canSendReset: false)
                             : null,
                       ),
                     ],
