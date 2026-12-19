@@ -1,0 +1,112 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box large text / font scale and sensory comfort. Restores Standard and Sage.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+name: "Large text and sensory comfort (parity)"
+tags:
+  - parity
+  - accessibility
+  - sensory
+  - black-box
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+
+- extendedWaitUntil:
+    visible: ".*(Sign in to Belong on the Spectrum|This space|Vote & Feedback|Notifications tab).*"
+    timeout: 60000
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*(Vote & Feedback|Open navigation menu).*"
+    timeout: 45000
+
+# Restore Standard if a previous interrupted run left large text on.
+- runFlow:
+    when:
+      visible:
+        id: "large_font_open_drawer_button"
+    commands:
+      - tapOn:
+          id: "large_font_open_drawer_button"
+      - tapOn:
+          id: "banner_learn_more_button"
+      - scrollUntilVisible:
+          element:
+            id: "sensory_font_scale_standard"
+          direction: DOWN
+          timeout: 15000
+      - tapOn:
+          id: "sensory_font_scale_standard"
+      - extendedWaitUntil:
+          visible: ".*Vote & Feedback.*"
+          timeout: 15000
+
+- tapOn:
+    id: "about_belong_info_button"
+- extendedWaitUntil:
+    visible:
+      id: "about_belong_dialog"
+    timeout: 15000
+- assertVisible:
+    id: "about_high_contrast_switch"
+- scrollUntilVisible:
+    element:
+      id: "sensory_font_scale_clarity"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sensory_font_scale_clarity"
+
+# Max Clarity is 150 percent, which switches home into the large-text layout.
+- extendedWaitUntil:
+    visible:
+      id: "large_font_open_drawer_button"
+    timeout: 15000
+- assertVisible:
+    id: "large_font_share_thought_button"
+- assertVisible:
+    id: "bottom_nav_tab_home"
+- assertVisible:
+    id: "home_high_contrast_toggle_button"
+
+- tapOn:
+    id: "home_high_contrast_toggle_button"
+- tapOn:
+    id: "home_high_contrast_toggle_button"
+- assertVisible:
+    id: "large_font_share_thought_button"
+- assertVisible:
+    id: "bottom_nav_tab_home"
+
+# Restore Standard so the next run starts from the default layout.
+- tapOn:
+    id: "large_font_open_drawer_button"
+- tapOn:
+    id: "banner_learn_more_button"
+- extendedWaitUntil:
+    visible:
+      id: "about_belong_dialog"
+    timeout: 15000
+- tapOn:
+    id: "about_sensory_theme_sage"
+- tapOn:
+    id: "large_font_open_drawer_button"
+- tapOn:
+    id: "banner_learn_more_button"
+- scrollUntilVisible:
+    element:
+      id: "sensory_font_scale_standard"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sensory_font_scale_standard"
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 15000
+- assertVisible:
+    id: "feed_tab"
+- assertVisible:
+    id: "about_belong_info_button"

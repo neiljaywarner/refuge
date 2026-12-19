@@ -7,12 +7,18 @@ abstract class PostRepository {
   Future<List<Post>> getPosts({required String spaceKey});
   Future<Post> createPost(Post post);
 
+  /// Removes one reflection by [postId]. Authors use this to take down their own post.
+  Future<void> deletePost({required String postId});
+
   /// Permanently removes every post by [authorName] or [authorId].
   ///
   /// [authorId] is the Firebase uid. Name-only rows remain for older posts
   /// that were stored before the uid was written.
   Future<int> deleteByAuthor({required String authorName, String? authorId});
-  Future<void> addReaction({required String postId, required String reactionType});
+  Future<void> addReaction({
+    required String postId,
+    required String reactionType,
+  });
 
   /// Toggles a member's care reaction on [postId].
   ///

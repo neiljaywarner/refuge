@@ -1,0 +1,66 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box profile edit fields and avatar picker trigger. Cancel restores so reruns stay idempotent.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+name: "Profile edit fields and avatar picker (parity)"
+tags:
+  - parity
+  - profile
+  - black-box
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+
+- extendedWaitUntil:
+    visible: ".*(Sign in to Belong on the Spectrum|This space|Vote & Feedback|Notifications tab).*"
+    timeout: 60000
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+
+- tapOn:
+    id: "profile_avatar_button"
+- extendedWaitUntil:
+    visible:
+      id: "member_profile_dialog"
+    timeout: 15000
+- assertVisible:
+    id: "profile_display_name_field"
+- assertVisible:
+    id: "profile_bio_field"
+- assertVisible:
+    id: "profile_save_button"
+- assertVisible:
+    id: "profile_cancel_button"
+- assertVisible:
+    id: "edit_avatar_button"
+
+- tapOn:
+    id: "edit_avatar_button"
+- extendedWaitUntil:
+    visible:
+      id: "avatar_picker_sheet"
+    timeout: 10000
+- assertVisible:
+    id: "avatar_source_camera"
+- assertVisible:
+    id: "avatar_source_gallery"
+- tapOn:
+    id: "avatar_picker_close_button"
+- extendedWaitUntil:
+    visible:
+      id: "member_profile_dialog"
+    timeout: 10000
+
+# Do not save. Cancel keeps display name, bio, and avatar unchanged.
+- tapOn:
+    id: "profile_cancel_button"
+- extendedWaitUntil:
+    visible:
+      id: "feed_tab"
+    timeout: 15000
+- assertVisible: ".*Vote & Feedback.*"

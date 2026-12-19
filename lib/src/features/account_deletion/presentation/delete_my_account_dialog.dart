@@ -45,51 +45,74 @@ class DeleteMyAccountDialog extends HookConsumerWidget {
       }
     }
 
-    return AlertDialog(
-      title: const Text('Delete my account'),
-      content: Column(
-        mainAxisSize: .min,
-        crossAxisAlignment: .start,
-        children: [
-          const Text(AccountDeletionMessages.deleteExplanation),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('delete_my_account_confirm_field'),
-            controller: phrase,
-            enabled: !submitting.value,
-            decoration: const InputDecoration(
-              labelText: 'Type DELETE to confirm',
-              border: OutlineInputBorder(),
+    return Semantics(
+      identifier: 'delete_my_account_dialog',
+      namesRoute: true,
+      label: 'Delete my account',
+      child: AlertDialog(
+        title: const Text('Delete my account'),
+        content: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .start,
+          children: [
+            const Text(AccountDeletionMessages.deleteExplanation),
+            const SizedBox(height: 12),
+            Semantics(
+              identifier: 'delete_my_account_confirm_field',
+              textField: true,
+              label: 'Type DELETE to confirm',
+              hint: 'Type DELETE only if you intend to turn off sign-in',
+              child: TextField(
+                key: const Key('delete_my_account_confirm_field'),
+                controller: phrase,
+                enabled: !submitting.value,
+                decoration: const InputDecoration(
+                  labelText: 'Type DELETE to confirm',
+                  border: OutlineInputBorder(),
+                ),
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+              ),
             ),
-            textCapitalization: TextCapitalization.characters,
-            autocorrect: false,
-          ),
-          if (errorText.value != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              errorText.value!,
-              key: const Key('delete_my_account_error_text'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+            if (errorText.value != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                errorText.value!,
+                key: const Key('delete_my_account_error_text'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
           ],
+        ),
+        actions: [
+          Semantics(
+            identifier: 'delete_my_account_cancel_button',
+            button: true,
+            hint: 'Cancels account deletion and returns to your profile',
+            child: TextButton(
+              key: const Key('delete_my_account_cancel_button'),
+              onPressed: submitting.value
+                  ? null
+                  : () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+          ),
+          Semantics(
+            identifier: 'delete_my_account_submit_button',
+            button: true,
+            hint: 'Deletes the account only after DELETE is typed',
+            child: FilledButton(
+              key: const Key('delete_my_account_submit_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: submitting.value ? null : submit,
+              child: const Text('Delete account'),
+            ),
+          ),
         ],
       ),
-      actions: [
-        TextButton(
-          key: const Key('delete_my_account_cancel_button'),
-          onPressed: submitting.value ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const Key('delete_my_account_submit_button'),
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.error,
-            foregroundColor: Theme.of(context).colorScheme.onError,
-          ),
-          onPressed: submitting.value ? null : submit,
-          child: const Text('Delete account'),
-        ),
-      ],
     );
   }
 }

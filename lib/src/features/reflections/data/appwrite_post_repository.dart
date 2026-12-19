@@ -23,7 +23,10 @@ export 'post_merge.dart';
 /// Tests supply an in-memory implementation so they never open a socket.
 abstract class ReflectionMirror {
   Future<void> upsertPost(Post post);
-  Future<void> incrementReaction({required String postId, required String column});
+  Future<void> incrementReaction({
+    required String postId,
+    required String column,
+  });
   Future<List<Post>> listPosts({required String spaceKey});
   Stream<Post> watchPosts({required String spaceKey});
   Future<void> upsertDigest({
@@ -66,14 +69,16 @@ class AppwriteReflectionMirror implements ReflectionMirror {
   }
 
   @override
-  Future<void> incrementReaction({required String postId, required String column}) =>
-      _tables.incrementRowColumn(
-        databaseId: config.databaseId,
-        tableId: AppwriteConfig.reflectionTableId,
-        rowId: appwriteRowId(postId),
-        column: column,
-        value: 1,
-      );
+  Future<void> incrementReaction({
+    required String postId,
+    required String column,
+  }) => _tables.incrementRowColumn(
+    databaseId: config.databaseId,
+    tableId: AppwriteConfig.reflectionTableId,
+    rowId: appwriteRowId(postId),
+    column: column,
+    value: 1,
+  );
 
   @override
   Future<List<Post>> listPosts({required String spaceKey}) async {
@@ -143,7 +148,8 @@ class AppwriteReflectionMirror implements ReflectionMirror {
     }
   }
 
-  Post? _postFromRow(models.Row row) => postFromAppwritePayload({...row.data, r'$id': row.$id});
+  Post? _postFromRow(models.Row row) =>
+      postFromAppwritePayload({...row.data, r'$id': row.$id});
 }
 
 /// Reflection store. Firestore is the live copy. Appwrite is the optional mirror.
@@ -165,8 +171,13 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   }) : _fallback = fallback ?? LocalPostRepository(isDevMode: isDevMode),
        _mirror = mirror ?? _mirrorFrom(services),
        _outbox =
-           outbox ?? PendingPostOutbox(environment: reflectionEnvironment(isDevMode: isDevMode)),
-       _marks = CareReactionMarks(environment: reflectionEnvironment(isDevMode: isDevMode));
+           outbox ??
+           PendingPostOutbox(
+             environment: reflectionEnvironment(isDevMode: isDevMode),
+           ),
+       _marks = CareReactionMarks(
+         environment: reflectionEnvironment(isDevMode: isDevMode),
+       );
 
   final LocalPostRepository _fallback;
   final FirebaseFirestore? customFirestore;
@@ -221,7 +232,8 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   @override
   Future<void> adoptAccount(String? accountId) async {
     final normalized = accountId?.trim();
-    final next = (normalized == null || normalized.isEmpty || normalized == 'guest')
+    final next =
+        (normalized == null || normalized.isEmpty || normalized == 'guest')
         ? null
         : normalized;
     if (_didAdopt && _adoptedAccount == next) return;
@@ -246,7 +258,11 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
             .where('spaceKey', isEqualTo: canonicalSpaceKey(spaceKey))
             .get()
             .timeout(const Duration(seconds: 2));
-        fsRows.addAll(snap.docs.map((doc) => postFromFirestore(doc.id, doc.data(), spaceKey)));
+        fsRows.addAll(
+          snap.docs.map(
+            (doc) => postFromFirestore(doc.id, doc.data(), spaceKey),
+          ),
+        );
         fsAuthoritative = true;
         _isLiveConnected = true;
       } catch (error, stack) {
@@ -258,7 +274,9 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     if (mirror != null) {
       try {
         mirrorRows.addAll(
-          await mirror.listPosts(spaceKey: spaceKey).timeout(const Duration(seconds: 2)),
+          await mirror
+              .listPosts(spaceKey: spaceKey)
+              .timeout(const Duration(seconds: 2)),
         );
         _isLiveConnected = true;
       } catch (error, stack) {
@@ -311,13 +329,15 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   }
 
   @override
-  Future<void> addReaction({required String postId, required String reactionType}) =>
-      toggleReaction(
-        postId: postId,
-        reactionType: reactionType,
-        userId: 'current_user',
-        displayName: 'Fellowship Member',
-      );
+  Future<void> addReaction({
+    required String postId,
+    required String reactionType,
+  }) => toggleReaction(
+    postId: postId,
+    reactionType: reactionType,
+    userId: 'current_user',
+    displayName: 'Fellowship Member',
+  );
 
   @override
   Future<void> toggleReaction({
@@ -427,7 +447,11 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       if (!snap.exists) return null;
       final data = snap.data();
       if (data == null) return null;
-      return postFromFirestore(postId, data, data['spaceKey'] as String? ?? 'general_chat');
+      return postFromFirestore(
+        postId,
+        data,
+        data['spaceKey'] as String? ?? 'general_chat',
+      );
     } catch (_) {
       return null;
     }
@@ -452,7 +476,10 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
           }
           final current = _storedReactionCount(snap.data(), reactionType);
           if (delta < 0 && current <= 0) return;
-          transaction.update(ref, firestoreReactionDelta(reactionType, column, delta));
+          transaction.update(
+            ref,
+            firestoreReactionDelta(reactionType, column, delta),
+          );
         })
         .timeout(const Duration(seconds: 2));
   }
@@ -489,7 +516,10 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
                 (snap) async {
                   _isLiveConnected = true;
                   final cloudRows = snap.docs
-                      .map((doc) => postFromFirestore(doc.id, doc.data(), spaceKey))
+                      .map(
+                        (doc) =>
+                            postFromFirestore(doc.id, doc.data(), spaceKey),
+                      )
                       .toList();
                   final pending = await _outbox.ids();
                   _fallback.retainAuthoritativeSpace(
@@ -503,7 +533,11 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
                   }
                 },
                 onError: (Object error, StackTrace stack) {
-                  talker.handle(error, stack, 'Firestore reflection watch failed');
+                  talker.handle(
+                    error,
+                    stack,
+                    'Firestore reflection watch failed',
+                  );
                 },
               ),
         );
@@ -532,7 +566,11 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
                   _fallback.absorbCloudPosts([post]);
                 },
                 onError: (Object error, StackTrace stack) {
-                  talker.handle(error, stack, 'Appwrite reflection watch failed');
+                  talker.handle(
+                    error,
+                    stack,
+                    'Appwrite reflection watch failed',
+                  );
                 },
               ),
         );
@@ -560,7 +598,9 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     }
     final affirmations = posts.fold<int>(
       0,
-      (total, post) => total + post.reactions.values.fold<int>(0, (inner, value) => inner + value),
+      (total, post) =>
+          total +
+          post.reactions.values.fold<int>(0, (inner, value) => inner + value),
     );
     final summary =
         'Gathered in peace • ${posts.length} reflections shared with $affirmations care affirmations.';
@@ -588,7 +628,8 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       _fallback.watchPostsByAuthor(authorName: authorName);
 
   @override
-  Future<void> toggleSavePost({required String postId}) => _fallback.toggleSavePost(postId: postId);
+  Future<void> toggleSavePost({required String postId}) =>
+      _fallback.toggleSavePost(postId: postId);
 
   @override
   Future<List<Post>> getSavedPosts() => _fallback.getSavedPosts();
@@ -603,7 +644,12 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       await fs
           .collection(collectionName)
           .doc(post.id)
-          .set(firestoreReflectionData(post, authorId: post.authorId ?? _authorUid))
+          .set(
+            firestoreReflectionData(
+              post,
+              authorId: post.authorId ?? _authorUid,
+            ),
+          )
           .timeout(const Duration(seconds: 2));
       _isLiveConnected = true;
       return CloudWrite.ok;
@@ -614,8 +660,33 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   }
 
   @override
-  Future<int> deleteByAuthor({required String authorName, String? authorId}) async {
-    final removed = await _fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
+  Future<void> deletePost({required String postId}) async {
+    await _fallback.deletePost(postId: postId);
+    await _outbox.remove(postId);
+    final fs = firestore;
+    if (fs == null) return;
+    try {
+      await fs
+          .collection(collectionName)
+          .doc(postId)
+          .delete()
+          .timeout(const Duration(seconds: 2));
+      _isLiveConnected = true;
+    } catch (error, stack) {
+      talker.handle(error, stack, 'Firestore reflection delete failed');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<int> deleteByAuthor({
+    required String authorName,
+    String? authorId,
+  }) async {
+    final removed = await _fallback.deleteByAuthor(
+      authorName: authorName,
+      authorId: authorId,
+    );
     final uid = authorId?.trim() ?? '';
     final name = authorName.trim().toLowerCase();
     await _outbox.removeWhere((post) {
@@ -683,8 +754,11 @@ PostPublishStatus publishStatusFor({
   required CloudWrite firestoreWrite,
   required CloudWrite appwriteWrite,
 }) {
-  final attempted = firestoreWrite != CloudWrite.skipped || appwriteWrite != CloudWrite.skipped;
-  final confirmed = firestoreWrite == CloudWrite.ok || appwriteWrite == CloudWrite.ok;
+  final attempted =
+      firestoreWrite != CloudWrite.skipped ||
+      appwriteWrite != CloudWrite.skipped;
+  final confirmed =
+      firestoreWrite == CloudWrite.ok || appwriteWrite == CloudWrite.ok;
   if (confirmed) return PostPublishStatus.confirmed;
   if (!attempted && queued) return PostPublishStatus.confirmed;
   if (queued) return PostPublishStatus.pending;
@@ -695,7 +769,9 @@ PostPublishStatus publishStatusFor({
 String appwriteRowId(String raw) {
   final cleaned = raw.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '');
   if (cleaned.isEmpty) return 'row';
-  final body = RegExp(r'^[A-Za-z0-9]').hasMatch(cleaned) ? cleaned : 'r$cleaned';
+  final body = RegExp(r'^[A-Za-z0-9]').hasMatch(cleaned)
+      ? cleaned
+      : 'r$cleaned';
   return body.length <= 36 ? body : body.substring(0, 36);
 }
 
@@ -719,13 +795,15 @@ Map<String, dynamic> reflectionRowData(Post post) => {
   'intentTag': post.toneTag.isEmpty ? '[Support]' : post.toneTag,
   if (post.specialInterestTag != null && post.specialInterestTag!.isNotEmpty)
     'specialInterestTag': post.specialInterestTag,
-  if (post.imageUrl != null && post.imageUrl!.isNotEmpty) 'imageUrl': post.imageUrl,
+  if (post.imageUrl != null && post.imageUrl!.isNotEmpty)
+    'imageUrl': post.imageUrl,
   'content': post.content,
   'createdAt': post.timestamp.toUtc().toIso8601String(),
   'prayingCount': post.reactions['pray'] ?? 0,
   'standingWithCount': post.reactions['standing'] ?? 0,
   'peaceCount': post.reactions['peace'] ?? 0,
-  'encouragedCount': post.reactions['encouraged'] ?? post.reactions['relatable'] ?? 0,
+  'encouragedCount':
+      post.reactions['encouraged'] ?? post.reactions['relatable'] ?? 0,
   'isDemo': post.isDemo,
 };
 
@@ -740,7 +818,10 @@ Map<String, dynamic> firestoreReflectionData(Post post, {String? authorId}) => {
 /// Firestore merge payload for one care reaction. Bumps both the summary
 /// column (for Appwrite parity) and the `reactions` map that
 /// [postFromFirestore] prefers, so every member sees the new count (#662).
-Map<String, dynamic> firestoreReactionIncrement(String reactionType, String column) => {
+Map<String, dynamic> firestoreReactionIncrement(
+  String reactionType,
+  String column,
+) => {
   column: FieldValue.increment(1),
   'reactions': {reactionType: FieldValue.increment(1)},
 };
@@ -752,7 +833,11 @@ Map<String, dynamic> firestoreReactionIncrement(String reactionType, String colu
 /// in either direction. The summary column only increases, because the live
 /// rules reject a lower column value. A toggle-off therefore leaves the
 /// column where it is and corrects the map.
-Map<String, dynamic> firestoreReactionDelta(String reactionType, String column, int delta) => {
+Map<String, dynamic> firestoreReactionDelta(
+  String reactionType,
+  String column,
+  int delta,
+) => {
   'reactions.$reactionType': FieldValue.increment(delta),
   if (delta > 0) column: FieldValue.increment(delta),
 };
@@ -788,19 +873,25 @@ Post postFromFirestore(String id, Map<String, dynamic> data, String spaceKey) {
   // encouragedCount is shared by Encouraged and Relate. Once the reactions
   // map names one of them, copying the column onto the other invents a count
   // whose who-reacted list is empty.
-  if (!reactions.containsKey('encouraged') && !reactions.containsKey('relatable')) {
+  if (!reactions.containsKey('encouraged') &&
+      !reactions.containsKey('relatable')) {
     fill('encouraged', 'encouragedCount');
   }
   return Post(
     id: id,
     authorName: data['authorName'] as String? ?? 'Fellowship Member',
     spaceKey: data['spaceKey'] as String? ?? canonicalSpaceKey(spaceKey),
-    toneTag: data['toneTag'] as String? ?? data['intentTag'] as String? ?? '[Support]',
+    toneTag:
+        data['toneTag'] as String? ??
+        data['intentTag'] as String? ??
+        '[Support]',
     specialInterestTag: data['specialInterestTag'] as String?,
     imageUrl: data['imageUrl'] as String?,
     content: data['content'] as String? ?? '',
     timestamp:
-        DateTime.tryParse(data['createdAt'] as String? ?? data['timestamp'] as String? ?? '') ??
+        DateTime.tryParse(
+          data['createdAt'] as String? ?? data['timestamp'] as String? ?? '',
+        ) ??
         DateTime.now(),
     reactions: reactions,
     isDemo: data['isDemo'] as bool? ?? false,
@@ -826,7 +917,8 @@ Post? postFromAppwritePayload(Map<String, dynamic> payload) {
     specialInterestTag: data['specialInterestTag'] as String?,
     imageUrl: data['imageUrl'] as String?,
     content: content,
-    timestamp: DateTime.tryParse(data['createdAt'] as String? ?? '') ?? DateTime.now(),
+    timestamp:
+        DateTime.tryParse(data['createdAt'] as String? ?? '') ?? DateTime.now(),
     reactions: {
       'pray': (data['prayingCount'] as num?)?.toInt() ?? 0,
       'standing': (data['standingWithCount'] as num?)?.toInt() ?? 0,

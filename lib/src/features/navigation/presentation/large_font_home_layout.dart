@@ -13,7 +13,8 @@ import '../../reflections/presentation/space_navigation_bar.dart';
 const double kLargeFontHomeLayoutThreshold = 1.3;
 
 /// True when [textScale] should use the drawer and full-screen composer.
-bool useLargeFontHomeLayout(double textScale) => textScale > kLargeFontHomeLayoutThreshold;
+bool useLargeFontHomeLayout(double textScale) =>
+    textScale > kLargeFontHomeLayoutThreshold;
 
 /// Posts of the space that is open.
 ///
@@ -101,7 +102,11 @@ class LargeFontHomeDrawer extends StatelessWidget {
               padding: const .fromLTRB(16, 16, 16, 4),
               child: Text(
                 spaceTitle,
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: titleColor),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: titleColor,
+                ),
               ),
             ),
             _DestinationTile(
@@ -188,7 +193,10 @@ class LargeFontHomeDrawer extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(welcomeMessage, style: const TextStyle(fontSize: 14, height: 1.35)),
+                    Text(
+                      welcomeMessage,
+                      style: const TextStyle(fontSize: 14, height: 1.35),
+                    ),
                   ],
                 ),
               ),
@@ -299,15 +307,25 @@ class LargeFontShareThoughtButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => FloatingActionButton.extended(
-    key: const Key('large_font_share_thought_button'),
-    heroTag: 'large_font_share_thought',
-    tooltip: 'Share a thought',
-    onPressed: onPressed,
-    icon: const Icon(Icons.edit_note_rounded),
-    label: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 180),
-      child: const Text('Share a thought', maxLines: 1, overflow: TextOverflow.ellipsis),
+  Widget build(BuildContext context) => Semantics(
+    identifier: 'large_font_share_thought_button',
+    button: true,
+    label: 'Share a thought',
+    hint: 'Opens the full-screen reflection composer',
+    child: FloatingActionButton.extended(
+      key: const Key('large_font_share_thought_button'),
+      heroTag: 'large_font_share_thought',
+      tooltip: 'Share a thought',
+      onPressed: onPressed,
+      icon: const Icon(Icons.edit_note_rounded),
+      label: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 180),
+        child: const Text(
+          'Share a thought',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
     ),
   );
 }

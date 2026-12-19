@@ -1,0 +1,73 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box account deletion entry. Opens the warning, then Cancel returns safely.
+# Never types DELETE and never submits deletion.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+name: "Delete account cancel and return (parity)"
+tags:
+  - parity
+  - account
+  - black-box
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+
+- extendedWaitUntil:
+    visible: ".*(Sign in to Belong on the Spectrum|This space|Vote & Feedback|Notifications tab).*"
+    timeout: 60000
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+
+- tapOn:
+    id: "profile_avatar_button"
+- extendedWaitUntil:
+    visible:
+      id: "member_profile_dialog"
+    timeout: 15000
+
+- scrollUntilVisible:
+    element:
+      id: "delete_my_account_button"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "delete_my_account_button"
+- extendedWaitUntil:
+    visible: ".*Cancel.*"
+    timeout: 15000
+- assertVisible: ".*Cancel.*"
+
+- runFlow:
+    when:
+      visible:
+        id: "delete_my_account_dialog"
+    commands:
+      - assertVisible:
+          id: "delete_my_account_confirm_field"
+      - assertVisible: ".*Type DELETE to confirm.*"
+      - tapOn:
+          id: "delete_my_account_cancel_button"
+
+- runFlow:
+    when:
+      notVisible:
+        id: "delete_my_account_dialog"
+    commands:
+      - tapOn: "Cancel"
+
+- extendedWaitUntil:
+    visible:
+      id: "member_profile_dialog"
+    timeout: 10000
+- tapOn:
+    id: "profile_cancel_button"
+- extendedWaitUntil:
+    visible:
+      id: "feed_tab"
+    timeout: 15000
+- assertVisible: ".*Vote & Feedback.*"

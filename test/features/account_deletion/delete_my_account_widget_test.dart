@@ -46,7 +46,8 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         authBackendTargetProvider.overrideWithValue(BackendTarget.inMemory),
-        if (repository != null) accountDeletionRepositoryProvider.overrideWithValue(repository),
+        if (repository != null)
+          accountDeletionRepositoryProvider.overrideWithValue(repository),
       ],
     );
     addTearDown(() async {
@@ -82,10 +83,50 @@ void main() {
       expect($(const Key('delete_my_account_button')), findsNothing);
     });
 
-    patrolWidgetTest('requires DELETE and then signs the member out', ($) async {
+    patrolWidgetTest('cancel returns without deleting the account', ($) async {
       final sink = InMemoryAccountDeletionSink();
-      final repository = AccountDeletionRepository(sinks: [sink], flavor: 'dev');
-      final container = await pumpProfile($, signedIn: true, repository: repository);
+      final repository = AccountDeletionRepository(
+        sinks: [sink],
+        flavor: 'dev',
+      );
+      final container = await pumpProfile(
+        $,
+        signedIn: true,
+        repository: repository,
+      );
+
+      await $(const Key('delete_my_account_button')).tap();
+      await $.pumpAndSettle();
+      expect(
+        find.bySemanticsIdentifier('delete_my_account_dialog'),
+        findsOneWidget,
+      );
+      expect($(const Key('delete_my_account_confirm_field')), findsOneWidget);
+
+      await $(const Key('delete_my_account_cancel_button')).tap();
+      await $.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('delete_my_account_dialog'),
+        findsNothing,
+      );
+      expect(container.read(memberProfileProvider).isSignedIn, isTrue);
+      expect(sink.records, isEmpty);
+    });
+
+    patrolWidgetTest('requires DELETE and then signs the member out', (
+      $,
+    ) async {
+      final sink = InMemoryAccountDeletionSink();
+      final repository = AccountDeletionRepository(
+        sinks: [sink],
+        flavor: 'dev',
+      );
+      final container = await pumpProfile(
+        $,
+        signedIn: true,
+        repository: repository,
+      );
 
       expect($(const Key('delete_my_account_button')), findsOneWidget);
       await $(const Key('delete_my_account_button')).tap();
@@ -109,10 +150,13 @@ void main() {
       expect(sink.records.values.single.email, 'tester@example.com');
     });
 
-    patrolWidgetTest('keeps the member signed in when a backend fails', ($) async {
+    patrolWidgetTest('keeps the member signed in when a backend fails', (
+      $,
+    ) async {
       final sink = MockAccountDeletionSink();
       when(() => sink.name).thenReturn('firestore');
-      when(() => sink.softDelete(any())).thenThrow(Exception('permission-denied'));
+      when(() => sink.softDelete(any()))
+          .thenThrow(Exception('permission-denied'));
       when(
         () => sink.isSoftDeleted(
           userId: any(named: 'userId'),
@@ -150,7 +194,9 @@ void main() {
     );
     expect($(const Key('soft_delete_sign_in_blocked')), findsOneWidget);
     expect(
-      $('This account was deleted. Sign-in is turned off. Your posts are still here.'),
+      $(
+        'This account was deleted. Sign-in is turned off. Your posts are still here.',
+      ),
       findsOneWidget,
     );
   });
