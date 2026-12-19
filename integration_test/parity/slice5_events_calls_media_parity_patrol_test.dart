@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 
@@ -99,7 +101,7 @@ void main() {
     await $.pumpAndSettle();
     await $.tester.enterText(find.bySemanticsIdentifier('meme_url_input'), 'javascript:alert(1)');
     await $.pumpAndSettle();
-    $.tester.testTextInput.hide();
+    await _dismissIme($);
     await $.pumpAndSettle();
     await $(find.bySemanticsIdentifier('attach_custom_meme_button')).scrollTo();
     await $(find.bySemanticsIdentifier('attach_custom_meme_button')).tap();
@@ -112,6 +114,12 @@ void main() {
     expect(find.textContaining('Attached:'), findsNothing);
     expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
   });
+}
+
+Future<void> _dismissIme(PatrolIntegrationTester $) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+  await $.pump();
 }
 
 Future<bool> _cancelVisibleJoinEntry(PatrolIntegrationTester $) async {
