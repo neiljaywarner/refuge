@@ -69,7 +69,9 @@ jobs:
           fi
 
       - name: Analyze lint plugin
-        run: dart analyze packages/belong_lints
+        run: |
+          dart analyze packages/belong_lints
+          (cd packages/belong_lints && dart test)
 
       - name: Analyze belong PowerSync skeleton package
         working-directory: packages/belong_powersync_skeleton
@@ -83,7 +85,13 @@ jobs:
       - name: Belong lint rules
         run: |
           dart analyze > analyze.txt || true
-          if grep -E 'no_print_use_app_logger|prefer_use_text_editing_controller|avoid_untyped_json_decode_cast|avoid_linear_text_scaler_from_scale_one|avoid_unsafe_string_initial|avoid_widget_ref_after_await|dispose_controllers' analyze.txt; then
+          rules=$(python3 - <<'PY'
+          import pathlib, re
+          text = "\n".join(p.read_text() for p in pathlib.Path("packages/belong_lints/lib").rglob("*.dart"))
+          print("|".join(sorted(set(re.findall(r"LintCode\(\s*'([a-z0-9_]+)'", text)))))
+          PY
+          )
+          if grep -E "${rules}|dispose_controllers" analyze.txt; then
             echo "A Belong lint rule failed."
             exit 1
           fi

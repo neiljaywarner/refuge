@@ -117,9 +117,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (themeNotifier != null) {
-      useListenable(themeNotifier!);
-    }
+    useListenable(themeNotifier);
     final brand = ref.watch(communityBrandConfigProvider);
     final flavor = ref.watch(appFlavorProvider);
     final profile = ref.watch(memberProfileProvider);

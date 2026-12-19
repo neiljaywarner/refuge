@@ -30,6 +30,8 @@ class ObservabilityEasterEggDialog extends ConsumerStatefulWidget {
   ConsumerState<ObservabilityEasterEggDialog> createState() => _ObservabilityEasterEggDialogState();
 }
 
+// Legacy State kept until a HookConsumerWidget retrofit. Simple upload fields.
+// ignore: belong_lints/prefer_hook_widget
 class _ObservabilityEasterEggDialogState extends ConsumerState<ObservabilityEasterEggDialog> {
   bool _isUploadingLogs = false;
   String? _uploadedLogUrl;

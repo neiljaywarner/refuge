@@ -54,6 +54,8 @@ class AsyncActionButton extends StatefulWidget {
   State<AsyncActionButton> createState() => _AsyncActionButtonState();
 }
 
+// Legacy State kept until a HookWidget retrofit. Simple busy flag only.
+// ignore: belong_lints/prefer_hook_widget
 class _AsyncActionButtonState extends State<AsyncActionButton> {
   bool _busy = false;
 
