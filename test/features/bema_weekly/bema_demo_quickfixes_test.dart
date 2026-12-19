@@ -41,10 +41,15 @@ const _belongNotificationSnippets = <String>[
 ];
 
 const _belongMessageSnippets = <String>[
+  'Belong on the Spectrum',
   'Welcome to Belong',
+  'Marty & Community Team Fellowship',
   'Marty & Community Team',
+  'Sensory Game Night Group',
   'Sensory Game Night',
+  'Silent Co-Presence Fellowship Group',
   'Silent Co-Presence',
+  'Calm Batched Digest is Active',
   'Calm Batched Digest',
 ];
 
@@ -127,9 +132,7 @@ void main() {
     ]);
   });
 
-  testWidgets('bema home hides duplicate weekly links until text scale passes 1.3', (
-    tester,
-  ) async {
+  testWidgets('bema home hides duplicate weekly links until text scale passes 1.3', (tester) async {
     final repository = LocalPostRepository(isDevMode: false);
     repository.applyWeeklyDiscussionMaintenance();
     await repository.getPosts(spaceKey: 'study');
@@ -282,6 +285,40 @@ void main() {
     expect(find.textContaining('No messages yet'), findsOneWidget);
     expect(find.textContaining('0 conversation'), findsNothing);
     expect(find.text('Conversations'), findsOneWidget);
+    for (final snippet in _belongMessageSnippets) {
+      expect(find.textContaining(snippet), findsNothing, reason: snippet);
+    }
+  });
+
+  testWidgets('bema Messages tab hides belong seed conversations', (tester) async {
+    final repository = LocalPostRepository(isDevMode: false);
+    repository.applyWeeklyDiscussionMaintenance();
+    await repository.getPosts(spaceKey: 'study');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 1400);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.bema()),
+          postRepositoryProvider.overrideWithValue(repository),
+          appFlavorProvider.overrideWithValue(AppFlavor.dev),
+          directMessageMailboxOverrideProvider.overrideWithValue(InMemoryDirectMessageMailbox()),
+        ],
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          home: RefugeHomeScreen(repository: repository),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Messages'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BelongMessagesView), findsOneWidget);
+    expect(find.textContaining('No messages yet'), findsOneWidget);
     for (final snippet in _belongMessageSnippets) {
       expect(find.textContaining(snippet), findsNothing, reason: snippet);
     }
