@@ -29,6 +29,16 @@ abstract interface class PreviewInCallSession {
   Future<void> removeParticipant(String participantId);
 }
 
+/// Session, host flag, and roster bound to the room that was just joined.
+class const PreviewInCallBinding({
+  required final PreviewInCallSession session,
+  final bool isHost = false,
+  final List<PreviewInCallParticipant> participants = const [],
+});
+
+/// Builds the in-call binding for the room named by a successful join.
+typedef PreviewInCallBinder = PreviewInCallBinding Function(PreviewJoinRequest request);
+
 /// Thrown when a non-host invokes end-call or remove-participant.
 class const PreviewInCallHostActionDenied() implements Exception {
   @override
@@ -80,14 +90,18 @@ class PreviewInCallController extends ChangeNotifier {
   PreviewInCallStatus _status = PreviewInCallStatus.connected;
   String? _message;
   bool _mediaBusy = false;
+  bool _disposed = false;
   Future<void>? _leaveFuture;
   Future<void>? _endFuture;
+  final Set<String> _removing = <String>{};
 
   bool get isMuted => _muted;
 
   bool get isMicrophoneOn => !_muted;
 
   bool get isCameraOn => _cameraOn;
+
+  bool get isMediaBusy => _mediaBusy;
 
   PreviewInCallStatus get status => _status;
 
@@ -132,16 +146,20 @@ class PreviewInCallController extends ChangeNotifier {
   }) async {
     if (!isConnected || _mediaBusy || unchanged) return;
     _mediaBusy = true;
+    _notify();
     try {
       await apply();
+      if (_disposed) return;
       commit();
       _message = null;
-      notifyListeners();
+      _notify();
     } catch (_) {
+      if (_disposed) return;
       _message = previewInCallActionFailureMessage;
-      notifyListeners();
+      _notify();
     } finally {
       _mediaBusy = false;
+      _notify();
     }
   }
 
@@ -159,16 +177,18 @@ class PreviewInCallController extends ChangeNotifier {
   Future<void> _leaveBody() async {
     _status = PreviewInCallStatus.leaving;
     _message = null;
-    notifyListeners();
+    _notify();
     try {
       await session.leave();
+      if (_disposed) return;
       _status = PreviewInCallStatus.left;
     } catch (_) {
+      if (_disposed) return;
       _status = PreviewInCallStatus.connected;
       _message = previewInCallLeaveFailureMessage;
       _leaveFuture = null;
     }
-    notifyListeners();
+    _notify();
   }
 
   /// Host-only. Ends the call for everyone still in the room.
@@ -187,16 +207,18 @@ class PreviewInCallController extends ChangeNotifier {
   Future<void> _endBody() async {
     _status = PreviewInCallStatus.leaving;
     _message = null;
-    notifyListeners();
+    _notify();
     try {
       await session.endCallForEveryone();
+      if (_disposed) return;
       _status = PreviewInCallStatus.ended;
     } catch (_) {
+      if (_disposed) return;
       _status = PreviewInCallStatus.connected;
       _message = previewInCallActionFailureMessage;
       _endFuture = null;
     }
-    notifyListeners();
+    _notify();
   }
 
   /// Host-only. Removes [participantId] from this call.
@@ -205,16 +227,30 @@ class PreviewInCallController extends ChangeNotifier {
       throw const PreviewInCallHostActionDenied();
     }
     if (!isConnected) return;
-    final index = _participants.indexWhere((person) => person.id == participantId);
-    if (index < 0) return;
+    final present = _participants.any((person) => person.id == participantId);
+    if (!present || !_removing.add(participantId)) return;
     try {
       await session.removeParticipant(participantId);
-      _participants.removeAt(index);
+      if (_disposed) return;
+      _participants.removeWhere((person) => person.id == participantId);
       _message = null;
-      notifyListeners();
+      _notify();
     } catch (_) {
+      if (_disposed) return;
       _message = previewInCallActionFailureMessage;
-      notifyListeners();
+      _notify();
+    } finally {
+      _removing.remove(participantId);
     }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

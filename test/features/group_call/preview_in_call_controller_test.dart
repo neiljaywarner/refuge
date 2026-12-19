@@ -120,6 +120,73 @@ void main() {
     controller.dispose();
   });
 
+  test('overlapping removals drop each person by id', () async {
+    session.removeGate = Completer<void>();
+    final controller = hostController(
+      participants: const [
+        PreviewInCallParticipant(id: 'p1', displayName: 'Fellow Member'),
+        PreviewInCallParticipant(id: 'p2', displayName: 'Community Member'),
+        PreviewInCallParticipant(id: 'p3', displayName: 'David M.'),
+      ],
+    );
+
+    final first = controller.removeParticipant('p1');
+    final second = controller.removeParticipant('p2');
+    expect(session.commands, ['remove:p1', 'remove:p2']);
+
+    session.removeGate!.complete();
+    await first;
+    await second;
+
+    expect(controller.participants.map((person) => person.id), ['p3']);
+    controller.dispose();
+  });
+
+  test('a camera tap while mute is pending does not send a camera command', () async {
+    session.muteGate = Completer<void>();
+    final controller = memberController();
+
+    final mute = controller.toggleMute();
+    expect(controller.isMediaBusy, isTrue);
+    await controller.toggleCamera();
+    expect(session.commands, ['microphone:unmuted']);
+    expect(controller.isCameraOn, isFalse);
+
+    session.muteGate!.complete();
+    await mute;
+    expect(controller.isMuted, isFalse);
+    expect(controller.isMediaBusy, isFalse);
+    controller.dispose();
+  });
+
+  test('a pending media command does not notify after dispose', () async {
+    session.muteGate = Completer<void>();
+    final controller = memberController();
+    var notifications = 0;
+    controller.addListener(() => notifications++);
+
+    final mute = controller.toggleMute();
+    expect(notifications, 1);
+    controller.dispose();
+    session.muteGate!.complete();
+    await mute;
+    expect(notifications, 1);
+  });
+
+  test('a pending leave does not notify after dispose', () async {
+    session.leaveGate = Completer<void>();
+    final controller = memberController();
+    var notifications = 0;
+    controller.addListener(() => notifications++);
+
+    final leave = controller.leave();
+    expect(notifications, 1);
+    controller.dispose();
+    session.leaveGate!.complete();
+    await leave;
+    expect(notifications, 1);
+  });
+
   test('non-host cannot invoke host actions', () async {
     final controller = memberController();
 

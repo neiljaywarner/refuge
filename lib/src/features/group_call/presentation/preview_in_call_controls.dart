@@ -31,6 +31,7 @@ class PreviewInCallControls extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       final enabled = controller.isConnected;
+      final mediaEnabled = enabled && !controller.isMediaBusy;
       return Material(
         key: const Key('preview_in_call_controls'),
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -45,13 +46,13 @@ class PreviewInCallControls extends StatelessWidget {
                 key: const Key('preview_in_call_mute_button'),
                 label: controller.microphoneLabel,
                 icon: controller.isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
-                onPressed: enabled ? controller.toggleMute : null,
+                onPressed: mediaEnabled ? controller.toggleMute : null,
               ),
               _LabeledCallButton(
                 key: const Key('preview_in_call_camera_button'),
                 label: controller.cameraLabel,
                 icon: controller.isCameraOn ? Icons.videocam_rounded : Icons.videocam_off_rounded,
-                onPressed: enabled ? controller.toggleCamera : null,
+                onPressed: mediaEnabled ? controller.toggleCamera : null,
               ),
               if (controller.isHost) ...[
                 _LabeledCallButton(

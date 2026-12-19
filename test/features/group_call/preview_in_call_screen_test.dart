@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/group_call/data/stream_video_config.dart';
@@ -184,7 +186,7 @@ void main() {
             previewEnabled: true,
             signedIn: true,
             config: _configured,
-            inCallSession: session,
+            inCallSessionFor: (_) => PreviewInCallBinding(session: session),
             onJoin: (_) async {},
           ),
         ),
@@ -197,8 +199,84 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('preview_in_call_screen')), findsOneWidget);
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsNothing);
     expect(find.text('Microphone off'), findsOneWidget);
     expect(find.text('Camera off'), findsOneWidget);
     expect(find.byKey(const Key('preview_in_call_end_button')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('preview_in_call_leave_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('preview_in_call_screen')), findsNothing);
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsNothing);
+    expect(find.byKey(const Key('preview_join_call_button')), findsOneWidget);
+  });
+
+  testWidgets('Back leaves the call and keeps the screen if leave fails', (tester) async {
+    final session = FakePreviewInCallSession()..leaveError = Exception('offline');
+    final controller = PreviewInCallController(session: session, isHost: false);
+    addTearDown(controller.dispose);
+
+    await _pumpCall(tester, controller: controller);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('preview_in_call_screen')), findsOneWidget);
+    expect(find.text('Could not leave the call. Try again.'), findsOneWidget);
+    expect(session.commands, ['leave']);
+
+    session.leaveError = null;
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('preview_in_call_screen')), findsNothing);
+    expect(session.commands, ['leave', 'leave']);
+  });
+
+  testWidgets('media buttons disable while a mute command is pending', (tester) async {
+    final session = FakePreviewInCallSession()..muteGate = Completer<void>();
+    final controller = PreviewInCallController(session: session, isHost: false);
+    addTearDown(controller.dispose);
+
+    await _pumpCall(tester, controller: controller);
+
+    await tester.tap(find.byKey(const Key('preview_in_call_mute_button')));
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.descendant(
+              of: find.byKey(const Key('preview_in_call_camera_button')),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    session.muteGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Mute'), findsOneWidget);
+    expect(find.text('Turn camera on'), findsOneWidget);
+  });
+
+  testWidgets('joined route keeps mute state across a parent rebuild', (tester) async {
+    final session = FakePreviewInCallSession();
+    await tester.pumpWidget(
+      MaterialApp(home: PreviewJoinedInCallScreen(session: session, isHost: false)),
+    );
+
+    await tester.tap(find.byKey(const Key('preview_in_call_mute_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Microphone on'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: PreviewJoinedInCallScreen(session: session, isHost: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Microphone on'), findsOneWidget);
+    expect(session.commands, ['microphone:unmuted']);
   });
 }
