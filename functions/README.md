@@ -69,7 +69,7 @@ From this directory:
 npm test
 ```
 
-That runs `node --test test/decide.test.js test/handle.test.js test/transport.test.js test/stream_call.test.js test/stream_guest.test.js`.
+That runs `node --test test/decide.test.js test/handle.test.js test/transport.test.js test/stream_call.test.js test/stream_guest.test.js test/stream_user_token.test.js`.
 
 ## Preview group-call tokens (#872)
 
@@ -97,3 +97,16 @@ firebase deploy --only functions:mintStreamCallToken --project belongonthespectr
 Guest join uses this same function. Do not add a separate guest function, and do not put the Stream secret in the app. Ship `firestore.rules` with a later rules deploy so the invite collections stay closed to clients. Until that rules deploy, unmatched paths are already denied.
 
 Hosting deploys do not publish this function. The operator steps for the preview channel are in `docs/wiki/Stream-Video-Preview.md`.
+
+## Off-client Stream user tokens (#875)
+
+`mintStreamUserToken` is a separate HTTPS function. A signed-in Firebase member POSTs with a Firebase ID token. The function rejects missing, invalid, and anonymous sessions, reads `STREAM_API_SECRET` from function secrets, and returns `{ token, expiresAt }`. It does not add an Appwrite function, and it does not put a token route on `dm-push` or `dm-mirror`.
+
+The JWT is HS256 with `user_id`, `iat`, and `exp`. Client-supplied `user_id`, `role`, or `admin` fields are ignored. Logs record whether the mint succeeded. They do not include the secret, the JWT, or the `Authorization` header.
+
+```bash
+firebase functions:secrets:set STREAM_API_SECRET --project belongonthespectrum
+firebase deploy --only functions:mintStreamUserToken --project belongonthespectrum
+```
+
+The Flutter adapter is `HttpStreamCallTokenProvider`. It never holds `STREAM_API_SECRET`. Call UI stays out of this slice.

@@ -30,6 +30,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { handleDirectMessageCreated } = require('./handle');
 const { parseEmailTransport } = require('./transport');
 const { handleMintStreamCallToken } = require('./stream_call');
+const { handleMintStreamUserToken } = require('./stream_user_token');
 const { FirestoreInviteStore } = require('./stream_invite_store');
 const { prepareGuestOnCall } = require('./stream_video_api');
 const { memberBanActive } = require('./stream_member');
@@ -156,5 +157,31 @@ exports.mintStreamCallToken = onRequest(
       randomInviteToken: () => crypto.randomBytes(32).toString('base64url'),
       randomGuestId: () => `g${crypto.randomBytes(16).toString('hex')}`,
       randomSeatKey: () => crypto.randomBytes(32).toString('base64url'),
+    }),
+);
+
+/**
+ * Short-lived Stream user tokens for signed-in members (#875).
+ *
+ * This HTTPS handler verifies a Firebase ID token, rejects anonymous
+ * sessions, and mints an HS256 JWT with `user_id`, `iat`, and `exp`.
+ * `STREAM_API_SECRET` stays in function secrets. The response is
+ * `{ token, expiresAt }` and never includes the secret. Preview call
+ * membership and guest invites stay on `mintStreamCallToken`.
+ */
+exports.mintStreamUserToken = onRequest(
+  {
+    secrets: [streamApiSecret],
+    cors: false,
+    invoker: 'public',
+    timeoutSeconds: 20,
+    memory: '256MiB',
+  },
+  (req, res) =>
+    handleMintStreamUserToken(req, res, {
+      verifyIdToken: (token) => getAuth().verifyIdToken(token),
+      banActive: (uid) => memberBanActive(getFirestore(), uid),
+      apiSecret: () => readBoundSecret(streamApiSecret) || process.env.STREAM_API_SECRET || '',
+      nowSeconds: () => Math.floor(Date.now() / 1000),
     }),
 );

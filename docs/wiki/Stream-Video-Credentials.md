@@ -1,6 +1,6 @@
 # Stream Video credentials (names only)
 
-Operator notes for [#874](https://github.com/neiljaywarner/refuge/issues/874), under preview [#872](https://github.com/neiljaywarner/refuge/issues/872) and epic [#871](https://github.com/neiljaywarner/refuge/issues/871). This page lists environment names. It does not mint tokens, open the call UI, or roll the feature to production.
+Operator notes for [#874](https://github.com/neiljaywarner/refuge/issues/874) and the off-client mint in [#875](https://github.com/neiljaywarner/refuge/issues/875), under preview [#872](https://github.com/neiljaywarner/refuge/issues/872) and epic [#871](https://github.com/neiljaywarner/refuge/issues/871). This page lists environment names. Token minting lives on the server. It does not open the call UI or roll the feature to production.
 
 > *"I praise you because I am fearfully and wonderfully made; your works are wonderful, I know that full well."* — **Psalm 139:14**
 
@@ -15,6 +15,8 @@ Operator notes for [#874](https://github.com/neiljaywarner/refuge/issues/874), u
 | `STREAM_APP_ID` | Optional | Only when the Stream dashboard shows an app id that is not the API key |
 
 The client joins with `STREAM_API_KEY` plus a **server-minted** user token. `STREAM_API_SECRET` stays on the mint. If `STREAM_API_KEY` is missing or blank, `StreamVideoConfig.isConfigured` is false. That flag reports local presence only. It does not currently hide the preview call UI. Preview join still depends on `STREAM_VIDEO_PREVIEW` and a token endpoint, and the mint still refuses a token when its own `STREAM_API_KEY` or `STREAM_API_SECRET` is unset. The reader does not throw and does not log secret material.
+
+[#875](https://github.com/neiljaywarner/refuge/issues/875) adds Firebase HTTPS `mintStreamUserToken`. A signed-in, non-anonymous member sends a Firebase ID token. The function returns `{ token, expiresAt }`. `HttpStreamCallTokenProvider` fetches that JWT and never holds `STREAM_API_SECRET`. Unauthenticated requests get HTTP 401. A missing secret gets HTTP 503 with a calm error and no secret text.
 
 Copy [`.env.example`](https://github.com/neiljaywarner/refuge/blob/main/.env.example) to a local `.env` only on a machine you control, then fill values there. Git ignores `.env` and other real env files. Do not paste live values into issues, pull requests, screenshots, or this wiki.
 
