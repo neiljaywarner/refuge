@@ -81,11 +81,34 @@ class AuthException implements Exception {
 /// The BEMA wall should not mention a magic link. That path is not on the
 /// discussion-group sign-in screen.
 String visibleAuthError(AuthException error, {required bool bema}) {
-  if (bema && error.code == 'wrong-password') {
-    return 'That password does not match this BEMA Discussion Group account. '
-        'Try again, or tap Forgot your password?';
-  }
-  return error.message;
+  if (!bema) return error.message;
+
+  return switch (error.code) {
+    'wrong-password' => _bemaWrongPasswordCopy,
+    'user-not-found' =>
+      'No BEMA Discussion Group account uses this email. '
+      'Check the address or register a new account.',
+    'too-many-requests' =>
+      'Too many sign-in tries. Please wait a few minutes, then try again.',
+    'user-disabled' =>
+      'This BEMA Discussion Group account is paused. Please reach out to an organizer.',
+    'invalid-email' || 'weak-password' || 'network-request-failed' => error.message,
+  // Stale Firebase UI strings sometimes arrive with the raw code attached.
+    _ when _looksLikeCredentialFailure(error) => _bemaWrongPasswordCopy,
+    _ => error.message,
+  };
+}
+
+const _bemaWrongPasswordCopy =
+    'That password does not match this BEMA Discussion Group account. '
+    'Try again, or tap Forgotten password?';
+
+bool _looksLikeCredentialFailure(AuthException error) {
+  final lower = error.message.toLowerCase();
+  return error.code == 'invalid-credential' ||
+      lower.contains('credential') ||
+      lower.contains('malformed') ||
+      lower.contains('expired');
 }
 
 /// Confirmation after a reset request. The email itself is sent by Firebase.

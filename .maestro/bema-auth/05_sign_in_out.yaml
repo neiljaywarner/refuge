@@ -13,6 +13,12 @@ name: BEMA sign in, sign out, sign back in
 - inputText: ${BEMA_AUTH_PASSWORD}
 - tapOn: "Sign in"
 - extendedWaitUntil:
+    visible: ".*Skip for now.*|.*Weekly Study.*|.*Member Profile.*"
+    timeout: 40000
+- tapOn:
+    text: "Skip for now"
+    optional: true
+- extendedWaitUntil:
     visible: ".*Weekly Study.*|.*Member Profile.*"
     timeout: 40000
 - takeScreenshot: bema-auth-05-signed-in
@@ -28,6 +34,12 @@ name: BEMA sign in, sign out, sign back in
 - tapOn: "Password"
 - inputText: ${BEMA_AUTH_PASSWORD}
 - tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: ".*Skip for now.*|.*Weekly Study.*|.*Member Profile.*"
+    timeout: 40000
+- tapOn:
+    text: "Skip for now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Weekly Study.*|.*Member Profile.*"
     timeout: 40000

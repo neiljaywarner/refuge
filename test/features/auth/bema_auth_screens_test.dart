@@ -51,9 +51,37 @@ void main() {
     final belong = visibleAuthError(wrong, bema: false);
 
     expect(bema, contains('BEMA Discussion Group'));
+    expect(bema, contains('Forgotten password?'));
     expect(bema.toLowerCase(), isNot(contains('belong')));
     expect(bema.toLowerCase(), isNot(contains('magic link')));
     expect(belong, contains('magic link'));
+
+    final invalidCred = visibleAuthError(
+      AuthException.fromFirebase(fb.FirebaseAuthException(code: 'invalid-credential')),
+      bema: true,
+    );
+    expect(invalidCred, contains('BEMA Discussion Group'));
+    expect(invalidCred.toLowerCase(), isNot(contains('malformed')));
+
+    final rawFirebase = visibleAuthError(
+      AuthException.fromFirebase(
+        fb.FirebaseAuthException(
+          code: 'internal-error',
+          message:
+              'The supplied auth credential is incorrect, malformed or has expired.',
+        ),
+      ),
+      bema: true,
+    );
+    expect(rawFirebase, contains('BEMA Discussion Group'));
+    expect(rawFirebase.toLowerCase(), isNot(contains('malformed')));
+
+    final notFound = visibleAuthError(
+      AuthException.fromFirebase(fb.FirebaseAuthException(code: 'user-not-found')),
+      bema: true,
+    );
+    expect(notFound, contains('BEMA Discussion Group'));
+    expect(notFound.toLowerCase(), isNot(contains('fellowship')));
 
     final sent = passwordResetSentMessage('tester@example.com', bema: true);
     expect(sent, 'We sent a BEMA Discussion Group password reset link to tester@example.com.');
