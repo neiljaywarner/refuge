@@ -87,6 +87,41 @@ void main() {
     controller.dispose();
   });
 
+  test('a synchronous leave throw can be retried', () async {
+    session.leaveThrowsSynchronously = true;
+    final controller = memberController();
+
+    await controller.leave();
+    expect(controller.hasLeft, isFalse);
+    expect(controller.isConnected, isTrue);
+    expect(controller.message, previewInCallLeaveFailureMessage);
+    expect(session.commands, ['leave']);
+
+    session.leaveThrowsSynchronously = false;
+    await controller.leave();
+    expect(controller.hasLeft, isTrue);
+    expect(session.commands, ['leave', 'leave']);
+    controller.dispose();
+  });
+
+  test('a synchronous end-call throw can be retried', () async {
+    session.endThrowsSynchronously = true;
+    final controller = hostController();
+
+    await controller.endCallForEveryone();
+    expect(controller.hasLeft, isFalse);
+    expect(controller.isConnected, isTrue);
+    expect(controller.message, previewInCallActionFailureMessage);
+    expect(session.commands, ['end']);
+
+    session.endThrowsSynchronously = false;
+    await controller.endCallForEveryone();
+    expect(controller.hasLeft, isTrue);
+    expect(controller.status, PreviewInCallStatus.ended);
+    expect(session.commands, ['end', 'end']);
+    controller.dispose();
+  });
+
   test('a failed leave stays on the call and can be retried', () async {
     session.leaveError = Exception('offline');
     final controller = memberController();

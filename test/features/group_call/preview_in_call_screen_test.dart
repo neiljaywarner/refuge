@@ -211,6 +211,31 @@ void main() {
     expect(find.byKey(const Key('preview_join_call_button')), findsOneWidget);
   });
 
+  testWidgets('a failed in-call binder keeps the join sheet and shows the failure', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PreviewJoinCallEntry(
+            previewEnabled: true,
+            signedIn: true,
+            config: _configured,
+            inCallSessionFor: (_) => throw StateError('no session'),
+            onJoin: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('preview_join_call_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('preview_join_call_confirm_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsOneWidget);
+    expect(find.byKey(const Key('preview_in_call_screen')), findsNothing);
+    expect(find.text('The call could not connect.'), findsOneWidget);
+  });
+
   testWidgets('Back leaves the call and keeps the screen if leave fails', (tester) async {
     final session = FakePreviewInCallSession()..leaveError = Exception('offline');
     final controller = PreviewInCallController(session: session, isHost: false);

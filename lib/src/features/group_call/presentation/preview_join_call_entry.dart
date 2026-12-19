@@ -292,9 +292,9 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
       if (!mounted) return;
       final navigator = Navigator.of(context);
       final binder = widget.inCallSessionFor;
+      final binding = binder?.call(request);
       final dismissed = await navigator.maybePop();
-      if (!dismissed || binder == null || !navigator.mounted) return;
-      final binding = binder(request);
+      if (!dismissed || binding == null || !navigator.mounted) return;
       await openPreviewInCallScreen(
         context: navigator.context,
         session: binding.session,

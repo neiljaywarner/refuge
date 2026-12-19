@@ -10,7 +10,10 @@ class FakePreviewInCallSession implements PreviewInCallSession {
   Completer<void>? leaveGate;
   Completer<void>? removeGate;
   Object? leaveError;
+  Object? endError;
   Object? muteError;
+  bool leaveThrowsSynchronously = false;
+  bool endThrowsSynchronously = false;
 
   @override
   Future<void> setMicrophoneMuted({required bool muted}) async {
@@ -29,8 +32,13 @@ class FakePreviewInCallSession implements PreviewInCallSession {
   }
 
   @override
-  Future<void> leave() async {
+  Future<void> leave() {
     commands.add('leave');
+    if (leaveThrowsSynchronously) throw StateError('sync leave');
+    return _leave();
+  }
+
+  Future<void> _leave() async {
     final gate = leaveGate;
     if (gate != null) await gate.future;
     final error = leaveError;
@@ -38,8 +46,15 @@ class FakePreviewInCallSession implements PreviewInCallSession {
   }
 
   @override
-  Future<void> endCallForEveryone() async {
+  Future<void> endCallForEveryone() {
     commands.add('end');
+    if (endThrowsSynchronously) throw StateError('sync end');
+    return _end();
+  }
+
+  Future<void> _end() async {
+    final error = endError;
+    if (error != null) throw error;
   }
 
   @override

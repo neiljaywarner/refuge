@@ -179,7 +179,7 @@ class PreviewInCallController extends ChangeNotifier {
     _message = null;
     _notify();
     try {
-      await session.leave();
+      await Future<void>.sync(session.leave);
       if (_disposed) return;
       _status = PreviewInCallStatus.left;
     } catch (_) {
@@ -209,7 +209,7 @@ class PreviewInCallController extends ChangeNotifier {
     _message = null;
     _notify();
     try {
-      await session.endCallForEveryone();
+      await Future<void>.sync(session.endCallForEveryone);
       if (_disposed) return;
       _status = PreviewInCallStatus.ended;
     } catch (_) {
