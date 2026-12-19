@@ -26,7 +26,14 @@ Widget _callControl({
   identifier: identifier,
   button: true,
   label: label,
-  hint: label == 'Leave call' ? 'Leaves this call only' : 'Toggles $label',
+  hint: switch (label) {
+    'Leave call' => 'Leaves this call only',
+    'End call for everyone' => 'Asks before ending the call for everyone',
+    'Remove someone' => 'Opens participant selection, then asks before removing',
+    'Share screen' => 'Starts sharing this screen',
+    'Stop sharing' => 'Stops sharing this screen',
+    _ => 'Toggles $label',
+  },
   child: Tooltip(
     message: label,
     child: ConstrainedBox(

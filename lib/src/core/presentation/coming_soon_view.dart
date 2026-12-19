@@ -121,18 +121,18 @@ class ComingSoonView extends StatelessWidget {
                     ],
                     if (onBackToSpaces != null) ...[
                       const SizedBox(height: 16),
-                      Semantics(
-                        identifier: 'coming_soon_back_to_spaces',
-                        button: true,
-                        label: 'Back to spaces',
-                        hint: 'Returns to the Spaces directory',
-                        child: Tooltip(
-                          message: 'Back to spaces',
-                          child: OutlinedButton.icon(
-                            key: const Key('coming_soon_back_to_spaces'),
-                            onPressed: onBackToSpaces,
-                            icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                            label: const Text('Back to spaces'),
+                      MergeSemantics(
+                        child: Semantics(
+                          identifier: 'coming_soon_back_to_spaces',
+                          hint: 'Returns to the Spaces directory',
+                          child: Tooltip(
+                            message: 'Back to spaces',
+                            child: OutlinedButton.icon(
+                              key: const Key('coming_soon_back_to_spaces'),
+                              onPressed: onBackToSpaces,
+                              icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                              label: const Text('Back to spaces'),
+                            ),
                           ),
                         ),
                       ),

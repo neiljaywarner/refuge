@@ -102,25 +102,25 @@ class BemaThisWeekCard extends StatelessWidget {
                   ),
               ],
             );
-            final join = Semantics(
-              identifier: 'bema_weekly_join_call',
-              button: true,
-              label: 'Join the weekly call',
-              hint: 'Opens the weekly call lobby. Microphone and camera start off.',
-              child: Tooltip(
-                message: 'Join the weekly call',
-                child: FilledButton(
-                  key: const Key('bema_weekly_join_call'),
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    minimumSize: Size.fromHeight(wide ? 48 : 44),
-                    backgroundColor: isContrast ? Colors.yellow : primaryColor,
-                    foregroundColor: isContrast ? Colors.black : Colors.white,
-                  ),
-                  onPressed: onJoinCall,
-                  child: const Text(
-                    'Join the weekly call',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            final join = MergeSemantics(
+              child: Semantics(
+                identifier: 'bema_weekly_join_call',
+                hint: 'Opens the weekly call lobby. Microphone and camera start off.',
+                child: Tooltip(
+                  message: 'Join the weekly call',
+                  child: FilledButton(
+                    key: const Key('bema_weekly_join_call'),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      minimumSize: Size.fromHeight(wide ? 48 : 44),
+                      backgroundColor: isContrast ? Colors.yellow : primaryColor,
+                      foregroundColor: isContrast ? Colors.black : Colors.white,
+                    ),
+                    onPressed: onJoinCall,
+                    child: const Text(
+                      'Join the weekly call',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),

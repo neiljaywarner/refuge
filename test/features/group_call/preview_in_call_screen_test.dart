@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/group_call/data/stream_video_config.dart';
 import 'package:refuge4serverpod/src/features/group_call/domain/preview_in_call.dart';
@@ -63,6 +64,9 @@ void main() {
     expect(find.bySemanticsLabel('Unmute'), findsOneWidget);
     expect(find.bySemanticsLabel('Turn camera on'), findsOneWidget);
     expect(find.bySemanticsLabel('Leave call'), findsOneWidget);
+    final leave = tester.getSemantics(find.bySemanticsLabel('Leave call')).getSemanticsData();
+    expect(leave.hasAction(SemanticsAction.tap), isTrue);
+    expect(leave.hint, 'Leaves this preview call only');
   });
 
   testWidgets('tapping mute and camera updates labels', (tester) async {

@@ -206,7 +206,12 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('attach_custom_meme_button'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsIdentifier('attach_media_unsupported_url'), findsOneWidget);
-    expect(find.textContaining('not a supported media URL'), findsOneWidget);
+    expect(find.textContaining('not a supported media URL'), findsWidgets);
+    expect(find.textContaining('URL will still be attached'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('preset_elijah')));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('attach_media_unsupported_url'), findsNothing);
 
     await tester.tap(find.bySemanticsIdentifier('meme_gallery_close_button'));
     await tester.pumpAndSettle();

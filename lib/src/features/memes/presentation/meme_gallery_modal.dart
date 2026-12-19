@@ -104,6 +104,7 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
     setState(() {
       _captionController.text = title;
       _urlController.text = url;
+      _unsupportedUrlMessage = null;
     });
   }
 
@@ -554,10 +555,12 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
                     fit: BoxFit.cover,
                     fallbackWidget: Container(
                       color: Colors.grey.shade200,
-                      child: const Center(
+                      child: Center(
                         child: Text(
-                          'Image preview unavailable (URL will still be attached)',
-                          style: TextStyle(fontSize: 10),
+                          _isSupportedMediaUrl(_urlController.text.trim())
+                              ? 'Image preview unavailable (URL will still be attached)'
+                              : 'Image preview unavailable. This address is not a supported media URL.',
+                          style: const TextStyle(fontSize: 10),
                         ),
                       ),
                     ),
@@ -583,23 +586,23 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
       const SizedBox(height: 10),
       SizedBox(
         width: double.infinity,
-        child: Semantics(
-          identifier: 'attach_custom_meme_button',
-          button: true,
-          label: 'Attach Meme / GIF to Reflection',
-          hint: 'Attaches the pasted link when it is a supported http or https URL',
-          child: ElevatedButton.icon(
-            key: const Key('attach_custom_meme_button'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: .circular(10)),
-            ),
-            onPressed: _submitCustomMeme,
-            icon: const Icon(Icons.check_circle_outline, size: 16),
-            label: const Text(
-              'Attach Meme / GIF to Reflection',
-              style: TextStyle(fontWeight: FontWeight.bold),
+        child: MergeSemantics(
+          child: Semantics(
+            identifier: 'attach_custom_meme_button',
+            hint: 'Attaches the pasted link when it is a supported http or https URL',
+            child: ElevatedButton.icon(
+              key: const Key('attach_custom_meme_button'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: .circular(10)),
+              ),
+              onPressed: _submitCustomMeme,
+              icon: const Icon(Icons.check_circle_outline, size: 16),
+              label: const Text(
+                'Attach Meme / GIF to Reflection',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ),
         ),

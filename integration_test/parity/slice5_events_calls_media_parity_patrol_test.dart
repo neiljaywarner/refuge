@@ -54,35 +54,27 @@ void main() {
     await pumpDevReadOnlyHome($);
     expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
 
-    final previewJoin = find.bySemanticsIdentifier('preview_join_call_button');
-    final bannerJoin = find.bySemanticsIdentifier('group_call_join_button');
-    final bemaJoin = find.bySemanticsIdentifier('bema_weekly_join_call');
+    var exercised = await _cancelVisibleJoinEntry($);
+    if (!exercised) {
+      await $(find.bySemanticsIdentifier('spaces_tab')).tap();
+      await $.pumpAndSettle();
+      await $(find.bySemanticsIdentifier('space_tile_study')).scrollTo();
+      await $(find.bySemanticsIdentifier('space_tile_study')).tap();
+      await $.pumpAndSettle();
+      exercised = await _cancelVisibleJoinEntry($);
+    }
 
-    if (previewJoin.evaluate().isNotEmpty) {
-      await $(previewJoin).tap();
-      await $.pumpAndSettle();
-      expect(find.bySemanticsIdentifier('preview_join_call_sheet'), findsOneWidget);
-      expect(find.bySemanticsIdentifier('preview_join_call_muted_status'), findsOneWidget);
-      expect(find.bySemanticsIdentifier('preview_join_call_camera_status'), findsOneWidget);
-      await $(find.bySemanticsIdentifier('preview_join_call_cancel_button')).tap();
-      await $.pumpAndSettle();
-      expect(find.bySemanticsIdentifier('preview_join_call_sheet'), findsNothing);
-    } else if (bannerJoin.evaluate().isNotEmpty) {
-      await $(bannerJoin).tap();
-      await $.pumpAndSettle();
-      expect(find.bySemanticsIdentifier('group_call_lobby'), findsOneWidget);
-      expect(find.textContaining('microphone and camera off'), findsWidgets);
-      await $(find.bySemanticsIdentifier('group_call_lobby_back_button')).tap();
-      await $.pumpAndSettle();
-    } else if (bemaJoin.evaluate().isNotEmpty) {
-      await $(bemaJoin).tap();
-      await $.pumpAndSettle();
-      expect(find.bySemanticsIdentifier('group_call_lobby'), findsOneWidget);
-      await $(find.bySemanticsIdentifier('group_call_lobby_back_button')).tap();
-      await $.pumpAndSettle();
+    if (!exercised) {
+      markTestSkipped(
+        'Join call is hidden on this guest Patrol harness. Home join requires a '
+        'signed-in preview build, and Weekly Study may omit the Bema card.',
+      );
+      return;
     }
 
     expect(find.bySemanticsIdentifier('group_call_leave_button'), findsNothing);
+    await $(find.bySemanticsIdentifier('feed_tab')).tap();
+    await $.pumpAndSettle();
     expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
     expect($('Vote & Feedback'), findsOneWidget);
   });
@@ -116,4 +108,40 @@ void main() {
     expect(find.textContaining('Attached:'), findsNothing);
     expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
   });
+}
+
+Future<bool> _cancelVisibleJoinEntry(PatrolIntegrationTester $) async {
+  final previewJoin = find.bySemanticsIdentifier('preview_join_call_button');
+  final bannerJoin = find.bySemanticsIdentifier('group_call_join_button');
+  final bemaJoin = find.bySemanticsIdentifier('bema_weekly_join_call');
+
+  if (previewJoin.evaluate().isNotEmpty) {
+    await $(previewJoin).tap();
+    await $.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('preview_join_call_sheet'), findsOneWidget);
+    expect(find.bySemanticsIdentifier('preview_join_call_muted_status'), findsOneWidget);
+    expect(find.bySemanticsIdentifier('preview_join_call_camera_status'), findsOneWidget);
+    await $(find.bySemanticsIdentifier('preview_join_call_cancel_button')).tap();
+    await $.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('preview_join_call_sheet'), findsNothing);
+    return true;
+  }
+  if (bannerJoin.evaluate().isNotEmpty) {
+    await $(bannerJoin).tap();
+    await $.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('group_call_lobby'), findsOneWidget);
+    expect(find.textContaining('microphone and camera off'), findsWidgets);
+    await $(find.bySemanticsIdentifier('group_call_lobby_back_button')).tap();
+    await $.pumpAndSettle();
+    return true;
+  }
+  if (bemaJoin.evaluate().isNotEmpty) {
+    await $(bemaJoin).tap();
+    await $.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('group_call_lobby'), findsOneWidget);
+    await $(find.bySemanticsIdentifier('group_call_lobby_back_button')).tap();
+    await $.pumpAndSettle();
+    return true;
+  }
+  return false;
 }

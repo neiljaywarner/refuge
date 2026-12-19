@@ -25,14 +25,15 @@ tags:
 
 - tapOn:
     id: "spaces_tab"
-- extendedWaitUntil:
-    visible: ".*Actually Autistic Events.*"
-    timeout: 15000
 - scrollUntilVisible:
     element:
       id: "space_tile_actually_autistic_events"
     direction: DOWN
     timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "space_tile_actually_autistic_events"
+    timeout: 15000
 - tapOn:
     id: "space_tile_actually_autistic_events"
 - extendedWaitUntil:
@@ -64,16 +65,15 @@ tags:
     id: "event_detail_back_button"
 - tapOn:
     id: "events_back_to_spaces_button"
-- extendedWaitUntil:
-    visible:
-      id: "space_tile_study"
-    timeout: 15000
-
 - scrollUntilVisible:
     element:
       id: "space_tile_study"
     direction: UP
     timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "space_tile_study"
+    timeout: 15000
 - tapOn:
     id: "space_tile_study"
 - extendedWaitUntil:
