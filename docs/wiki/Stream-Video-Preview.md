@@ -109,7 +109,7 @@ A waiting room, where the host admits each guest one by one, is later hardening.
 
 ## What stays out of git
 
-Never commit `STREAM_API_SECRET`, `STREAM_API_KEY`, a user token, an invite token, or a `.env` / `.secret.local` file. The public repository stays secret-free. Tests use fakes such as `unit-test-stream-secret`. Operator names and where to set them are in [Stream Video credentials](Stream-Video-Credentials).
+Never commit `STREAM_API_SECRET`, `STREAM_API_KEY`, a user token, an invite token, or a `.env` / `.secret.local` file. The public repository stays secret-free. Tests use fakes such as `unit-test-stream-secret`. Operator names and where to set them are in [Stream Video credentials](https://github.com/neiljaywarner/refuge/blob/main/docs/wiki/Stream-Video-Credentials.md).
 
 | Name | Where it lives | In the Flutter binary? |
 | --- | --- | --- |

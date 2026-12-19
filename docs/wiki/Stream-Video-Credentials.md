@@ -14,9 +14,9 @@ Operator notes for [#874](https://github.com/neiljaywarner/refuge/issues/874), u
 | `STREAM_API_SECRET` | Server / operator only | Same secret stores. Never a Flutter `--dart-define`, never a client bundle |
 | `STREAM_APP_ID` | Optional | Only when the Stream dashboard shows an app id that is not the API key |
 
-The client joins with `STREAM_API_KEY` plus a **server-minted** user token. `STREAM_API_SECRET` stays on the mint. If a required value is missing or blank, `StreamVideoConfig.isConfigured` is false and calls stay disabled. The reader does not throw and does not log secret material.
+The client joins with `STREAM_API_KEY` plus a **server-minted** user token. `STREAM_API_SECRET` stays on the mint. If `STREAM_API_KEY` is missing or blank, `StreamVideoConfig.isConfigured` is false. That flag reports local presence only. It does not currently hide the preview call UI. Preview join still depends on `STREAM_VIDEO_PREVIEW` and a token endpoint, and the mint still refuses a token when its own `STREAM_API_KEY` or `STREAM_API_SECRET` is unset. The reader does not throw and does not log secret material.
 
-Copy [`.env.example`](../../.env.example) to a local `.env` only on a machine you control, then fill values there. Git ignores `.env` and other real env files. Do not paste live values into issues, pull requests, screenshots, or this wiki.
+Copy [`.env.example`](https://github.com/neiljaywarner/refuge/blob/main/.env.example) to a local `.env` only on a machine you control, then fill values there. Git ignores `.env` and other real env files. Do not paste live values into issues, pull requests, screenshots, or this wiki.
 
 ## Local env
 
@@ -33,7 +33,7 @@ A CLI or mint process may pass `Platform.environment` into `StreamVideoConfig.fr
 
 Store `STREAM_API_KEY` and `STREAM_API_SECRET` as preview or CI secrets, or as function secrets on the mint. Default CI runs with the names unset, so `flutter test` does not need live Stream credentials.
 
-Do not pass `STREAM_API_SECRET` to `flutter build`, `flutter run`, or `tool/deploy_dev_web.dart`. Preview join still uses `STREAM_VIDEO_PREVIEW` and `STREAM_TOKEN_ENDPOINT` as described in [Stream video preview](Stream-Video-Preview).
+Do not pass `STREAM_API_SECRET` to `flutter build`, `flutter run`, or `tool/deploy_dev_web.dart`. Preview join still uses `STREAM_VIDEO_PREVIEW` and `STREAM_TOKEN_ENDPOINT` as described in [Stream video preview](https://github.com/neiljaywarner/refuge/blob/main/docs/wiki/Stream-Video-Preview.md).
 
 ## Code
 

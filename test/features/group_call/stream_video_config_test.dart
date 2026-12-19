@@ -91,11 +91,41 @@ void main() {
     expect(example, contains('${StreamVideoConfig.apiKeyName}='));
     expect(example, contains('${StreamVideoConfig.apiSecretName}='));
     expect(example, contains('${StreamVideoConfig.appIdName}='));
-    expect(RegExp(r'^STREAM_API_(KEY|SECRET)=\S+', multiLine: true).hasMatch(example), isFalse);
-    expect(RegExp(r'^STREAM_APP_ID=\S+', multiLine: true).hasMatch(example), isFalse);
+    for (final name in [
+      StreamVideoConfig.apiKeyName,
+      StreamVideoConfig.apiSecretName,
+      StreamVideoConfig.appIdName,
+    ]) {
+      final matches = RegExp('^$name=(.*)\$', multiLine: true).allMatches(example);
+      expect(matches, isNotEmpty, reason: name);
+      for (final match in matches) {
+        expect(match.group(1)!.trim(), isEmpty, reason: name);
+      }
+    }
 
     final gitignore = File('.gitignore').readAsStringSync();
     expect(gitignore, contains('**/.env'));
     expect(gitignore, contains('!.env.example'));
+  });
+
+  test('tracked files do not assign a non-empty Stream secret', () {
+    final listed = Process.runSync('git', ['ls-files']);
+    expect(listed.exitCode, 0);
+    final assignment = RegExp(
+      r'''^[ \t]*(?:export[ \t]+)?STREAM_API_SECRET[ \t]*=[ \t]*['"]?([^\s'"`,]+)''',
+      multiLine: true,
+    );
+    for (final path in (listed.stdout as String).split('\n')) {
+      if (path.isEmpty) continue;
+      final file = File(path);
+      if (!file.existsSync() || file.lengthSync() > 2 * 1024 * 1024) continue;
+      final String text;
+      try {
+        text = file.readAsStringSync();
+      } on FileSystemException {
+        continue;
+      }
+      expect(assignment.hasMatch(text), isFalse, reason: path);
+    }
   });
 }
