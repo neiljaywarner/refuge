@@ -182,7 +182,7 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                   radius: 14,
                   backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.15),
                   child: Text(
-                    post.authorName.isNotEmpty ? post.authorName[0] : 'P',
+                    post.authorName.isNotEmpty ? post.authorName.characters.first : 'P',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -570,7 +570,7 @@ class _CommentTile extends StatelessWidget {
                       radius: 11,
                       backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
                       child: Text(
-                        comment.authorName.isNotEmpty ? comment.authorName[0] : 'M',
+                        comment.authorName.isNotEmpty ? comment.authorName.characters.first : 'M',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,

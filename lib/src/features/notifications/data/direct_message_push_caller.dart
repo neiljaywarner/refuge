@@ -75,7 +75,9 @@ Future<void> _execute(Map<String, Object?> body, {bool waitForResponse = false})
     }
 
     if (waitForResponse) {
-      final outer = jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) return;
+      final outer = decoded is Map<String, dynamic> ? decoded : Map<String, dynamic>.from(decoded);
       final status = outer['responseStatusCode'];
       final responseBody = (outer['responseBody'] ?? '').toString().replaceAll(
         RegExp(r'eyJ[A-Za-z0-9_\-.]+'),

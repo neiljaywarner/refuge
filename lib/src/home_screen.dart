@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -65,8 +67,7 @@ String homeSpaceTitle(CommunityBrandConfig brand, String slug) =>
     brand.isBema ? bemaSpaceTitle(slug) : getBelongSpaceInfo(slug).title;
 
 /// First room shown on launch, and the room Back returns to.
-String defaultHomeSpace(CommunityBrandConfig brand) =>
-    brand.isBema ? 'study' : 'prayer';
+String defaultHomeSpace(CommunityBrandConfig brand) => brand.isBema ? 'study' : 'prayer';
 
 /// Public BEMA rooms hide older or off-brand rows. Saved for Later keeps
 /// every private bookmark, including posts from other rooms or earlier dates.
@@ -232,7 +233,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes);
+        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 
@@ -285,7 +286,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
           : content.length <= 280
           ? 2
           : 3;
-      analytics.logReflectionPublished(tag: toneTag, lengthBucket: lengthBucket);
+      unawaited(analytics.logReflectionPublished(tag: toneTag, lengthBucket: lengthBucket));
+      if (!context.mounted) return status;
       try {
         await ref
             .read(memberNotificationStoreProvider)
@@ -677,7 +679,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   orElse: () => null,
                 );
                 if (context.mounted && post != null) {
-                  ThreadedDiscussionSheet.show(context, post: post);
+                  unawaited(ThreadedDiscussionSheet.show(context, post: post));
                 }
               }
             },
@@ -1332,7 +1334,7 @@ class _BelongSubHeaderBar extends StatelessWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes);
+        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 

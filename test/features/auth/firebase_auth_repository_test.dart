@@ -75,7 +75,7 @@ void main() {
         displayName: 'Registered User',
         icocChurchAffiliation: 'Boston Church of Christ',
       );
-      authRepo.signOut();
+      await authRepo.signOut();
       expect(authRepo.currentSession().isSignedIn, isFalse);
 
       final session = await authRepo.signInWithPassword(
@@ -100,7 +100,7 @@ void main() {
         displayName: 'Real User',
         icocChurchAffiliation: 'I am not a member of an ICOC church',
       );
-      authRepo.signOut();
+      await authRepo.signOut();
 
       expect(
         () => authRepo.signInWithPassword(email: 'user@belong.org', password: 'wrongPassword'),
