@@ -50,6 +50,7 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
   late final TextEditingController _name = TextEditingController(text: widget.initialCallId);
   StreamTokenClient? _active;
   bool _busy = false;
+  bool _joining = false;
   bool _handedOff = false;
   String? _message;
   final List<_GuestLink> _links = [];
@@ -84,6 +85,7 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
     _handedOff = false;
     setState(() {
       _busy = true;
+      _joining = true;
       _message = null;
     });
     try {
@@ -106,7 +108,12 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
     } finally {
       if (!_handedOff) client.close();
       if (identical(_active, client)) _active = null;
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _joining = false;
+        });
+      }
     }
   }
 
@@ -366,7 +373,7 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
                   child: AsyncActionButton(
                     key: const Key('group_call_confirm_join_button'),
                     busyLabel: 'Joining call',
-                    isBusy: _busy,
+                    isBusy: _joining,
                     style: bema
                         ? FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(56),

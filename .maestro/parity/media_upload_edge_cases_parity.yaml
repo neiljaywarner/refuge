@@ -55,6 +55,11 @@ tags:
     id: "meme_url_input"
 - inputText: "javascript:alert(1)"
 - hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "attach_custom_meme_button"
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     id: "attach_custom_meme_button"
 - extendedWaitUntil:

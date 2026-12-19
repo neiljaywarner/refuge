@@ -33,10 +33,11 @@ void main() {
     await $(find.bySemanticsIdentifier('event_rsvp_event-weekly-online')).tap();
     await $.pumpAndSettle();
     expect($('RSVP'), findsWidgets);
+    expect($('Cancel RSVP'), findsNothing);
 
     await $(find.bySemanticsIdentifier('event_detail_back_button')).tap();
     await $.pumpAndSettle();
-    await $(find.bySemanticsIdentifier('events_back_to_spaces_button')).tap();
+    await $(find.bySemanticsIdentifier('events_back_button')).tap();
     await $.pumpAndSettle();
 
     await $(find.bySemanticsIdentifier('space_tile_study')).scrollTo();
@@ -98,6 +99,9 @@ void main() {
     await $.pumpAndSettle();
     await $.tester.enterText(find.bySemanticsIdentifier('meme_url_input'), 'javascript:alert(1)');
     await $.pumpAndSettle();
+    $.tester.testTextInput.hide();
+    await $.pumpAndSettle();
+    await $(find.bySemanticsIdentifier('attach_custom_meme_button')).scrollTo();
     await $(find.bySemanticsIdentifier('attach_custom_meme_button')).tap();
     await $.pumpAndSettle();
     expect(find.bySemanticsIdentifier('attach_media_unsupported_url'), findsOneWidget);

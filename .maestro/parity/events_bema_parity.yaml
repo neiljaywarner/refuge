@@ -59,12 +59,13 @@ tags:
 - tapOn:
     id: "event_rsvp_event-weekly-online"
 - extendedWaitUntil:
-    visible: "RSVP"
+    visible: ".*RSVP.*"
     timeout: 10000
+- assertNotVisible: ".*Cancel RSVP.*"
 - tapOn:
     id: "event_detail_back_button"
 - tapOn:
-    id: "events_back_to_spaces_button"
+    id: "events_back_button"
 - scrollUntilVisible:
     element:
       id: "space_tile_study"

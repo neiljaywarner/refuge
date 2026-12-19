@@ -287,6 +287,8 @@ class PreviewJoinCallSheet extends StatefulWidget {
 class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
   late final TextEditingController _link = TextEditingController(text: widget.previewLink ?? '');
   String? _message;
+  bool _joining = false;
+  bool _dismissRequested = false;
 
   @override
   void dispose() {
@@ -303,16 +305,19 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
   }
 
   Future<void> _join() async {
-    setState(() => _message = null);
+    setState(() {
+      _message = null;
+      _joining = true;
+    });
     try {
       final request = _request;
       await widget.onJoin(request);
-      if (!mounted) return;
+      if (!mounted || _dismissRequested) return;
       final navigator = Navigator.of(context);
       final binder = widget.inCallSessionFor;
       final binding = binder?.call(request);
       final dismissed = await navigator.maybePop();
-      if (!dismissed || binding == null || !navigator.mounted) return;
+      if (!dismissed || binding == null || !navigator.mounted || _dismissRequested) return;
       await openPreviewInCallScreen(
         context: navigator.context,
         session: binding.session,
@@ -321,9 +326,17 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
         participants: binding.participants,
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || _dismissRequested) return;
       setState(() => _message = previewJoinCallFailureMessage);
+    } finally {
+      if (mounted) setState(() => _joining = false);
     }
+  }
+
+  void _cancel() {
+    if (_joining) return;
+    _dismissRequested = true;
+    Navigator.of(context).maybePop();
   }
 
   @override
@@ -331,94 +344,98 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
     final theme = Theme.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
-    return Semantics(
-      identifier: 'preview_join_call_sheet',
-      label: 'Join call',
-      hint: 'Pre-join preview. Cancel leaves without starting a live call.',
-      child: Padding(
-        key: const Key('preview_join_call_sheet'),
-        padding: .fromLTRB(24, 20, 24, 24 + bottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: .min,
-              crossAxisAlignment: .stretch,
-              children: [
-                Text('Join call', style: theme.textTheme.titleLarge),
-                const SizedBox(height: 12),
-                Text(
-                  'You start muted, with your camera off. Turn them on when you are ready.',
-                  style: theme.textTheme.bodyLarge,
-                ),
-                const SizedBox(height: 12),
-                Semantics(
-                  identifier: 'preview_join_call_muted_status',
-                  label: 'Microphone off',
-                  child: Text(
-                    'Microphone off',
-                    key: const Key('preview_join_call_muted_status'),
-                    style: theme.textTheme.bodyMedium,
+    return PopScope(
+      canPop: !_joining,
+      child: Semantics(
+        identifier: 'preview_join_call_sheet',
+        label: 'Join call',
+        hint: 'Pre-join preview. Cancel leaves without starting a live call.',
+        child: Padding(
+          key: const Key('preview_join_call_sheet'),
+          padding: .fromLTRB(24, 20, 24, 24 + bottom),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .stretch,
+                children: [
+                  Text('Join call', style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  Text(
+                    'You start muted, with your camera off. Turn them on when you are ready.',
+                    style: theme.textTheme.bodyLarge,
                   ),
-                ),
-                Semantics(
-                  identifier: 'preview_join_call_camera_status',
-                  label: 'Camera off',
-                  child: Text(
-                    'Camera off',
-                    key: const Key('preview_join_call_camera_status'),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Semantics(
-                  identifier: 'preview_join_call_sheet_link_field',
-                  textField: true,
-                  label: 'Preview call link',
-                  hint: 'Optional. Paste a room name or preview link.',
-                  child: TextField(
-                    key: const Key('preview_join_call_sheet_link_field'),
-                    controller: _link,
-                    textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(
-                      labelText: 'Preview call link',
-                      helperText: 'Optional. Paste a room name or preview link.',
+                  const SizedBox(height: 12),
+                  Semantics(
+                    identifier: 'preview_join_call_muted_status',
+                    label: 'Microphone off',
+                    child: Text(
+                      'Microphone off',
+                      key: const Key('preview_join_call_muted_status'),
+                      style: theme.textTheme.bodyMedium,
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Semantics(
-                  identifier: 'preview_join_call_confirm_button',
-                  button: true,
-                  label: 'Join call',
-                  hint: 'Starts the preview join. Parity flows cancel instead.',
-                  child: AsyncActionButton(
-                    key: const Key('preview_join_call_confirm_button'),
-                    busyLabel: 'Joining call',
-                    onPressed: _join,
-                    child: const Text('Join call'),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Semantics(
-                  identifier: 'preview_join_call_cancel_button',
-                  button: true,
-                  label: 'Cancel',
-                  hint: 'Closes the pre-join sheet without joining',
-                  child: Tooltip(
-                    message: 'Cancel',
-                    child: TextButton(
-                      key: const Key('preview_join_call_cancel_button'),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      child: const Text('Cancel'),
+                  Semantics(
+                    identifier: 'preview_join_call_camera_status',
+                    label: 'Camera off',
+                    child: Text(
+                      'Camera off',
+                      key: const Key('preview_join_call_camera_status'),
+                      style: theme.textTheme.bodyMedium,
                     ),
                   ),
-                ),
-                if (_message != null) ...[
                   const SizedBox(height: 16),
-                  Text(_message!, style: theme.textTheme.bodyMedium),
+                  Semantics(
+                    identifier: 'preview_join_call_sheet_link_field',
+                    textField: true,
+                    label: 'Preview call link',
+                    hint: 'Optional. Paste a room name or preview link.',
+                    child: TextField(
+                      key: const Key('preview_join_call_sheet_link_field'),
+                      controller: _link,
+                      textInputAction: TextInputAction.done,
+                      decoration: const InputDecoration(
+                        labelText: 'Preview call link',
+                        helperText: 'Optional. Paste a room name or preview link.',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Semantics(
+                    identifier: 'preview_join_call_confirm_button',
+                    button: true,
+                    label: 'Join call',
+                    hint: 'Starts the preview join. Parity flows cancel instead.',
+                    child: AsyncActionButton(
+                      key: const Key('preview_join_call_confirm_button'),
+                      busyLabel: 'Joining call',
+                      isBusy: _joining,
+                      onPressed: _joining ? null : _join,
+                      child: const Text('Join call'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Semantics(
+                    identifier: 'preview_join_call_cancel_button',
+                    button: true,
+                    label: 'Cancel',
+                    hint: 'Closes the pre-join sheet without joining',
+                    child: Tooltip(
+                      message: 'Cancel',
+                      child: TextButton(
+                        key: const Key('preview_join_call_cancel_button'),
+                        onPressed: _joining ? null : _cancel,
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                  ),
+                  if (_message != null) ...[
+                    const SizedBox(height: 16),
+                    Text(_message!, style: theme.textTheme.bodyMedium),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
