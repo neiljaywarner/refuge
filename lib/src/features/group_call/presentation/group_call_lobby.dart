@@ -321,7 +321,6 @@ class _GroupCallLobbyPageState extends State<GroupCallLobbyPage> {
               if (bema) ...[
                 Semantics(
                   identifier: 'bema_call_welcome',
-                  label: 'Sunday discussion, about an hour. You join with mic and camera off.',
                   child: Text(
                     'Sunday discussion, about an hour. You join with mic and camera off.',
                     key: const Key('bema_call_welcome'),

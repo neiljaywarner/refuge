@@ -215,6 +215,72 @@ void main() {
     expect(find.byKey(const Key('preview_join_call_button')), findsOneWidget);
   });
 
+  testWidgets('successful join closes the sheet after a delayed onJoin with an in-call binder', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final session = FakePreviewInCallSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PreviewJoinCallEntry(
+            previewEnabled: true,
+            signedIn: true,
+            config: _configured,
+            inCallSessionFor: (_) => PreviewInCallBinding(session: session),
+            onJoin: (_) async {
+              await gate.future;
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('preview_join_call_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('preview_join_call_confirm_button')));
+    await tester.pump();
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsNothing);
+    expect(find.byKey(const Key('preview_in_call_screen')), findsOneWidget);
+  });
+
+  testWidgets('successful join closes the sheet after a delayed onJoin without an in-call binder', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PreviewJoinCallEntry(
+            previewEnabled: true,
+            signedIn: true,
+            config: _configured,
+            onJoin: (_) async {
+              await gate.future;
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('preview_join_call_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('preview_join_call_confirm_button')));
+    await tester.pump();
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('preview_join_call_sheet')), findsNothing);
+    expect(find.byKey(const Key('preview_in_call_screen')), findsNothing);
+  });
+
   testWidgets('a failed in-call binder keeps the join sheet and shows the failure', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

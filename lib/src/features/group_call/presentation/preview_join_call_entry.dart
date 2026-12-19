@@ -89,7 +89,6 @@ class _PreviewJoinCallUnavailable extends StatelessWidget {
     final theme = Theme.of(context);
     return Semantics(
       identifier: 'preview_join_call_unavailable',
-      label: previewJoinCallUnavailableMessage,
       child: Material(
         key: const Key('preview_join_call_unavailable'),
         color: theme.colorScheme.surfaceContainerHighest,
@@ -315,9 +314,19 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
       if (!mounted || _dismissRequested) return;
       final navigator = Navigator.of(context);
       final binder = widget.inCallSessionFor;
-      final binding = binder?.call(request);
-      final dismissed = await navigator.maybePop();
-      if (!dismissed || binding == null || !navigator.mounted || _dismissRequested) return;
+      PreviewInCallBinding? binding;
+      try {
+        binding = binder?.call(request);
+      } catch (_) {
+        if (!mounted || _dismissRequested) return;
+        setState(() => _message = previewJoinCallFailureMessage);
+        return;
+      }
+      if (mounted) setState(() => _joining = false);
+      if (!mounted || _dismissRequested) return;
+      navigator.pop();
+      if (_dismissRequested || !navigator.mounted) return;
+      if (binding == null) return;
       await openPreviewInCallScreen(
         context: navigator.context,
         session: binding.session,
@@ -329,7 +338,7 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
       if (!mounted || _dismissRequested) return;
       setState(() => _message = previewJoinCallFailureMessage);
     } finally {
-      if (mounted) setState(() => _joining = false);
+      if (mounted && _joining) setState(() => _joining = false);
     }
   }
 
@@ -369,7 +378,6 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
                   const SizedBox(height: 12),
                   Semantics(
                     identifier: 'preview_join_call_muted_status',
-                    label: 'Microphone off',
                     child: Text(
                       'Microphone off',
                       key: const Key('preview_join_call_muted_status'),
@@ -378,7 +386,6 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
                   ),
                   Semantics(
                     identifier: 'preview_join_call_camera_status',
-                    label: 'Camera off',
                     child: Text(
                       'Camera off',
                       key: const Key('preview_join_call_camera_status'),
