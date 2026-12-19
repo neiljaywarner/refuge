@@ -28,10 +28,7 @@ double _aboutDialogWidth(double screenWidth) {
 /// Failure stays quiet: the sentence above the link is still readable.
 Future<void> _openGiphyHome() async {
   try {
-    await launchUrl(
-      Uri.parse('https://giphy.com'),
-      mode: LaunchMode.externalApplication,
-    );
+    await launchUrl(Uri.parse('https://giphy.com'), mode: LaunchMode.externalApplication);
   } catch (_) {
     // The gratitude line stays readable when the browser cannot open.
   }
@@ -88,8 +85,7 @@ void showAboutRefugeDialog(
                     'assets/images/belong_logo.png',
                     width: 32,
                     height: 32,
-                    errorBuilder: (_, _, _) =>
-                        const Text('♾️', style: TextStyle(fontSize: 22)),
+                    errorBuilder: (_, _, _) => const Text('♾️', style: TextStyle(fontSize: 22)),
                   ),
                 ),
               if (!brand.isBema) const Gap(10),
@@ -102,9 +98,7 @@ void showAboutRefugeDialog(
                       version: versionFuture,
                       primaryColor: primaryColor,
                       isContrast: isContrast,
-                      communityName: brand.isBema
-                          ? aboutActionLabel(brand)
-                          : brand.fullName,
+                      communityName: brand.isBema ? aboutActionLabel(brand) : brand.fullName,
                       includeVersion: !brand.isBema,
                     ),
                     if (!brand.isBema)
@@ -138,9 +132,7 @@ void showAboutRefugeDialog(
                           : primaryColor.withValues(alpha: 0.08),
                       borderRadius: .circular(8),
                       border: Border.all(
-                        color: isContrast
-                            ? Colors.yellow
-                            : primaryColor.withValues(alpha: 0.25),
+                        color: isContrast ? Colors.yellow : primaryColor.withValues(alpha: 0.25),
                       ),
                     ),
                     child: Column(
@@ -148,10 +140,7 @@ void showAboutRefugeDialog(
                       children: [
                         Text(
                           '"I praise you because I am fearfully and wonderfully made; your works are wonderful, I know that full well."',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontStyle: FontStyle.italic,
-                          ),
+                          style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic),
                         ),
                         SizedBox(height: 4),
                         Semantics(
@@ -159,10 +148,7 @@ void showAboutRefugeDialog(
                           excludeSemantics: true,
                           child: Text(
                             '— Psalm 139:14',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontStyle: FontStyle.italic,
-                            ),
+                            style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic),
                           ),
                         ),
                       ],
@@ -173,11 +159,7 @@ void showAboutRefugeDialog(
                   const Text(
                     'A small group that discusses the BEMA podcast together.',
                     key: Key('about_bema_demo_label'),
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.35,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TextStyle(fontSize: 16, height: 1.35, fontWeight: FontWeight.w600),
                   )
                 else
                   AboutBuildStamp(identity: identity, version: versionFuture),
@@ -193,10 +175,7 @@ void showAboutRefugeDialog(
                     dense: true,
                     title: const Text(
                       'High Contrast Mode',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                     subtitle: const Text(
                       'Stark black & yellow palette for maximum visual clarity',
@@ -204,9 +183,7 @@ void showAboutRefugeDialog(
                     ),
                     value: currentMode == SensoryMode.contrast,
                     onChanged: (val) {
-                      onSelectMode?.call(
-                        val ? SensoryMode.contrast : SensoryMode.sage,
-                      );
+                      onSelectMode?.call(val ? SensoryMode.contrast : SensoryMode.sage);
                       Navigator.pop(ctx);
                     },
                   ),
@@ -299,10 +276,7 @@ void showAboutRefugeDialog(
                   const Divider(height: 20),
                   Text(
                     'About Belong on the Spectrum:',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   const Gap(4),
                   Text(
@@ -318,9 +292,7 @@ void showAboutRefugeDialog(
                   const Gap(8),
                   Text(
                     key: const Key('about_giphy_line'),
-                    brand.isBema
-                        ? 'GIF features are gratefully powered by GIPHY.'
-                        : 'GIF features are gratefully powered by GIPHY. GIPHY does not endorse Belong.',
+                    brand.isBema ? 'GIF features are gratefully powered by GIPHY.' : 'GIF features are gratefully powered by GIPHY. GIPHY does not endorse Belong.',
                     style: const TextStyle(fontSize: 11.5, height: 1.4),
                   ),
                   Align(
@@ -334,10 +306,7 @@ void showAboutRefugeDialog(
                         visualDensity: VisualDensity.compact,
                       ),
                       onPressed: _openGiphyHome,
-                      child: const Text(
-                        'giphy.com',
-                        style: TextStyle(fontSize: 11.5),
-                      ),
+                      child: const Text('giphy.com', style: TextStyle(fontSize: 11.5)),
                     ),
                   ),
                   const Divider(height: 20),
@@ -367,26 +336,17 @@ void showAboutRefugeDialog(
                   onOpenFeedback();
                 },
                 icon: const Icon(Icons.how_to_vote_outlined, size: 16),
-                label: const Text(
-                  'Vote & Feedback',
-                  style: TextStyle(fontSize: 12),
-                ),
+                label: const Text('Vote & Feedback', style: TextStyle(fontSize: 12)),
               ),
             if (!brand.isBema)
               OutlinedButton.icon(
                 onPressed: () {
                   Navigator.of(ctx).pop();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => TalkerScreen(talker: talker),
-                    ),
-                  );
+                  Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => TalkerScreen(talker: talker)));
                 },
                 icon: const Icon(Icons.receipt_long_rounded, size: 16),
-                label: const Text(
-                  'Diagnostics & Logs',
-                  style: TextStyle(fontSize: 12),
-                ),
+                label: const Text('Diagnostics & Logs', style: TextStyle(fontSize: 12)),
               ),
             Semantics(
               identifier: 'about_belong_close_button',
@@ -415,18 +375,13 @@ Widget _sensoryChoiceChip({
   selected: selected,
   label: label,
   hint: 'Applies this sensory comfort theme',
-  child: ChoiceChip(
-    label: Text(label),
-    selected: selected,
-    onSelected: (_) => onSelected(),
-  ),
+  child: ChoiceChip(label: Text(label), selected: selected, onSelected: (_) => onSelected()),
 );
 
 /// Belong copy when the dialog is opened outside a [ProviderScope] (widget tests).
 CommunityBrandConfig _brandOrBelong(BuildContext context) {
   try {
-    return ProviderScope.containerOf(context)
-        .read(communityBrandConfigProvider);
+    return ProviderScope.containerOf(context).read(communityBrandConfigProvider);
   } on StateError {
     return const CommunityBrandConfig.belong();
   }

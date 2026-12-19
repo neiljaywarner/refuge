@@ -73,12 +73,8 @@ class ReflectionComposer extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final initialTone = isImagePost
-        ? (selectedSpace == 'memes'
-              ? '[Autism & Faith Meme]'
-              : '[Special Interest]')
-        : (selectedSpace == 'memes'
-              ? '[Autism & Faith Meme]'
-              : '[Prayer Request]');
+        ? (selectedSpace == 'memes' ? '[Autism & Faith Meme]' : '[Special Interest]')
+        : (selectedSpace == 'memes' ? '[Autism & Faith Meme]' : '[Prayer Request]');
     final selectedTone = useState(initialTone);
     final priorTone = useState<String?>(null);
     final attachedMeme = useState<CalmMeme?>(null);
@@ -150,9 +146,7 @@ class ReflectionComposer extends HookWidget {
 
       final specialInterest = specialInterestController.text.trim().isNotEmpty
           ? specialInterestController.text.trim()
-          : (selectedTone.value.contains('Meme')
-                ? 'Faith & Neurodiversity'
-                : null);
+          : (selectedTone.value.contains('Meme') ? 'Faith & Neurodiversity' : null);
 
       isPublishing.value = true;
       try {
@@ -210,15 +204,12 @@ class ReflectionComposer extends HookWidget {
     }
 
     final hasActiveImage =
-        customImageUrl.value.isNotEmpty ||
-        (attachedMeme.value?.imageUrl != null);
+        customImageUrl.value.isNotEmpty || (attachedMeme.value?.imageUrl != null);
 
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     // Above 1.3 the space name ("Prayer Sanctuary") needs more than two
     // lines. Null max lines lets the hint wrap instead of ellipsizing (#932).
-    final int? collapsedHintLines = textScale > 1.3
-        ? null
-        : (textScale > 1.15 ? 2 : 1);
+    final int? collapsedHintLines = textScale > 1.3 ? null : (textScale > 1.15 ? 2 : 1);
 
     if (!isExpanded.value) {
       return Container(
@@ -266,8 +257,7 @@ class ReflectionComposer extends HookWidget {
                       ),
                       hintStyle: TextStyle(
                         fontSize: 12,
-                        color: Theme.of(context).textTheme.bodySmall?.color
-                            ?.withValues(alpha: 0.7),
+                        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                       ),
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(vertical: 6),
@@ -284,17 +274,11 @@ class ReflectionComposer extends HookWidget {
               child: IconButton(
                 key: const Key('composer_add_meme_compact_button'),
                 tooltip: 'Add Meme / GIF',
-                icon: const Icon(
-                  Icons.sentiment_very_satisfied_outlined,
-                  size: 18,
-                ),
+                icon: const Icon(Icons.sentiment_very_satisfied_outlined, size: 18),
                 visualDensity: VisualDensity.compact,
                 onPressed: () {
                   isExpanded.value = true;
-                  showMemeGalleryModal(
-                    context,
-                    onSelectedMeme: handleSelectMeme,
-                  );
+                  showMemeGalleryModal(context, onSelectedMeme: handleSelectMeme);
                 },
               ),
             ),
@@ -353,10 +337,7 @@ class ReflectionComposer extends HookWidget {
                     ),
                     underline: const SizedBox(),
                     items: kToneOptions
-                        .map(
-                          (tone) =>
-                              DropdownMenuItem(value: tone, child: Text(tone)),
-                        )
+                        .map((tone) => DropdownMenuItem(value: tone, child: Text(tone)))
                         .toList(),
                     onChanged: (val) {
                       if (val != null) selectedTone.value = val;
@@ -372,10 +353,7 @@ class ReflectionComposer extends HookWidget {
                     child: IconButton(
                       key: const Key('composer_collapse_button'),
                       tooltip: 'Collapse',
-                      icon: const Icon(
-                        Icons.close_fullscreen_rounded,
-                        size: 16,
-                      ),
+                      icon: const Icon(Icons.close_fullscreen_rounded, size: 16),
                       visualDensity: VisualDensity.compact,
                       onPressed: () {
                         isExpanded.value = false;
@@ -401,14 +379,9 @@ class ReflectionComposer extends HookWidget {
                   isDense: true,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8.0),
-                    borderSide: BorderSide(
-                      color: Theme.of(context).dividerColor,
-                    ),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 ),
               ),
             ],
@@ -419,20 +392,14 @@ class ReflectionComposer extends HookWidget {
                 controller: imageUrlController,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.link_rounded, size: 16),
-                  hintText:
-                      'Paste Image URL (https://...) or tap Add Meme below',
+                  hintText: 'Paste Image URL (https://...) or tap Add Meme below',
                   hintStyle: const TextStyle(fontSize: 11),
                   isDense: true,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8.0),
-                    borderSide: BorderSide(
-                      color: Theme.of(context).dividerColor,
-                    ),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 ),
               ),
               if (kIsWeb) ...[
@@ -440,9 +407,8 @@ class ReflectionComposer extends HookWidget {
                 Text(
                   key: const Key('image_post_web_helper_text'),
                   'On web, use an image URL or Add Meme / GIF. Device upload is not available yet.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
               const SizedBox(height: 6),
@@ -450,23 +416,16 @@ class ReflectionComposer extends HookWidget {
                 key: const Key('image_post_alt_text_input'),
                 controller: altTextController,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(
-                    Icons.accessibility_new_rounded,
-                    size: 16,
-                  ),
-                  hintText: 'Image description / alt-text (for screen readers & sensory comfort)...',
+                  prefixIcon: const Icon(Icons.accessibility_new_rounded, size: 16),
+                  hintText:
+                      'Image description / alt-text (for screen readers & sensory comfort)...',
                   hintStyle: const TextStyle(fontSize: 11),
                   isDense: true,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8.0),
-                    borderSide: BorderSide(
-                      color: Theme.of(context).dividerColor,
-                    ),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 ),
               ),
             ],
@@ -492,10 +451,7 @@ class ReflectionComposer extends HookWidget {
                         errorBuilder: (context, error, stackTrace) => Container(
                           height: 60,
                           alignment: Alignment.center,
-                          child: const Text(
-                            '🖼️ [Image Attached]',
-                            style: TextStyle(fontSize: 12),
-                          ),
+                          child: const Text('🖼️ [Image Attached]', style: TextStyle(fontSize: 12)),
                         ),
                       ),
                     ),
@@ -518,11 +474,7 @@ class ReflectionComposer extends HookWidget {
                             color: Colors.black54,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
-                            Icons.close,
-                            size: 14,
-                            color: Colors.white,
-                          ),
+                          child: const Icon(Icons.close, size: 14, color: Colors.white),
                         ),
                       ),
                     ),
@@ -556,9 +508,7 @@ class ReflectionComposer extends HookWidget {
                       key: const Key('reflection_composer_input'),
                       controller: contentController,
                       autofocus: true,
-                      maxLines: isImagePost || attachedMeme.value != null
-                          ? 2
-                          : 3,
+                      maxLines: isImagePost || attachedMeme.value != null ? 2 : 3,
                       decoration: InputDecoration(
                         hintText: isImagePost
                             ? 'Add an optional caption, thought, or context for this image...'
@@ -566,9 +516,7 @@ class ReflectionComposer extends HookWidget {
                         hintStyle: const TextStyle(fontSize: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.0),
-                          borderSide: BorderSide(
-                            color: Theme.of(context).dividerColor,
-                          ),
+                          borderSide: BorderSide(color: Theme.of(context).dividerColor),
                         ),
                         contentPadding: const EdgeInsets.all(12.0),
                       ),
@@ -581,10 +529,7 @@ class ReflectionComposer extends HookWidget {
               Container(
                 key: const Key('attached_meme_banner'),
                 margin: const EdgeInsets.only(top: 8.0),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10.0,
-                  vertical: 6.0,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
                 decoration: BoxDecoration(
                   color: Colors.amber.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8.0),
@@ -612,10 +557,7 @@ class ReflectionComposer extends HookWidget {
                         ),
                       )
                     else
-                      Text(
-                        attachedMeme.value!.icon,
-                        style: const TextStyle(fontSize: 16),
-                      ),
+                      Text(attachedMeme.value!.icon, style: const TextStyle(fontSize: 16)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -623,9 +565,7 @@ class ReflectionComposer extends HookWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: isContrast
-                              ? Colors.yellow
-                              : Colors.amber.shade900,
+                          color: isContrast ? Colors.yellow : Colors.amber.shade900,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -654,32 +594,16 @@ class ReflectionComposer extends HookWidget {
                 OutlinedButton.icon(
                   key: const Key('add_meme_gif_button'),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     side: BorderSide(
-                      color: isContrast
-                          ? Colors.white
-                          : Theme.of(context).dividerColor,
+                      color: isContrast ? Colors.white : Theme.of(context).dividerColor,
                     ),
                   ),
-                  onPressed: () => showMemeGalleryModal(
-                    context,
-                    onSelectedMeme: handleSelectMeme,
-                  ),
-                  icon: const Icon(
-                    Icons.sentiment_very_satisfied_outlined,
-                    size: 14,
-                  ),
+                  onPressed: () => showMemeGalleryModal(context, onSelectedMeme: handleSelectMeme),
+                  icon: const Icon(Icons.sentiment_very_satisfied_outlined, size: 14),
                   label: Text(
-                    attachedMeme.value != null
-                        ? 'Change Meme'
-                        : 'Add Meme / GIF',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    attachedMeme.value != null ? 'Change Meme' : 'Add Meme / GIF',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                 ),
                 if (!isModal)
@@ -691,17 +615,12 @@ class ReflectionComposer extends HookWidget {
                     ),
                     onPressed: () => isExpanded.value = false,
                     icon: const Icon(Icons.unfold_less_rounded, size: 14),
-                    label: const Text(
-                      'Collapse',
-                      style: TextStyle(fontSize: 11),
-                    ),
+                    label: const Text('Collapse', style: TextStyle(fontSize: 11)),
                   ),
                 Semantics(
                   identifier: 'publish_reflection_button',
                   button: true,
-                  label: isImagePost
-                      ? 'Publish Image Post'
-                      : 'Publish Reflection',
+                  label: isImagePost ? 'Publish Image Post' : 'Publish Reflection',
                   hint: 'Shares this reflection with the fellowship',
                   child: AsyncActionButton(
                     key: const Key('publish_reflection_button'),
@@ -711,27 +630,17 @@ class ReflectionComposer extends HookWidget {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       foregroundColor: isContrast ? Colors.black : Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10.0),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     ),
                     onPressed: handlePublish,
                     icon: Icon(
-                      isImagePost
-                          ? Icons.photo_library_outlined
-                          : Icons.send_rounded,
+                      isImagePost ? Icons.photo_library_outlined : Icons.send_rounded,
                       size: 14,
                     ),
                     child: Text(
                       isImagePost ? 'Publish Image Post' : 'Publish Reflection',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
@@ -749,8 +658,7 @@ class ReflectionComposer extends HookWidget {
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.escape) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
           Navigator.of(context).maybePop();
           return KeyEventResult.handled;
         }

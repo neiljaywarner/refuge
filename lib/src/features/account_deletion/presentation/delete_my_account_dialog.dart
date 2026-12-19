@@ -91,9 +91,7 @@ class DeleteMyAccountDialog extends HookConsumerWidget {
             hint: 'Cancels account deletion and returns to your profile',
             child: TextButton(
               key: const Key('delete_my_account_cancel_button'),
-              onPressed: submitting.value
-                  ? null
-                  : () => Navigator.of(context).pop(),
+              onPressed: submitting.value ? null : () => Navigator.of(context).pop(),
               child: const Text('Cancel'),
             ),
           ),

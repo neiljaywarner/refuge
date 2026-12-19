@@ -1,6 +1,8 @@
 appId: com.belongonthespectrum.refuge.dev
 # Black-box large text / font scale and sensory comfort. Restores Standard and Sage.
 # Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+# Standard keeps the operating-system text scale, so a 1.5 system size can leave
+# the large-font layout in place. Open About from whichever home chrome is showing.
 name: "Large text and sensory comfort (parity)"
 tags:
   - parity
@@ -41,11 +43,27 @@ tags:
       - tapOn:
           id: "sensory_font_scale_standard"
       - extendedWaitUntil:
-          visible: ".*Vote & Feedback.*"
+          visible: ".*(Vote & Feedback|Open navigation menu).*"
           timeout: 15000
 
-- tapOn:
-    id: "about_belong_info_button"
+- runFlow:
+    when:
+      visible:
+        id: "about_belong_info_button"
+    commands:
+      - tapOn:
+          id: "about_belong_info_button"
+- runFlow:
+    when:
+      notVisible:
+        id: "about_belong_dialog"
+      visible:
+        id: "large_font_open_drawer_button"
+    commands:
+      - tapOn:
+          id: "large_font_open_drawer_button"
+      - tapOn:
+          id: "banner_learn_more_button"
 - extendedWaitUntil:
     visible:
       id: "about_belong_dialog"
@@ -81,7 +99,7 @@ tags:
 - assertVisible:
     id: "bottom_nav_tab_home"
 
-# Restore Standard so the next run starts from the default layout.
+# Restore Standard so the next run starts from the default in-app scale.
 - tapOn:
     id: "large_font_open_drawer_button"
 - tapOn:
@@ -104,9 +122,21 @@ tags:
 - tapOn:
     id: "sensory_font_scale_standard"
 - extendedWaitUntil:
-    visible: ".*Vote & Feedback.*"
+    visible: ".*(Vote & Feedback|Open navigation menu).*"
     timeout: 15000
 - assertVisible:
     id: "feed_tab"
-- assertVisible:
-    id: "about_belong_info_button"
+- runFlow:
+    when:
+      visible:
+        id: "about_belong_info_button"
+    commands:
+      - assertVisible:
+          id: "about_belong_info_button"
+- runFlow:
+    when:
+      notVisible:
+        id: "about_belong_info_button"
+    commands:
+      - assertVisible:
+          id: "large_font_open_drawer_button"

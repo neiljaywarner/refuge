@@ -1,6 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart'
-    as fb_auth
-    hide EmailAuthProvider;
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth hide EmailAuthProvider;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_ui_auth/firebase_ui_auth.dart';
 import 'package:flutter/material.dart';
@@ -46,9 +44,7 @@ class BelongEditableAvatar extends ConsumerWidget {
               CircleAvatar(
                 radius: radius,
                 backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                backgroundImage: hasPhoto
-                    ? NetworkImage(profile.avatarUrl!)
-                    : null,
+                backgroundImage: hasPhoto ? NetworkImage(profile.avatarUrl!) : null,
                 onBackgroundImageError: hasPhoto ? (_, _) {} : null,
                 child: !hasPhoto
                     ? Text(
@@ -56,9 +52,7 @@ class BelongEditableAvatar extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: radius * 0.65,
                           fontWeight: FontWeight.bold,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onPrimaryContainer,
+                          color: Theme.of(context).colorScheme.onPrimaryContainer,
                         ),
                       )
                     : null,
@@ -71,16 +65,9 @@ class BelongEditableAvatar extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.primary,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Theme.of(context).cardColor,
-                      width: 1.5,
-                    ),
+                    border: Border.all(color: Theme.of(context).cardColor, width: 1.5),
                   ),
-                  child: Icon(
-                    Icons.camera_alt,
-                    size: radius * 0.45,
-                    color: Colors.white,
-                  ),
+                  child: Icon(Icons.camera_alt, size: radius * 0.45, color: Colors.white),
                 ),
               ),
             ],
@@ -97,10 +84,8 @@ class BelongEditableAvatar extends ConsumerWidget {
 class MemberProfileDialog extends HookConsumerWidget {
   const MemberProfileDialog({super.key});
 
-  static Future<void> show(BuildContext context) => showDialog<void>(
-    context: context,
-    builder: (_) => const MemberProfileDialog(),
-  );
+  static Future<void> show(BuildContext context) =>
+      showDialog<void>(context: context, builder: (_) => const MemberProfileDialog());
 
   static bool _isSystemDefaultBio(String bio) {
     final trimmed = bio.trim();
@@ -124,9 +109,7 @@ class MemberProfileDialog extends HookConsumerWidget {
     final brand = ref.watch(communityBrandConfigProvider);
     final profile = ref.watch(memberProfileProvider);
 
-    final firstNameController = useTextEditingController(
-      text: profile.firstName,
-    );
+    final firstNameController = useTextEditingController(text: profile.firstName);
     final lastNameController = useTextEditingController(text: profile.lastName);
     final emailController = useTextEditingController(text: profile.email);
     final bioController = useTextEditingController(
@@ -135,9 +118,7 @@ class MemberProfileDialog extends HookConsumerWidget {
     final churchAffiliationController = useTextEditingController(
       text: profile.icocChurchAffiliation ?? '',
     );
-    final selectedAffiliation = useState<String?>(
-      profile.icocChurchAffiliation,
-    );
+    final selectedAffiliation = useState<String?>(profile.icocChurchAffiliation);
     useEffect(() {
       final restored = profile.icocChurchAffiliation;
       if (restored != null &&
@@ -181,9 +162,7 @@ class MemberProfileDialog extends HookConsumerWidget {
         firstNameController.text.trim(),
         lastNameController.text.trim(),
       ].where((part) => part.isNotEmpty).join(' ');
-      final effectiveName = combinedName.isNotEmpty
-          ? combinedName
-          : profile.displayName;
+      final effectiveName = combinedName.isNotEmpty ? combinedName : profile.displayName;
       final effectiveBio = bioController.text.trim().isNotEmpty
           ? bioController.text.trim()
           : profile.bio;
@@ -205,9 +184,7 @@ class MemberProfileDialog extends HookConsumerWidget {
         ? TextButton(
             key: const Key('profile_sign_out_button'),
             style: TextButton.styleFrom(
-              visualDensity: largeText
-                  ? VisualDensity.standard
-                  : VisualDensity.compact,
+              visualDensity: largeText ? VisualDensity.standard : VisualDensity.compact,
               minimumSize: largeText ? const Size(48, 48) : null,
             ),
             onPressed: signOut,
@@ -222,9 +199,7 @@ class MemberProfileDialog extends HookConsumerWidget {
       child: TextButton(
         key: const Key('profile_cancel_button'),
         style: TextButton.styleFrom(
-          visualDensity: largeText
-              ? VisualDensity.standard
-              : VisualDensity.compact,
+          visualDensity: largeText ? VisualDensity.standard : VisualDensity.compact,
           minimumSize: largeText ? const Size(48, 48) : null,
         ),
         onPressed: cancel,
@@ -239,9 +214,7 @@ class MemberProfileDialog extends HookConsumerWidget {
       child: FilledButton(
         key: const Key('profile_save_sign_in_button'),
         style: FilledButton.styleFrom(
-          visualDensity: largeText
-              ? VisualDensity.standard
-              : VisualDensity.compact,
+          visualDensity: largeText ? VisualDensity.standard : VisualDensity.compact,
           minimumSize: largeText ? const Size(48, 48) : null,
         ),
         onPressed: saveProfile,
@@ -255,10 +228,7 @@ class MemberProfileDialog extends HookConsumerWidget {
         stretch(saveButton),
         const SizedBox(height: 8),
         stretch(cancelButton),
-        if (signOutButton != null) ...[
-          const SizedBox(height: 8),
-          stretch(signOutButton),
-        ],
+        if (signOutButton != null) ...[const SizedBox(height: 8), stretch(signOutButton)],
       ],
     );
 
@@ -281,13 +251,8 @@ class MemberProfileDialog extends HookConsumerWidget {
                 mainAxisSize: .min,
                 children: [
                   Text(
-                    profile.isSignedIn
-                        ? profile.displayName
-                        : 'Member Profile & Sign-In',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    profile.isSignedIn ? profile.displayName : 'Member Profile & Sign-In',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   if (profile.isSignedIn && profile.email.isNotEmpty)
                     Text(
@@ -324,9 +289,7 @@ class MemberProfileDialog extends HookConsumerWidget {
             key: largeText ? const Key('profile_sheet_scroll') : null,
             child: Column(
               mainAxisSize: .min,
-              crossAxisAlignment: largeText
-                  ? CrossAxisAlignment.stretch
-                  : CrossAxisAlignment.start,
+              crossAxisAlignment: largeText ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
               children: [
                 if (validationError.value != null) ...[
                   Container(
@@ -336,26 +299,17 @@ class MemberProfileDialog extends HookConsumerWidget {
                     decoration: BoxDecoration(
                       color: Colors.red.withValues(alpha: 0.12),
                       borderRadius: .circular(8),
-                      border: Border.all(
-                        color: Colors.red.withValues(alpha: 0.35),
-                      ),
+                      border: Border.all(color: Colors.red.withValues(alpha: 0.35)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          size: 16,
-                          color: Colors.red,
-                        ),
+                        const Icon(Icons.info_outline_rounded, size: 16, color: Colors.red),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             validationError.value!,
                             key: const Key('profile_affiliation_error_text'),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.red,
-                            ),
+                            style: const TextStyle(fontSize: 11, color: Colors.red),
                           ),
                         ),
                       ],
@@ -436,18 +390,12 @@ class MemberProfileDialog extends HookConsumerWidget {
                         fit: FlexFit.loose,
                         child: Text(
                           brand.fellowshipAffiliationPrompt,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                         ),
                       ),
                       const Text(
                         ' *',
-                        style: TextStyle(
-                          color: Colors.red,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -456,8 +404,7 @@ class MemberProfileDialog extends HookConsumerWidget {
                     'Required: Confirms whether you are part of our church fellowship or a welcoming visitor.',
                     style: TextStyle(
                       fontSize: 10.5,
-                      color: Theme.of(context).textTheme.bodySmall?.color
-                          ?.withValues(alpha: 0.7),
+                      color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -466,20 +413,12 @@ class MemberProfileDialog extends HookConsumerWidget {
                     controller: churchAffiliationController,
                     decoration: InputDecoration(
                       isDense: true,
-                      contentPadding: const .symmetric(
-                        horizontal: 10,
-                        vertical: 10,
-                      ),
+                      contentPadding: const .symmetric(horizontal: 10, vertical: 10),
                       border: const OutlineInputBorder(),
                       hintText: 'Select or enter your church affiliation...',
-                      hintStyle: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).hintColor,
-                      ),
+                      hintStyle: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
                       suffixIcon: PopupMenuButton<String>(
-                        key: const Key(
-                          'profile_church_dropdown_trigger_button',
-                        ),
+                        key: const Key('profile_church_dropdown_trigger_button'),
                         tooltip: 'Select church affiliation',
                         icon: const Icon(Icons.arrow_drop_down, size: 24),
                         onSelected: (val) {
@@ -487,31 +426,24 @@ class MemberProfileDialog extends HookConsumerWidget {
                           selectedAffiliation.value = val;
                           validationError.value = null;
                         },
-                        itemBuilder: (context) =>
-                            allAffiliationOptions.map((opt) {
-                              final isNonMember =
-                                  opt == brand.fellowshipNonMemberOption;
-                              return PopupMenuItem<String>(
-                                value: opt,
-                                child: Text(
-                                  opt,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontStyle: isNonMember
-                                        ? FontStyle.italic
-                                        : FontStyle.normal,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
+                        itemBuilder: (context) => allAffiliationOptions.map((opt) {
+                          final isNonMember = opt == brand.fellowshipNonMemberOption;
+                          return PopupMenuItem<String>(
+                            value: opt,
+                            child: Text(
+                              opt,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontStyle: isNonMember ? FontStyle.italic : FontStyle.normal,
+                              ),
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ),
                     onTap: () async {
-                      final RenderBox? box =
-                          context.findRenderObject() as RenderBox?;
-                      final offset = box != null
-                          ? box.localToGlobal(Offset.zero)
-                          : Offset.zero;
+                      final RenderBox? box = context.findRenderObject() as RenderBox?;
+                      final offset = box != null ? box.localToGlobal(Offset.zero) : Offset.zero;
                       final size = box?.size ?? Size.zero;
                       final selected = await showMenu<String>(
                         context: context,
@@ -522,17 +454,14 @@ class MemberProfileDialog extends HookConsumerWidget {
                           offset.dy + size.height + 250,
                         ),
                         items: allAffiliationOptions.map((opt) {
-                          final isNonMember =
-                              opt == brand.fellowshipNonMemberOption;
+                          final isNonMember = opt == brand.fellowshipNonMemberOption;
                           return PopupMenuItem<String>(
                             value: opt,
                             child: Text(
                               opt,
                               style: TextStyle(
                                 fontSize: 12,
-                                fontStyle: isNonMember
-                                    ? FontStyle.italic
-                                    : FontStyle.normal,
+                                fontStyle: isNonMember ? FontStyle.italic : FontStyle.normal,
                               ),
                             ),
                           );
@@ -554,17 +483,13 @@ class MemberProfileDialog extends HookConsumerWidget {
                 ],
                 const SizedBox(height: 14),
                 _WrappingFieldLabel(
-                  label: brand.isBema
-                      ? 'About you'
-                      : 'Bio / Note to Fellowship',
+                  label: brand.isBema ? 'About you' : 'Bio / Note to Fellowship',
                   largeText: largeText,
                   labeledChild: true,
                   child: Semantics(
                     identifier: 'profile_bio_field',
                     textField: true,
-                    label: brand.isBema
-                        ? 'About you'
-                        : 'Bio / Note to Fellowship',
+                    label: brand.isBema ? 'About you' : 'Bio / Note to Fellowship',
                     hint: 'A quiet sentence about yourself',
                     child: TextField(
                       key: const Key('profile_bio_field'),
@@ -573,9 +498,7 @@ class MemberProfileDialog extends HookConsumerWidget {
                       decoration: InputDecoration(
                         labelText: largeText
                             ? null
-                            : (brand.isBema
-                                  ? 'About you'
-                                  : 'Bio / Note to Fellowship'),
+                            : (brand.isBema ? 'About you' : 'Bio / Note to Fellowship'),
                         hintText: 'A quiet sentence about yourself',
                         isDense: true,
                         border: const OutlineInputBorder(),
@@ -588,19 +511,14 @@ class MemberProfileDialog extends HookConsumerWidget {
                   const Divider(height: 10),
                   Consumer(
                     builder: (context, ref, _) {
-                      final isPreview = ref.watch(
-                        previewFeaturesEnabledProvider,
-                      );
+                      final isPreview = ref.watch(previewFeaturesEnabledProvider);
                       return SwitchListTile.adaptive(
                         key: const Key('preview_mode_switch'),
                         contentPadding: .zero,
                         dense: !largeText,
                         title: const Text(
                           '🧪 Experimental Preview Features',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                         ),
                         subtitle: const Text(
                           'Show early, experimental features still being tested.',
@@ -608,9 +526,7 @@ class MemberProfileDialog extends HookConsumerWidget {
                         ),
                         value: isPreview,
                         onChanged: (val) {
-                          ref
-                              .read(memberProfileProvider.notifier)
-                              .persistPreviewFeatures(val);
+                          ref.read(memberProfileProvider.notifier).persistPreviewFeatures(val);
                           if (val) ExperimentalPreviewDialog.show(context);
                         },
                       );
@@ -623,17 +539,13 @@ class MemberProfileDialog extends HookConsumerWidget {
                     FirebaseUIActions(
                       actions: [
                         AccountDeletedAction((ctx, _) async {
-                          await ref
-                              .read(memberProfileProvider.notifier)
-                              .signOut();
+                          await ref.read(memberProfileProvider.notifier).signOut();
                           if (ctx.mounted && Navigator.of(ctx).canPop()) {
                             Navigator.of(ctx).pop();
                           }
                         }),
                         SignedOutAction((ctx) async {
-                          await ref
-                              .read(memberProfileProvider.notifier)
-                              .signOut();
+                          await ref.read(memberProfileProvider.notifier).signOut();
                           if (ctx.mounted && Navigator.of(ctx).canPop()) {
                             Navigator.of(ctx).pop();
                           }
@@ -643,9 +555,8 @@ class MemberProfileDialog extends HookConsumerWidget {
                         alignment: Alignment.centerLeft,
                         child: Theme(
                           data: Theme.of(context).copyWith(
-                            colorScheme: Theme.of(context).colorScheme.copyWith(
-                              onError: Theme.of(context).colorScheme.error,
-                            ),
+                            colorScheme: Theme.of(context).colorScheme
+                                .copyWith(onError: Theme.of(context).colorScheme.error),
                           ),
                           child: Semantics(
                             identifier: 'delete_my_account_button',
@@ -661,8 +572,7 @@ class MemberProfileDialog extends HookConsumerWidget {
                                 context: context,
                                 providers: [EmailAuthProvider()],
                                 auth: liveAuth,
-                                onSignedIn: () =>
-                                    Navigator.of(context).pop(true),
+                                onSignedIn: () => Navigator.of(context).pop(true),
                               ),
                             ),
                           ),
@@ -681,18 +591,10 @@ class MemberProfileDialog extends HookConsumerWidget {
                           key: const Key('delete_my_account_button'),
                           onPressed: () => DeleteMyAccountDialog.show(context),
                           style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(context)
-                                .colorScheme
-                                .error,
-                            padding: const .symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
+                            foregroundColor: Theme.of(context).colorScheme.error,
+                            padding: const .symmetric(horizontal: 8, vertical: 4),
                           ),
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            size: 18,
-                          ),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
                           label: const Text('Delete account'),
                         ),
                       ),

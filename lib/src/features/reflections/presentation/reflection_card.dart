@@ -91,9 +91,7 @@ class ReflectionCard extends ConsumerWidget {
               ? (isContrast ? Colors.yellow : const Color(0xFF2E6B56))
               : (isMeme
                     ? Colors.amber.withValues(alpha: 0.8)
-                    : (isContrast
-                          ? Colors.white
-                          : Theme.of(context).dividerColor)),
+                    : (isContrast ? Colors.white : Theme.of(context).dividerColor)),
           width: (isHighlighted || isMeme || isContrast) ? 2.0 : 1.0,
         ),
       ),
@@ -113,10 +111,8 @@ class ReflectionCard extends ConsumerWidget {
                     child: InkWell(
                       key: Key('author_tap_target_${post.id}'),
                       borderRadius: .circular(4),
-                      onTap: () => OtherMemberProfileDialog.show(
-                        context,
-                        authorName: post.authorName,
-                      ),
+                      onTap: () =>
+                          OtherMemberProfileDialog.show(context, authorName: post.authorName),
                       child: Padding(
                         padding: const .symmetric(vertical: 2, horizontal: 2),
                         child: Row(
@@ -126,8 +122,7 @@ class ReflectionCard extends ConsumerWidget {
                               radius: 10,
                               backgroundColor: isContrast
                                   ? Colors.yellow
-                                  : Theme.of(context).colorScheme.primary
-                                        .withValues(alpha: 0.15),
+                                  : Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                               child: Text(
                                 getInitials(post.authorName),
                                 style: text.caption.copyWith(
@@ -143,11 +138,7 @@ class ReflectionCard extends ConsumerWidget {
                             Flexible(
                               child: Text(
                                 post.authorName,
-                                maxLines:
-                                    MediaQuery.textScalerOf(context).scale(1) >
-                                        1.3
-                                    ? 2
-                                    : 1,
+                                maxLines: MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.emphasis,
                               ),
@@ -195,20 +186,14 @@ class ReflectionCard extends ConsumerWidget {
                     children: [
                       ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxWidth: maxTagWidth < 80
-                              ? constraints.maxWidth
-                              : maxTagWidth,
+                          maxWidth: maxTagWidth < 80 ? constraints.maxWidth : maxTagWidth,
                         ),
                         child: Container(
-                          padding: const .symmetric(
-                            horizontal: 8.0,
-                            vertical: 3.0,
-                          ),
+                          padding: const .symmetric(horizontal: 8.0, vertical: 3.0),
                           decoration: BoxDecoration(
                             color: isMeme
                                 ? Colors.amber.withValues(alpha: 0.2)
-                                : Theme.of(context).colorScheme.primary
-                                      .withValues(alpha: 0.12),
+                                : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: .circular(6.0),
                           ),
                           child: Text(
@@ -228,23 +213,17 @@ class ReflectionCard extends ConsumerWidget {
                       AsyncActionButton(
                         key: Key('save_post_button_${post.id}'),
                         variant: AsyncButtonVariant.icon,
-                        busyLabel: post.isSaved
-                            ? 'Removing from Saved'
-                            : 'Saving for later',
+                        busyLabel: post.isSaved ? 'Removing from Saved' : 'Saving for later',
                         style: IconButton.styleFrom(
                           minimumSize: const Size(48, 48),
                           tapTargetSize: MaterialTapTargetSize.padded,
                           padding: .zero,
                         ),
-                        tooltip: post.isSaved
-                            ? 'Remove from Saved'
-                            : 'Save for Later (Private)',
+                        tooltip: post.isSaved ? 'Remove from Saved' : 'Save for Later (Private)',
                         onPressed: () async {
                           final wasSaved = post.isSaved;
                           final repo = ref.read(postRepositoryProvider);
-                          final analytics = ref.read(
-                            communityAnalyticsServiceProvider,
-                          );
+                          final analytics = ref.read(communityAnalyticsServiceProvider);
                           await repo.toggleSavePost(postId: post.id);
                           unawaited(
                             analytics.logPostSaved(
@@ -271,18 +250,13 @@ class ReflectionCard extends ConsumerWidget {
                                           : '🔖 Saved to your private Saved for Later space.',
                                     ),
                                   ),
-                                  if (!wasSaved &&
-                                      onNavigateToSaved != null) ...[
+                                  if (!wasSaved && onNavigateToSaved != null) ...[
                                     const SizedBox(width: 8),
                                     TextButton(
-                                      key: Key(
-                                        'view_saved_for_later_btn_${post.id}',
-                                      ),
+                                      key: Key('view_saved_for_later_btn_${post.id}'),
                                       style: TextButton.styleFrom(
                                         visualDensity: VisualDensity.compact,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                        ),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8),
                                         foregroundColor: Theme.of(context)
                                             .colorScheme
                                             .inversePrimary,
@@ -293,9 +267,7 @@ class ReflectionCard extends ConsumerWidget {
                                       },
                                       child: const Text(
                                         'View Saved',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                        style: TextStyle(fontWeight: FontWeight.bold),
                                       ),
                                     ),
                                   ],
@@ -319,28 +291,22 @@ class ReflectionCard extends ConsumerWidget {
                           );
                         },
                         icon: Icon(
-                          post.isSaved
-                              ? Icons.bookmark_rounded
-                              : Icons.bookmark_border_rounded,
+                          post.isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
                           size: 18,
                           color: post.isSaved
-                              ? (isContrast
-                                    ? Colors.yellow
-                                    : Theme.of(context).colorScheme.primary)
-                              : (isContrast
-                                    ? Colors.white70
-                                    : Colors.grey.shade600),
+                              ? (isContrast ? Colors.yellow : Theme.of(context).colorScheme.primary)
+                              : (isContrast ? Colors.white70 : Colors.grey.shade600),
                         ),
                       ),
                       if (canDeleteOwnPost)
                         Semantics(
                           identifier: 'delete_own_reflection_button',
                           button: true,
-                          label: 'Delete my reflection',
+                          label: 'Delete my reflection: ${post.content}',
                           hint: 'Asks before removing this reflection from the feed',
                           child: IconButton(
                             key: Key('delete_own_reflection_button_${post.id}'),
-                            tooltip: 'Delete my reflection',
+                            tooltip: 'Delete my reflection: ${post.content}',
                             style: IconButton.styleFrom(
                               minimumSize: const Size(48, 48),
                               tapTargetSize: MaterialTapTargetSize.padded,
@@ -354,12 +320,21 @@ class ReflectionCard extends ConsumerWidget {
                                   : Theme.of(context).colorScheme.error,
                             ),
                             onPressed: () async {
-                              final confirmed =
-                                  await DeleteOwnReflectionDialog.show(context);
+                              final confirmed = await DeleteOwnReflectionDialog.show(context);
                               if (!confirmed || !context.mounted) return;
-                              await ref
-                                  .read(postRepositoryProvider)
-                                  .deletePost(postId: post.id);
+                              try {
+                                await ref.read(postRepositoryProvider).deletePost(postId: post.id);
+                              } catch (_) {
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                                  const SnackBar(
+                                    key: Key('delete_own_reflection_failed_snackbar'),
+                                    content: Text(
+                                      'This reflection could not be deleted. Please try again.',
+                                    ),
+                                  ),
+                                );
+                              }
                             },
                           ),
                         ),
@@ -380,8 +355,7 @@ class ReflectionCard extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: isContrast
                         ? Colors.yellow.withValues(alpha: 0.18)
-                        : Theme.of(context).colorScheme.primary
-                              .withValues(alpha: 0.08),
+                        : Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                     borderRadius: .circular(6.0),
                   ),
                   child: Text(
@@ -389,17 +363,14 @@ class ReflectionCard extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
-                      color: isContrast
-                          ? Colors.yellow
-                          : Theme.of(context).colorScheme.primary,
+                      color: isContrast ? Colors.yellow : Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 );
               },
             ),
           ],
-          if (post.specialInterestTag != null &&
-              post.specialInterestTag!.isNotEmpty) ...[
+          if (post.specialInterestTag != null && post.specialInterestTag!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Container(
               padding: const .symmetric(horizontal: 8.0, vertical: 3.0),
@@ -444,8 +415,7 @@ class ReflectionCard extends ConsumerWidget {
               imageUrl: post.imageUrl!.trim(),
               isMeme: isMeme,
               isContrast: isContrast,
-              semanticLabel:
-                  post.specialInterestTag ?? 'Community reflection image',
+              semanticLabel: post.specialInterestTag ?? 'Community reflection image',
             ),
           ],
           const SizedBox(height: 12),
@@ -499,9 +469,7 @@ class ReflectionCard extends ConsumerWidget {
               ],
               Builder(
                 builder: (ctx) {
-                  final countAsync = ref.watch(
-                    postCommentCountStreamProvider(post.id),
-                  );
+                  final countAsync = ref.watch(postCommentCountStreamProvider(post.id));
                   final count = countAsync.value ?? 0;
                   return OutlinedButton.icon(
                     key: Key('discussion_button_${post.id}'),
@@ -510,13 +478,10 @@ class ReflectionCard extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     onPressed:
-                        onOpenDiscussion ??
-                        () => ThreadedDiscussionSheet.show(context, post: post),
+                        onOpenDiscussion ?? () => ThreadedDiscussionSheet.show(context, post: post),
                     icon: const Text('💬', style: TextStyle(fontSize: 12)),
                     label: Text(
-                      count == 1
-                          ? '1 Reply'
-                          : (count > 1 ? '$count Replies' : 'Reply'),
+                      count == 1 ? '1 Reply' : (count > 1 ? '$count Replies' : 'Reply'),
                       style: const TextStyle(fontSize: 11),
                     ),
                   );
@@ -540,14 +505,10 @@ class ReflectionCard extends ConsumerWidget {
   }) {
     final theme = Theme.of(context);
     return Tooltip(
-      message:
-          'Tap to ${hasReacted ? 'remove' : 'add'} reaction • Long-press to see who reacted',
+      message: 'Tap to ${hasReacted ? 'remove' : 'add'} reaction • Long-press to see who reacted',
       child: GestureDetector(
-        onLongPress: () => ReactionDetailsSheet.show(
-          context,
-          post: post,
-          initialReactionType: type,
-        ),
+        onLongPress: () =>
+            ReactionDetailsSheet.show(context, post: post, initialReactionType: type),
         child: OutlinedButton.icon(
           key: key,
           style: OutlinedButton.styleFrom(

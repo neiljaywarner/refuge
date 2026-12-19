@@ -31,17 +31,20 @@ class PendingPostOutbox {
       'belong_pending_posts_v1_${localAccountScope(environment: environment, accountId: _accountId)}';
 
   Future<bool> enqueue(Post post) async {
-    final current = await readAll();
+    final key = storageKey;
+    final current = await _readAll(key);
     final next = [
       for (final existing in current)
         if (existing.id != post.id) existing,
       post,
     ];
-    return _write(next);
+    return _write(next, key);
   }
 
-  Future<List<Post>> readAll() async {
-    final raw = await _readRaw();
+  Future<List<Post>> readAll() => _readAll(storageKey);
+
+  Future<List<Post>> _readAll(String key) async {
+    final raw = await _readRaw(key);
     if (raw == null || raw.isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw);
@@ -64,40 +67,42 @@ class PendingPostOutbox {
     return {for (final post in posts) post.id};
   }
 
-  Future<void> remove(String id) async {
-    final current = await readAll();
-    await _write([
+  Future<bool> remove(String id) async {
+    final key = storageKey;
+    final current = await _readAll(key);
+    return _write([
       for (final post in current)
         if (post.id != id) post,
-    ]);
+    ], key);
   }
 
-  Future<void> removeWhere(bool Function(Post post) test) async {
-    final current = await readAll();
-    await _write([
+  Future<bool> removeWhere(bool Function(Post post) test) async {
+    final key = storageKey;
+    final current = await _readAll(key);
+    return _write([
       for (final post in current)
         if (!test(post)) post,
-    ]);
+    ], key);
   }
 
-  Future<String?> _readRaw() async {
+  Future<String?> _readRaw(String key) async {
     final memory = _memory;
-    if (memory != null) return memory[storageKey];
+    if (memory != null) return memory[key];
     final prefs = await _safePrefs();
-    return prefs?.getString(storageKey);
+    return prefs?.getString(key);
   }
 
-  Future<bool> _write(List<Post> posts) async {
+  Future<bool> _write(List<Post> posts, String key) async {
     final encoded = jsonEncode([for (final post in posts) post.toJson()]);
     final memory = _memory;
     if (memory != null) {
-      memory[storageKey] = encoded;
+      memory[key] = encoded;
       return true;
     }
     final prefs = await _safePrefs();
     if (prefs == null) return false;
     try {
-      return await prefs.setString(storageKey, encoded);
+      return await prefs.setString(key, encoded);
     } catch (_) {
       return false;
     }

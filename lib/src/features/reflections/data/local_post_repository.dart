@@ -17,8 +17,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   final SavedPostsStore _savedPostsStore;
   final List<Post> _store = [];
   final Set<String> _savedPostIds = {};
-  final StreamController<List<Post>> _controller =
-      StreamController<List<Post>>.broadcast();
+  final StreamController<List<Post>> _controller = StreamController<List<Post>>.broadcast();
   late final Future<void> _hydrationFuture;
   String? _adoptedAccount;
   bool _didAdopt = false;
@@ -31,9 +30,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   }) : _suppressOrganizerStarters = initialPosts != null,
        _savedPostsStore =
            savedPostsStore ??
-           SavedPostsStore(
-             environment: reflectionEnvironment(isDevMode: isDevMode),
-           ) {
+           SavedPostsStore(environment: reflectionEnvironment(isDevMode: isDevMode)) {
     if (initialPosts != null) {
       _store.addAll(initialPosts);
     } else if (isDevMode) {
@@ -115,9 +112,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   /// Removes reflections that were waiting on a cloud write.
   void dropPendingPosts() {
     final before = _store.length;
-    _store.removeWhere(
-      (post) => post.publishStatus == PostPublishStatus.pending,
-    );
+    _store.removeWhere((post) => post.publishStatus == PostPublishStatus.pending);
     if (_store.length != before) _notify();
   }
 
@@ -172,32 +167,22 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
       if (saved) _savedPostIds.add(incoming.id);
       final index = _store.indexWhere((existing) => existing.id == incoming.id);
       if (index == -1) {
-        _store.add(
-          incoming.copyWith(
-            isSaved: saved,
-            publishStatus: PostPublishStatus.confirmed,
-          ),
-        );
+        _store.add(incoming.copyWith(isSaved: saved, publishStatus: PostPublishStatus.confirmed));
         changed = true;
       } else {
         final existing = _store[index];
         final preferred = preferPost(
           existing,
-          incoming.copyWith(
-            isSaved: saved,
-            publishStatus: PostPublishStatus.confirmed,
-          ),
+          incoming.copyWith(isSaved: saved, publishStatus: PostPublishStatus.confirmed),
         );
         final merged = _withReadableWeeklyBody(
           preferred.copyWith(
             publishStatus: PostPublishStatus.confirmed,
-            authorId:
-                incoming.authorId ?? existing.authorId ?? preferred.authorId,
+            authorId: incoming.authorId ?? existing.authorId ?? preferred.authorId,
             isSaved: saved || existing.isSaved,
           ),
         );
-        if (merged != existing ||
-            !_sameReactionCounts(merged.reactions, existing.reactions)) {
+        if (merged != existing || !_sameReactionCounts(merged.reactions, existing.reactions)) {
           _store[index] = merged;
           changed = true;
         }
@@ -364,9 +349,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   void _ensureOrganizerStartersForSpace(String spaceKey) {
     if (isDevMode || _suppressOrganizerStarters) return;
     final wanted = normalizeReflectionSpaceKey(spaceKey);
-    final hasPosts = _store.any(
-      (p) => normalizeReflectionSpaceKey(p.spaceKey) == wanted,
-    );
+    final hasPosts = _store.any((p) => normalizeReflectionSpaceKey(p.spaceKey) == wanted);
     if (hasPosts) return;
     final starters = organizerStarterPostsForSpace(spaceKey);
     if (starters.isEmpty) return;
@@ -385,16 +368,13 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     applyWeeklyDiscussionMaintenance();
   }
 
-  bool _isSavedPost(Post post) =>
-      _savedPostIds.contains(post.id) || post.isSaved;
+  bool _isSavedPost(Post post) => _savedPostIds.contains(post.id) || post.isSaved;
 
   /// Removes earlier weekly auto-posts from the public feed, keeping a saved
   /// snapshot so Saved for Later still has the bookmark.
   void _removeStaleWeeklyDiscussionRows() {
     final before = _store.length;
-    _store.removeWhere(
-      (post) => isStaleWeeklyDiscussionPost(post) && !_isSavedPost(post),
-    );
+    _store.removeWhere((post) => isStaleWeeklyDiscussionPost(post) && !_isSavedPost(post));
     if (_store.length != before) _notify();
   }
 
@@ -407,8 +387,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     if (index == -1) {
       index = _store.indexWhere((existing) {
         final study = weeklyStudyForPost(existing);
-        return study != null &&
-            study.episodeNumber == currentBemaWeeklyStudy.episodeNumber;
+        return study != null && study.episodeNumber == currentBemaWeeklyStudy.episodeNumber;
       });
     }
     if (index == -1) {
@@ -455,17 +434,21 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
 
   @override
   Future<void> deletePost({required String postId}) async {
+    await _hydrationFuture;
     final before = _store.length;
     _store.removeWhere((post) => post.id == postId);
     _savedPostIds.remove(postId);
     if (_store.length != before) _notify();
+    await _savedPostsStore.persistToggle(
+      postId: postId,
+      isSaved: false,
+      allSavedIds: Set<String>.from(_savedPostIds),
+      savedPosts: _store.where((post) => _savedPostIds.contains(post.id) || post.isSaved).toList(),
+    );
   }
 
   @override
-  Future<int> deleteByAuthor({
-    required String authorName,
-    String? authorId,
-  }) async {
+  Future<int> deleteByAuthor({required String authorName, String? authorId}) async {
     final name = authorName.trim().toLowerCase();
     final uid = authorId?.trim() ?? '';
     if (name.isEmpty && uid.isEmpty) return 0;
@@ -494,15 +477,13 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   }
 
   @override
-  Future<void> addReaction({
-    required String postId,
-    required String reactionType,
-  }) => toggleReaction(
-    postId: postId,
-    reactionType: reactionType,
-    userId: 'current_user',
-    displayName: 'Fellowship Member',
-  );
+  Future<void> addReaction({required String postId, required String reactionType}) =>
+      toggleReaction(
+        postId: postId,
+        reactionType: reactionType,
+        userId: 'current_user',
+        displayName: 'Fellowship Member',
+      );
 
   @override
   Future<void> toggleReaction({
@@ -518,22 +499,16 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
       final currentMembers = List<ReactionMember>.from(
         post.reactionMembers[reactionType] ?? const [],
       );
-      final existingIndex = currentMembers.indexWhere(
-        (m) => m.userId == userId,
-      );
+      final existingIndex = currentMembers.indexWhere((m) => m.userId == userId);
 
-      final updatedReactionMembers = Map<String, List<ReactionMember>>.from(
-        post.reactionMembers,
-      );
+      final updatedReactionMembers = Map<String, List<ReactionMember>>.from(post.reactionMembers);
       final updatedReactions = Map<String, int>.from(post.reactions);
 
       if (existingIndex != -1) {
         // Toggle OFF: member already reacted -> remove them
         currentMembers.removeAt(existingIndex);
         final currentCount = updatedReactions[reactionType] ?? 1;
-        updatedReactions[reactionType] = currentCount > 0
-            ? currentCount - 1
-            : 0;
+        updatedReactions[reactionType] = currentCount > 0 ? currentCount - 1 : 0;
       } else {
         // Toggle ON: member not in list -> add them
         currentMembers.add(
@@ -576,13 +551,9 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     final currentMembers = List<ReactionMember>.from(
       post.reactionMembers[reactionType] ?? const [],
     );
-    final existingIndex = currentMembers.indexWhere(
-      (member) => member.userId == userId,
-    );
+    final existingIndex = currentMembers.indexWhere((member) => member.userId == userId);
     final counts = Map<String, int>.from(post.reactions);
-    final members = Map<String, List<ReactionMember>>.from(
-      post.reactionMembers,
-    );
+    final members = Map<String, List<ReactionMember>>.from(post.reactionMembers);
     var changed = false;
 
     if (active) {
@@ -612,10 +583,8 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   }
 
   @override
-  Stream<List<Post>> watchPosts({required String spaceKey}) => _watchWhere(
-    (post) => post.spaceKey == spaceKey,
-    ensureStarterSpaceKey: spaceKey,
-  );
+  Stream<List<Post>> watchPosts({required String spaceKey}) =>
+      _watchWhere((post) => post.spaceKey == spaceKey, ensureStarterSpaceKey: spaceKey);
 
   @override
   Future<List<Post>> getPostsByAuthor({required String authorName}) async =>
@@ -644,9 +613,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     }
     _notify();
 
-    final currentSaved = _store
-        .where((p) => _savedPostIds.contains(p.id) || p.isSaved)
-        .toList();
+    final currentSaved = _store.where((p) => _savedPostIds.contains(p.id) || p.isSaved).toList();
     await _savedPostsStore.persistToggle(
       postId: postId,
       isSaved: !isCurrentlySaved,
@@ -687,9 +654,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     }
     List<Post> mapPosts(Iterable<Post> source) {
       final filtered = source.where(include);
-      return transform == null
-          ? filtered.toList()
-          : filtered.map(transform).toList();
+      return transform == null ? filtered.toList() : filtered.map(transform).toList();
     }
 
     controller.add(mapPosts(_store));

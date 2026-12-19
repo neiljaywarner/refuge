@@ -53,11 +53,13 @@ tags:
       - tapOn:
           id: "delete_my_account_cancel_button"
 
+# FirebaseUI confirmation uses this title. Do not tap a generic Cancel after
+# the custom dialog is already closed, or the profile sheet Cancel fires.
 - runFlow:
     when:
-      notVisible:
-        id: "delete_my_account_dialog"
+      visible: "Confirm account deletion"
     commands:
+      - assertVisible: ".*Are you sure you want to delete your account.*"
       - tapOn: "Cancel"
 
 - extendedWaitUntil:

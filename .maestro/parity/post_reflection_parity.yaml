@@ -28,6 +28,7 @@ tags:
     id: "reflection_composer"
 
 # Remove a leftover parity reflection from an interrupted rerun.
+# Bind the tap to this card's unique delete label so another own post is kept.
 - repeat:
     times: 5
     commands:
@@ -37,6 +38,7 @@ tags:
           commands:
             - tapOn:
                 id: "delete_own_reflection_button"
+                text: "Delete my reflection: Parity slice four quiet thought"
             - extendedWaitUntil:
                 visible:
                   id: "delete_own_reflection_dialog"
@@ -61,10 +63,12 @@ tags:
 - assertVisible: "Parity slice four quiet thought"
 - assertVisible:
     id: "delete_own_reflection_button"
+    text: "Delete my reflection: Parity slice four quiet thought"
 
 # Cancel first so the confirmation path is covered, then delete for cleanup.
 - tapOn:
     id: "delete_own_reflection_button"
+    text: "Delete my reflection: Parity slice four quiet thought"
 - extendedWaitUntil:
     visible:
       id: "delete_own_reflection_dialog"
@@ -75,6 +79,7 @@ tags:
 
 - tapOn:
     id: "delete_own_reflection_button"
+    text: "Delete my reflection: Parity slice four quiet thought"
 - extendedWaitUntil:
     visible:
       id: "delete_own_reflection_dialog"

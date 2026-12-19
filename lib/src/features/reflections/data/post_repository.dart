@@ -15,10 +15,7 @@ abstract class PostRepository {
   /// [authorId] is the Firebase uid. Name-only rows remain for older posts
   /// that were stored before the uid was written.
   Future<int> deleteByAuthor({required String authorName, String? authorId});
-  Future<void> addReaction({
-    required String postId,
-    required String reactionType,
-  });
+  Future<void> addReaction({required String postId, required String reactionType});
 
   /// Toggles a member's care reaction on [postId].
   ///
