@@ -175,10 +175,14 @@ class SavedPostsStore {
     required Iterable<Post> savedPosts,
     Post? toggledPost,
   }) async {
+    // Bind writes to the account that started this mutation. AuthGate can
+    // adopt another account while SharedPreferences or Firestore is awaiting.
+    final scope = _scope;
+    final uid = _uid;
     try {
       final prefs = await _safePrefs();
       if (prefs != null) {
-        await prefs.setStringList(savedPostIdsKeyForScope(_scope), allSavedIds.toList());
+        await prefs.setStringList(savedPostIdsKeyForScope(scope), allSavedIds.toList());
         final cacheMap = <String, Map<String, dynamic>>{
           for (final post in savedPosts)
             if (allSavedIds.contains(post.id)) post.id: post.copyWith(isSaved: true).toJson(),
@@ -188,12 +192,11 @@ class SavedPostsStore {
         } else if (!isSaved) {
           cacheMap.remove(postId);
         }
-        await prefs.setString(savedPostsCacheKeyForScope(_scope), jsonEncode(cacheMap));
+        await prefs.setString(savedPostsCacheKeyForScope(scope), jsonEncode(cacheMap));
       }
     } catch (_) {}
 
     final fs = _firestore;
-    final uid = _uid;
     if (fs == null || uid == null) return;
     final docRef = fs.collection('users').doc(uid).collection('saved_posts').doc(postId);
     try {

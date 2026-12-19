@@ -617,7 +617,16 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   @override
   Future<void> deletePost({required String postId}) async {
     final existing = _fallback.findPost(postId);
-    final wasPending = (await _outbox.ids()).contains(postId);
+    final pending = await _outbox.readAllIfAvailable();
+    if (pending == null) {
+      throw StateError('Could not read the pending reflection queue.');
+    }
+    Post? pendingPost;
+    for (final post in pending) {
+      if (post.id == postId) pendingPost = post;
+    }
+    final wasPending = pendingPost != null;
+    final wasSaved = existing?.isSaved == true || _fallback.isPostSaved(postId);
     _deletedPostIds.add(postId);
     final removedFromOutbox = await _outbox.remove(postId);
     if (!removedFromOutbox) {
@@ -633,9 +642,16 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     } catch (error, stack) {
       talker.handle(error, stack, 'Firestore reflection delete failed');
       _deletedPostIds.remove(postId);
-      if (existing != null) {
-        _fallback.upsertLocal(existing);
-        if (wasPending) await _outbox.enqueue(existing);
+      final restored = existing ?? pendingPost;
+      if (restored != null) {
+        final row = wasSaved ? restored.copyWith(isSaved: true) : restored;
+        await _fallback.restoreDeletedPost(row);
+        if (wasPending) {
+          final requeued = await _outbox.enqueue(row);
+          if (!requeued) {
+            throw StateError('Could not restore the pending reflection.');
+          }
+        }
       }
       rethrow;
     }
@@ -697,6 +713,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       }
       final firestoreWrite = await _writeFirestore(post);
       final appwriteWrite = await _writeAppwrite(post);
+      if (_outbox.accountId != flushAccount) return;
       if (_deletedPostIds.contains(post.id)) {
         await _eraseDeletedPost(post.id);
         continue;
@@ -710,6 +727,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
         await _outbox.remove(post.id);
       }
       if (status == PostPublishStatus.failed) continue;
+      if (_outbox.accountId != flushAccount) return;
       if (_deletedPostIds.contains(post.id)) {
         await _eraseDeletedPost(post.id);
         continue;
@@ -720,6 +738,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
 
   Future<void> _eraseDeletedPost(String postId) async {
     await _outbox.remove(postId);
+    if (!_deletedPostIds.contains(postId)) return;
     await _fallback.deletePost(postId: postId);
     final fs = firestore;
     if (fs == null) return;

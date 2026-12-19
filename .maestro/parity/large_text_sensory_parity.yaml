@@ -124,6 +124,19 @@ tags:
 - extendedWaitUntil:
     visible: ".*(Vote & Feedback|Open navigation menu).*"
     timeout: 15000
+# Standard keeps the operating-system text scale. When the large-font layout
+# remains, feed_tab lives only in the closed drawer.
+- runFlow:
+    when:
+      visible:
+        id: "large_font_open_drawer_button"
+    commands:
+      - tapOn:
+          id: "large_font_open_drawer_button"
+      - extendedWaitUntil:
+          visible:
+            id: "feed_tab"
+          timeout: 10000
 - assertVisible:
     id: "feed_tab"
 - runFlow:

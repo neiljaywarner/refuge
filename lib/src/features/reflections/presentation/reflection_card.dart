@@ -322,11 +322,12 @@ class ReflectionCard extends ConsumerWidget {
                             onPressed: () async {
                               final confirmed = await DeleteOwnReflectionDialog.show(context);
                               if (!confirmed || !context.mounted) return;
+                              final messenger = ScaffoldMessenger.maybeOf(context);
                               try {
                                 await ref.read(postRepositoryProvider).deletePost(postId: post.id);
                               } catch (_) {
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                                if (messenger == null || !messenger.mounted) return;
+                                messenger.showSnackBar(
                                   const SnackBar(
                                     key: Key('delete_own_reflection_failed_snackbar'),
                                     content: Text(

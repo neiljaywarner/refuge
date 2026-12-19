@@ -127,6 +127,21 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     _notify();
   }
 
+  /// Puts a reflection back after a failed cloud delete, including its bookmark.
+  Future<void> restoreDeletedPost(Post post) async {
+    await _hydrationFuture;
+    upsertLocal(post);
+    if (!post.isSaved) return;
+    _savedPostIds.add(post.id);
+    await _savedPostsStore.persistToggle(
+      postId: post.id,
+      isSaved: true,
+      allSavedIds: Set<String>.from(_savedPostIds),
+      savedPosts: _store.where((row) => _savedPostIds.contains(row.id) || row.isSaved).toList(),
+      toggledPost: post,
+    );
+  }
+
   /// Drops posts in [spaceKey] that a successful cloud snapshot no longer has.
   ///
   /// Demo seeds, the weekly discussion post, and [pendingIds] stay. Other
