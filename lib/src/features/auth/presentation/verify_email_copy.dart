@@ -11,6 +11,9 @@ final class VerifyEmailCopy {
 
   static const forgotPasswordHelp = 'We email you a link to choose a new password.';
 
+  static const bemaForgotPasswordHelp =
+      'We email a BEMA Discussion Group link to choose a new password.';
+
   static const resendButton = 'Send the verification email again';
 
   static const checkingAccount = 'Checking your account...';

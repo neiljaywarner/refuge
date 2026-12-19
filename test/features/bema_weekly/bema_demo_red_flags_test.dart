@@ -315,7 +315,11 @@ void main() {
     expect(find.text('Forgot password?'), findsOneWidget);
     expect(find.text('Forgot your password?'), findsNothing);
     expect(find.byKey(const Key('sign_in_forgot_password')), findsNothing);
-    expect(find.text('We email you a link to choose a new password.'), findsOneWidget);
+    expect(
+      find.text('We email a BEMA Discussion Group link to choose a new password.'),
+      findsOneWidget,
+    );
+    expect(find.text('We email you a link to choose a new password.'), findsNothing);
   });
 
   testWidgets('recovery panel can still offer the only forgot-password link', (tester) async {

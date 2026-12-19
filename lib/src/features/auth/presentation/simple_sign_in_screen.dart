@@ -5,7 +5,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/config/app_flavor.dart';
 import '../../branding/domain/community_brand_config.dart';
 import '../../branding/presentation/brand_config_provider.dart';
+import 'bema_password_reset_dialog.dart';
 import 'sign_in_recovery_panel.dart';
+import 'verify_email_copy.dart';
 
 /// Title on the sign-in wall.
 ///
@@ -33,6 +35,9 @@ SignInRecoveryPanel firebaseSignInRecoveryFooter({
 }) => SignInRecoveryPanel(
   canUseAppWhileWaiting: canUseAppWhileWaiting,
   showForgotPasswordButton: !bema,
+  forgotPasswordHelp: bema
+      ? VerifyEmailCopy.bemaForgotPasswordHelp
+      : VerifyEmailCopy.forgotPasswordHelp,
   onForgotPassword: onForgotPassword,
 );
 
@@ -40,20 +45,20 @@ SignInRecoveryPanel firebaseSignInRecoveryFooter({
 /// sentence is on screen and missing from the accessibility tree. An
 /// explicit label is what Maestro and screen readers can see.
 Widget signInWallTitleText(BuildContext context, String title) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Semantics(
-      identifier: 'sign_in_title',
-      label: title,
-      header: true,
-      container: true,
-      excludeSemantics: true,
-      child: Text(
-        title,
-        key: const Key('sign_in_title'),
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
+  padding: const EdgeInsets.only(bottom: 8),
+  child: Semantics(
+    identifier: 'sign_in_title',
+    label: title,
+    header: true,
+    container: true,
+    excludeSemantics: true,
+    child: Text(
+      title,
+      key: const Key('sign_in_title'),
+      style: Theme.of(context).textTheme.titleMedium,
     ),
-  );
+  ),
+);
 
 /// Minimal sign-in, essentially the firebase_ui_auth pub.dev example.
 ///
@@ -94,6 +99,12 @@ class SimpleSignInScreen extends ConsumerWidget {
                       ),
                       SignInRecoveryPanel(
                         canUseAppWhileWaiting: !flavor.isProduction,
+                        forgotPasswordHelp: brand.isBema
+                            ? VerifyEmailCopy.bemaForgotPasswordHelp
+                            : VerifyEmailCopy.forgotPasswordHelp,
+                        onForgotPassword: brand.isBema
+                            ? () => showBemaPasswordResetDialog(context)
+                            : null,
                       ),
                     ],
                   ),
@@ -108,18 +119,23 @@ class SimpleSignInScreen extends ConsumerWidget {
     return SignInScreen(
       providers: [EmailAuthProvider()],
       showPasswordVisibilityToggle: true,
+      actions: brand.isBema
+          ? [
+              ForgotPasswordAction((context, email) {
+                showBemaPasswordResetDialog(context, initialEmail: email ?? '');
+              }),
+            ]
+          : const [],
       subtitleBuilder: (context, action) => signInWallTitleText(
         context,
         signInWallTitle(flavor, registering: action == AuthAction.signUp, brand: brand),
       ),
       footerBuilder: (context, action) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewPaddingOf(context).bottom,
-        ),
+        padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
         child: firebaseSignInRecoveryFooter(
           canUseAppWhileWaiting: !flavor.isProduction,
           bema: brand.isBema,
-          onForgotPassword: () => showForgotPasswordScreen(context: context),
+          onForgotPassword: brand.isBema ? null : () => showForgotPasswordScreen(context: context),
         ),
       ),
     );
