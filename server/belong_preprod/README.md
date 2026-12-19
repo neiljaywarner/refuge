@@ -64,6 +64,22 @@ Browser calls are limited to the dev, staging, and QA Firebase Hosting
 origins, plus loopback. The production site is refused. `OPTIONS` answers
 the preflight for `Content-Type` and `X-Belong-Preprod-Token`.
 
+## Why separate endpoints (v1 Appwrite bridge)
+
+These routes (`dm-mirror`/`mailbox`, `dm-push`, `feature-votes`, `feedback`,
+`session-audit`, `account-deletion`, `backup/rows`) exist strictly as a 1:1
+replacement for the Belong v1 Appwrite functions behind the
+`BELONG_PREPROD_SERVERPOD` flag. The flag is off by default, and
+`FLAVOR=prod` ignores it.
+
+Belong v1 does not run PowerSync. Several of these routes are reads, push
+side-effects, account deletion, or open telemetry rather than synced CRUD
+mutations.
+
+This is a temporary v1 retirement bridge, not the Belong v2 pattern. Belong
+v2 defaults to PowerSync `/batch` and only adds separate Serverpod endpoints
+when there is a documented UX or system reason.
+
 ## Client flag
 
 Default builds do not set these, and `FLAVOR=prod` ignores them.
