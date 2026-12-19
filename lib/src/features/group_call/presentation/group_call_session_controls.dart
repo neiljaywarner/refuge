@@ -16,22 +16,28 @@ class const GroupCallOtherMember({required this.userId, required this.name}) {
 /// Large-text checks require a 48dp target, so the key sits on this box.
 Widget _callControl({
   required Key key,
+  required String identifier,
   required String label,
   required Widget icon,
   required VoidCallback onPressed,
   Color? iconColor,
   Color? backgroundColor,
 }) => Semantics(
+  identifier: identifier,
   button: true,
   label: label,
-  child: ConstrainedBox(
-    key: key,
-    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-    child: CallControlOption(
-      icon: icon,
-      iconColor: iconColor,
-      backgroundColor: backgroundColor,
-      onPressed: onPressed,
+  hint: label == 'Leave call' ? 'Leaves this call only' : 'Toggles $label',
+  child: Tooltip(
+    message: label,
+    child: ConstrainedBox(
+      key: key,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      child: CallControlOption(
+        icon: icon,
+        iconColor: iconColor,
+        backgroundColor: backgroundColor,
+        onPressed: onPressed,
+      ),
     ),
   ),
 );
@@ -92,12 +98,14 @@ class GroupCallSessionControls extends StatelessWidget {
       options: [
         _callControl(
           key: const Key('group_call_microphone_button'),
+          identifier: 'group_call_microphone_button',
           label: 'Microphone',
           icon: Icon(microphoneEnabled ? Icons.mic_rounded : Icons.mic_off_rounded),
           onPressed: onMicrophone,
         ),
         _callControl(
           key: const Key('group_call_camera_button'),
+          identifier: 'group_call_camera_button',
           label: 'Camera',
           icon: Icon(cameraEnabled ? Icons.videocam_rounded : Icons.videocam_off_rounded),
           onPressed: onCamera,
@@ -105,6 +113,7 @@ class GroupCallSessionControls extends StatelessWidget {
         if (canShare || sharing)
           _callControl(
             key: const Key('group_call_share_button'),
+            identifier: 'group_call_share_button',
             label: sharing ? 'Stop sharing' : 'Share screen',
             icon: Icon(sharing ? Icons.stop_screen_share_rounded : Icons.screen_share_rounded),
             onPressed: onShare ?? () {},
@@ -112,6 +121,7 @@ class GroupCallSessionControls extends StatelessWidget {
         if (host)
           _callControl(
             key: const Key('group_call_remove_button'),
+            identifier: 'group_call_remove_button',
             label: 'Remove someone',
             icon: const Icon(Icons.person_remove_alt_1_rounded),
             onPressed: () => unawaited(_removeSomeone(context)),
@@ -119,12 +129,14 @@ class GroupCallSessionControls extends StatelessWidget {
         if (host)
           _callControl(
             key: const Key('group_call_end_button'),
+            identifier: 'group_call_end_button',
             label: 'End call for everyone',
             icon: const Icon(Icons.stop_circle_outlined),
             onPressed: () => unawaited(_endForEveryone(context)),
           ),
         _callControl(
           key: const Key('group_call_leave_button'),
+          identifier: 'group_call_leave_button',
           label: 'Leave call',
           icon: const Icon(Icons.call_end_rounded),
           iconColor: Colors.white,

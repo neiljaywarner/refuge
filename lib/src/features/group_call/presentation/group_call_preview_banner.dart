@@ -18,31 +18,44 @@ class GroupCallPreviewBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      key: const Key('group_call_preview_banner'),
-      color: theme.colorScheme.secondaryContainer,
-      child: Padding(
-        padding: const .symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Preview group call. You start muted, with your camera off.',
-                style: theme.textTheme.bodyMedium,
+    return Semantics(
+      identifier: 'group_call_preview_banner',
+      label: 'Preview group call. You start muted, with your camera off.',
+      child: Material(
+        key: const Key('group_call_preview_banner'),
+        color: theme.colorScheme.secondaryContainer,
+        child: Padding(
+          padding: const .symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Preview group call. You start muted, with your camera off.',
+                  style: theme.textTheme.bodyMedium,
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            FilledButton(
-              key: const Key('group_call_join_button'),
-              onPressed: () => openGroupCallLobby(
-                context: context,
-                displayName: displayName,
-                initialCallId: initialCallId,
-                shareOrigin: shareOrigin,
+              const SizedBox(width: 12),
+              Semantics(
+                identifier: 'group_call_join_button',
+                button: true,
+                label: 'Join call',
+                hint: 'Opens the pre-join lobby. Does not start a live call.',
+                child: Tooltip(
+                  message: 'Join call',
+                  child: FilledButton(
+                    key: const Key('group_call_join_button'),
+                    onPressed: () => openGroupCallLobby(
+                      context: context,
+                      displayName: displayName,
+                      initialCallId: initialCallId,
+                      shareOrigin: shareOrigin,
+                    ),
+                    child: const Text('Join call'),
+                  ),
+                ),
               ),
-              child: const Text('Join call'),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

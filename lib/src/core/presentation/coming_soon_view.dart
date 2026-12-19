@@ -33,96 +33,112 @@ class ComingSoonView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const .all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: .circular(16),
-              side: BorderSide(color: primary.withValues(alpha: 0.25)),
-            ),
-            child: Padding(
-              padding: const .all(24),
-              child: Column(
-                mainAxisSize: .min,
-                children: [
-                  Text(emoji, style: const TextStyle(fontSize: 40)),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const .symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: primary.withValues(alpha: 0.12),
-                      borderRadius: .circular(999),
-                    ),
-                    child: Text(
-                      'Coming Soon',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: primary),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    description,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.85),
-                    ),
-                  ),
-                  if (extraMarkdownOrNote != null && extraMarkdownOrNote!.isNotEmpty) ...[
-                    const SizedBox(height: 14),
+    return Semantics(
+      identifier: 'coming_soon_view',
+      label: title,
+      hint: description,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const .all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: .circular(16),
+                side: BorderSide(color: primary.withValues(alpha: 0.25)),
+              ),
+              child: Padding(
+                padding: const .all(24),
+                child: Column(
+                  mainAxisSize: .min,
+                  children: [
+                    Text(emoji, style: const TextStyle(fontSize: 40)),
+                    const SizedBox(height: 12),
                     Container(
-                      width: double.infinity,
-                      padding: const .all(12),
+                      padding: const .symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: primary.withValues(alpha: 0.06),
-                        borderRadius: .circular(10),
+                        color: primary.withValues(alpha: 0.12),
+                        borderRadius: .circular(999),
                       ),
                       child: Text(
-                        extraMarkdownOrNote!,
-                        style: const TextStyle(fontSize: 12, height: 1.4),
+                        'Coming Soon',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: primary),
                       ),
                     ),
-                  ],
-                  if (showPwaInstallGuide) ...[
-                    const SizedBox(height: 14),
-                    FilledButton.tonalIcon(
-                      key: const ValueKey('pwa_guide_button'),
-                      onPressed: () => _showPwaGuideModal(context),
-                      icon: const Icon(Icons.install_mobile_rounded, size: 18),
-                      label: const Text('📱 How to Add to Home Screen (PWA Guide)'),
-                    ),
-                  ],
-                  if (trackedIssueNumber != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Text(
-                      'Tracked on GitHub Roadmap • Issue #$trackedIssueNumber',
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      description,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 11,
-                        fontStyle: FontStyle.italic,
-                        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+                        fontSize: 13,
+                        height: 1.45,
+                        color: Theme.of(context).textTheme.bodyMedium?.color
+                            ?.withValues(alpha: 0.85),
                       ),
                     ),
+                    if (extraMarkdownOrNote != null && extraMarkdownOrNote!.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const .all(12),
+                        decoration: BoxDecoration(
+                          color: primary.withValues(alpha: 0.06),
+                          borderRadius: .circular(10),
+                        ),
+                        child: Text(
+                          extraMarkdownOrNote!,
+                          style: const TextStyle(fontSize: 12, height: 1.4),
+                        ),
+                      ),
+                    ],
+                    if (showPwaInstallGuide) ...[
+                      const SizedBox(height: 14),
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('pwa_guide_button'),
+                        onPressed: () => _showPwaGuideModal(context),
+                        icon: const Icon(Icons.install_mobile_rounded, size: 18),
+                        label: const Text('📱 How to Add to Home Screen (PWA Guide)'),
+                      ),
+                    ],
+                    if (trackedIssueNumber != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        'Tracked on GitHub Roadmap • Issue #$trackedIssueNumber',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontStyle: FontStyle.italic,
+                          color: Theme.of(context).textTheme.bodySmall?.color
+                              ?.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ],
+                    if (onBackToSpaces != null) ...[
+                      const SizedBox(height: 16),
+                      Semantics(
+                        identifier: 'coming_soon_back_to_spaces',
+                        button: true,
+                        label: 'Back to spaces',
+                        hint: 'Returns to the Spaces directory',
+                        child: Tooltip(
+                          message: 'Back to spaces',
+                          child: OutlinedButton.icon(
+                            key: const Key('coming_soon_back_to_spaces'),
+                            onPressed: onBackToSpaces,
+                            icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                            label: const Text('Back to spaces'),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                  if (onBackToSpaces != null) ...[
-                    const SizedBox(height: 16),
-                    OutlinedButton.icon(
-                      key: const Key('coming_soon_back_to_spaces'),
-                      onPressed: onBackToSpaces,
-                      icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                      label: const Text('Back to spaces'),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),

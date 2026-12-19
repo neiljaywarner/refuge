@@ -122,20 +122,29 @@ class BemaWeeklySourceLinks extends StatelessWidget {
   Widget _button(_LabeledLink link, double width) => SizedBox(
     width: width,
     height: 48,
-    child: OutlinedButton(
-      key: Key(link.keyName),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: foregroundColor,
-        minimumSize: Size(width, 48),
-        maximumSize: Size(width, 48),
-        fixedSize: Size(width, 48),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: const .symmetric(horizontal: 8),
-        shape: const RoundedRectangleBorder(borderRadius: .all(.circular(10))),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.15),
+    child: Semantics(
+      identifier: link.keyName,
+      button: true,
+      label: link.label,
+      hint: 'Opens ${link.label} for this week\'s study',
+      child: Tooltip(
+        message: link.label,
+        child: OutlinedButton(
+          key: Key(link.keyName),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: foregroundColor,
+            minimumSize: Size(width, 48),
+            maximumSize: Size(width, 48),
+            fixedSize: Size(width, 48),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const .symmetric(horizontal: 8),
+            shape: const RoundedRectangleBorder(borderRadius: .all(.circular(10))),
+            textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.15),
+          ),
+          onPressed: link.onPressed,
+          child: Text(link.label, textAlign: .center, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
       ),
-      onPressed: link.onPressed,
-      child: Text(link.label, textAlign: .center, maxLines: 1, overflow: TextOverflow.ellipsis),
     ),
   );
 }

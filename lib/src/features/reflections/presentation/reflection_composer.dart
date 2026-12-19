@@ -261,15 +261,21 @@ class ReflectionComposer extends HookWidget {
                 ),
               ),
             ),
-            IconButton(
-              key: const Key('composer_add_meme_compact_button'),
-              tooltip: 'Add Meme / GIF',
-              icon: const Icon(Icons.sentiment_very_satisfied_outlined, size: 18),
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                isExpanded.value = true;
-                showMemeGalleryModal(context, onSelectedMeme: handleSelectMeme);
-              },
+            Semantics(
+              identifier: 'composer_add_meme_button',
+              button: true,
+              label: 'Add Meme / GIF',
+              hint: 'Opens attach media without publishing',
+              child: IconButton(
+                key: const Key('composer_add_meme_compact_button'),
+                tooltip: 'Add Meme / GIF',
+                icon: const Icon(Icons.sentiment_very_satisfied_outlined, size: 18),
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  isExpanded.value = true;
+                  showMemeGalleryModal(context, onSelectedMeme: handleSelectMeme);
+                },
+              ),
             ),
             IconButton(
               key: const Key('composer_expand_button'),
@@ -562,19 +568,29 @@ class ReflectionComposer extends HookWidget {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                OutlinedButton.icon(
-                  key: const Key('add_meme_gif_button'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    side: BorderSide(
-                      color: isContrast ? Colors.white : Theme.of(context).dividerColor,
+                Semantics(
+                  identifier: 'composer_add_meme_button',
+                  button: true,
+                  label: attachedMeme.value != null ? 'Change Meme' : 'Add Meme / GIF',
+                  hint: 'Opens attach media without publishing',
+                  child: Tooltip(
+                    message: attachedMeme.value != null ? 'Change Meme' : 'Add Meme / GIF',
+                    child: OutlinedButton.icon(
+                      key: const Key('add_meme_gif_button'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        side: BorderSide(
+                          color: isContrast ? Colors.white : Theme.of(context).dividerColor,
+                        ),
+                      ),
+                      onPressed: () =>
+                          showMemeGalleryModal(context, onSelectedMeme: handleSelectMeme),
+                      icon: const Icon(Icons.sentiment_very_satisfied_outlined, size: 14),
+                      label: Text(
+                        attachedMeme.value != null ? 'Change Meme' : 'Add Meme / GIF',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
                     ),
-                  ),
-                  onPressed: () => showMemeGalleryModal(context, onSelectedMeme: handleSelectMeme),
-                  icon: const Icon(Icons.sentiment_very_satisfied_outlined, size: 14),
-                  label: Text(
-                    attachedMeme.value != null ? 'Change Meme' : 'Add Meme / GIF',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                 ),
                 if (!isModal)

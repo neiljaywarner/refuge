@@ -47,6 +47,7 @@ import 'features/profile/domain/member_profile.dart';
 import 'features/profile/presentation/belong_members_directory_view.dart';
 import 'features/profile/presentation/member_profile_sheet.dart';
 import 'features/reflections/data/appwrite_post_repository.dart';
+import 'features/events/presentation/actually_autistic_events_view.dart';
 import 'features/reflections/data/post_repository.dart';
 import 'features/reflections/domain/feed_sort_option.dart';
 import 'features/reflections/domain/feed_sort_service.dart';
@@ -333,6 +334,11 @@ class RefugeHomeScreen extends HookConsumerWidget {
       if (homeSubView.value == BelongHomeSubView.comingSoonItem &&
           activeComingSoonItem.value != null) {
         final item = activeComingSoonItem.value!;
+        if (item.slug == 'actually_autistic_events') {
+          return ActuallyAutisticEventsView(
+            onBackToSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
+          );
+        }
         return ComingSoonView(
           title: item.title,
           emoji: item.emoji,

@@ -98,6 +98,7 @@ test/features/auth/auth_gate_verify_email_feedback_test.dart
 test/features/circle_parity_release_readiness_bdd_test.dart
 test/features/concurrency/multi_user_concurrency_bdd_test.dart
 test/features/direct_messages_and_events_test.dart
+test/features/parity/slice5_events_calls_media_semantics_test.dart
 test/features/feed/feed_stream_resilience_test.dart
 test/features/feed_spaces_round_trip_test.dart
 test/features/navigation/this_space_vs_all_spaces_test.dart

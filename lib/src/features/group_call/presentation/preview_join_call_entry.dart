@@ -87,15 +87,41 @@ class _PreviewJoinCallUnavailable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      key: const Key('preview_join_call_unavailable'),
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const .symmetric(horizontal: 16, vertical: 12),
-        child: Text(previewJoinCallUnavailableMessage, style: theme.textTheme.bodyMedium),
+    return Semantics(
+      identifier: 'preview_join_call_unavailable',
+      label: previewJoinCallUnavailableMessage,
+      child: Material(
+        key: const Key('preview_join_call_unavailable'),
+        color: theme.colorScheme.surfaceContainerHighest,
+        child: Padding(
+          padding: const .symmetric(horizontal: 16, vertical: 12),
+          child: Text(previewJoinCallUnavailableMessage, style: theme.textTheme.bodyMedium),
+        ),
       ),
     );
   }
+}
+
+class _JoinCallButton extends StatelessWidget {
+  const _JoinCallButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    identifier: 'preview_join_call_button',
+    button: true,
+    label: 'Join call',
+    hint: 'Opens the pre-join sheet. Microphone and camera start off.',
+    child: Tooltip(
+      message: 'Join call',
+      child: FilledButton(
+        key: const Key('preview_join_call_button'),
+        onPressed: onPressed,
+        child: const Text('Join call'),
+      ),
+    ),
+  );
 }
 
 class _PreviewJoinCallReady extends StatefulWidget {
@@ -171,11 +197,7 @@ class _PreviewJoinCallReadyState extends State<_PreviewJoinCallReady> {
                   children: [
                     Align(
                       alignment: .centerLeft,
-                      child: FilledButton(
-                        key: const Key('preview_join_call_button'),
-                        onPressed: _openJoinSheet,
-                        child: const Text('Join call'),
-                      ),
+                      child: _JoinCallButton(onPressed: _openJoinSheet),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -195,11 +217,7 @@ class _PreviewJoinCallReadyState extends State<_PreviewJoinCallReady> {
                     const SizedBox(height: 12),
                     Align(
                       alignment: .centerLeft,
-                      child: FilledButton(
-                        key: const Key('preview_join_call_button'),
-                        onPressed: _openJoinSheet,
-                        child: const Text('Join call'),
-                      ),
+                      child: _JoinCallButton(onPressed: _openJoinSheet),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -313,55 +331,95 @@ class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
     final theme = Theme.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
-    return Padding(
-      key: const Key('preview_join_call_sheet'),
-      padding: .fromLTRB(24, 20, 24, 24 + bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: .min,
-            crossAxisAlignment: .stretch,
-            children: [
-              Text('Join call', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 12),
-              Text(
-                'You start muted, with your camera off. Turn them on when you are ready.',
-                style: theme.textTheme.bodyLarge,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Microphone off',
-                key: const Key('preview_join_call_muted_status'),
-                style: theme.textTheme.bodyMedium,
-              ),
-              Text(
-                'Camera off',
-                key: const Key('preview_join_call_camera_status'),
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                key: const Key('preview_join_call_sheet_link_field'),
-                controller: _link,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(
-                  labelText: 'Preview call link',
-                  helperText: 'Optional. Paste a room name or preview link.',
+    return Semantics(
+      identifier: 'preview_join_call_sheet',
+      label: 'Join call',
+      hint: 'Pre-join preview. Cancel leaves without starting a live call.',
+      child: Padding(
+        key: const Key('preview_join_call_sheet'),
+        padding: .fromLTRB(24, 20, 24, 24 + bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: .min,
+              crossAxisAlignment: .stretch,
+              children: [
+                Text('Join call', style: theme.textTheme.titleLarge),
+                const SizedBox(height: 12),
+                Text(
+                  'You start muted, with your camera off. Turn them on when you are ready.',
+                  style: theme.textTheme.bodyLarge,
                 ),
-              ),
-              const SizedBox(height: 20),
-              AsyncActionButton(
-                key: const Key('preview_join_call_confirm_button'),
-                busyLabel: 'Joining call',
-                onPressed: _join,
-                child: const Text('Join call'),
-              ),
-              if (_message != null) ...[
+                const SizedBox(height: 12),
+                Semantics(
+                  identifier: 'preview_join_call_muted_status',
+                  label: 'Microphone off',
+                  child: Text(
+                    'Microphone off',
+                    key: const Key('preview_join_call_muted_status'),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+                Semantics(
+                  identifier: 'preview_join_call_camera_status',
+                  label: 'Camera off',
+                  child: Text(
+                    'Camera off',
+                    key: const Key('preview_join_call_camera_status'),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
                 const SizedBox(height: 16),
-                Text(_message!, style: theme.textTheme.bodyMedium),
+                Semantics(
+                  identifier: 'preview_join_call_sheet_link_field',
+                  textField: true,
+                  label: 'Preview call link',
+                  hint: 'Optional. Paste a room name or preview link.',
+                  child: TextField(
+                    key: const Key('preview_join_call_sheet_link_field'),
+                    controller: _link,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(
+                      labelText: 'Preview call link',
+                      helperText: 'Optional. Paste a room name or preview link.',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Semantics(
+                  identifier: 'preview_join_call_confirm_button',
+                  button: true,
+                  label: 'Join call',
+                  hint: 'Starts the preview join. Parity flows cancel instead.',
+                  child: AsyncActionButton(
+                    key: const Key('preview_join_call_confirm_button'),
+                    busyLabel: 'Joining call',
+                    onPressed: _join,
+                    child: const Text('Join call'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Semantics(
+                  identifier: 'preview_join_call_cancel_button',
+                  button: true,
+                  label: 'Cancel',
+                  hint: 'Closes the pre-join sheet without joining',
+                  child: Tooltip(
+                    message: 'Cancel',
+                    child: TextButton(
+                      key: const Key('preview_join_call_cancel_button'),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                ),
+                if (_message != null) ...[
+                  const SizedBox(height: 16),
+                  Text(_message!, style: theme.textTheme.bodyMedium),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

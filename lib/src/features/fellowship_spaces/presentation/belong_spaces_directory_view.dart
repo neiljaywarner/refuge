@@ -71,8 +71,7 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
   String _spaceSubtitle(BelongSpaceItem item, {required bool bema}) {
     if (!bema) return item.subtitle;
     return switch (item.slug) {
-      'resources_videos' =>
-        'This week’s episode, discussion video, and transcript.',
+      'resources_videos' => 'This week’s episode, discussion video, and transcript.',
       'prayer' => 'A quiet place to pray with the group.',
       'study' => 'This week’s episode and discussion questions.',
       _ => item.subtitle,
@@ -132,30 +131,16 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < section.items.length; i++) ...[
-                        if (i > 0)
-                          Divider(
-                            height: 1,
-                            color: primary.withValues(alpha: 0.1),
-                          ),
+                        if (i > 0) Divider(height: 1, color: primary.withValues(alpha: 0.1)),
                         _SpaceRowTile(
                           key: Key('space_tile_${section.items[i].slug}'),
                           item: section.items[i],
-                          title: _spaceTitle(
-                            section.items[i],
-                            bema: brand.isBema,
-                          ),
-                          subtitle: _spaceSubtitle(
-                            section.items[i],
-                            bema: brand.isBema,
-                          ),
+                          title: _spaceTitle(section.items[i], bema: brand.isBema),
+                          subtitle: _spaceSubtitle(section.items[i], bema: brand.isBema),
                           isSelected:
                               selectedSpaceSlug == section.items[i].slug &&
                               section.heading != 'PINNED',
-                          onTap: () => _handleTap(
-                            context,
-                            section.items[i],
-                            remoteConfig,
-                          ),
+                          onTap: () => _handleTap(context, section.items[i], remoteConfig),
                         ),
                       ],
                     ],
@@ -231,18 +216,18 @@ class _SpaceRowTile extends StatelessWidget {
               item.slug.startsWith('link_') ? 'Pending' : 'Coming Soon',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: primary,
-              ),
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: primary),
             ),
           )
         : const Icon(Icons.chevron_right_rounded, size: 18);
     return Semantics(
+      identifier: 'space_tile_${item.slug}',
       button: true,
       selected: isSelected,
       label: opensLink ? 'Open $title' : title,
+      hint: item.isComingSoon
+          ? 'Opens the ${item.slug.startsWith('link_') ? 'pending' : 'coming soon'} $title surface'
+          : 'Opens $title',
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
@@ -252,9 +237,7 @@ class _SpaceRowTile extends StatelessWidget {
             child: Row(
               crossAxisAlignment: .start,
               children: [
-                ExcludeSemantics(
-                  child: Text(item.emoji, style: const TextStyle(fontSize: 18)),
-                ),
+                ExcludeSemantics(child: Text(item.emoji, style: const TextStyle(fontSize: 18))),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -264,9 +247,7 @@ class _SpaceRowTile extends StatelessWidget {
                         title,
                         style: TextStyle(
                           fontSize: 13.5,
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.w600,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                         ),
                       ),
                       Text(subtitle, style: const TextStyle(fontSize: 11.5)),
@@ -275,9 +256,7 @@ class _SpaceRowTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * 0.34,
-                  ),
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.34),
                   child: trailing,
                 ),
               ],
