@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/features/auth/data/auth_repository.dart';
+import 'package:refuge4serverpod/src/features/auth/domain/auth_exception.dart';
 import 'package:refuge4serverpod/src/features/auth/presentation/bema_password_reset_dialog.dart';
 import 'package:refuge4serverpod/src/features/auth/presentation/simple_sign_in_screen.dart';
 import 'package:refuge4serverpod/src/features/branding/domain/community_brand_config.dart';
@@ -54,6 +55,34 @@ void main() {
       find.text('We sent a BEMA Discussion Group password reset link to tester@example.com.'),
       findsOneWidget,
     );
+    _expectNoBelongCopy(tester);
+  });
+
+  testWidgets('bema reset confirmation does not reveal a missing account', (tester) async {
+    await tester.pumpWidget(
+      _brandApp(
+        brand: const CommunityBrandConfig.bema(),
+        repository: _MissingAccountReset(),
+        home: const SimpleSignInScreen(firebaseReady: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('sign_in_forgot_password')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('auth_reset_password_email_field')),
+      'tester@example.com',
+    );
+    await tester.tap(find.byKey(const Key('auth_send_password_reset_button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('We sent a BEMA Discussion Group password reset link to tester@example.com.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('No account was found'), findsNothing);
+    expect(find.byKey(const Key('bema_password_reset_error')), findsNothing);
     _expectNoBelongCopy(tester);
   });
 
@@ -112,14 +141,29 @@ void main() {
   });
 }
 
-Widget _brandApp({required CommunityBrandConfig brand, required Widget home}) => ProviderScope(
+Widget _brandApp({
+  required CommunityBrandConfig brand,
+  required Widget home,
+  AuthRepository? repository,
+}) => ProviderScope(
   overrides: [
     communityBrandConfigProvider.overrideWithValue(brand),
     appFlavorProvider.overrideWithValue(AppFlavor.dev),
-    authRepositoryProvider.overrideWithValue(InMemoryAuthRepository()),
+    authRepositoryProvider.overrideWithValue(repository ?? InMemoryAuthRepository()),
   ],
   child: MaterialApp(home: home),
 );
+
+class _MissingAccountReset extends InMemoryAuthRepository {
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    throw const AuthException(
+      code: 'user-not-found',
+      message:
+          'No account was found with this email. Please check your email or create an account.',
+    );
+  }
+}
 
 void _expectNoBelongCopy(WidgetTester tester) {
   final forbidden = RegExp(r'belong', caseSensitive: false);

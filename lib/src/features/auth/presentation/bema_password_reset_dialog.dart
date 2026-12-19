@@ -59,7 +59,17 @@ class _BemaPasswordResetDialogState extends ConsumerState<BemaPasswordResetDialo
       setState(() => _confirmation = bemaPasswordResetSentMessage(email));
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = AuthException.fromFirebase(error).message);
+      final authError = AuthException.fromFirebase(error);
+      setState(() {
+        // Same confirmation for a missing account so the dialog does not
+        // reveal whether that email is registered.
+        if (authError.code == 'user-not-found') {
+          _confirmation = bemaPasswordResetSentMessage(email);
+          _error = null;
+        } else {
+          _error = authError.message;
+        }
+      });
     } finally {
       if (mounted) setState(() => _sending = false);
     }
