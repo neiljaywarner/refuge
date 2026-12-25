@@ -38,9 +38,9 @@ tags:
 - tapOn:
     id: "delete_my_account_button"
 - extendedWaitUntil:
-    visible: ".*Cancel.*"
+    visible: ".*(Type DELETE to confirm|Confirm account deletion).*"
     timeout: 15000
-- assertVisible: ".*Cancel.*"
+- assertVisible: ".*(Type DELETE to confirm|Confirm account deletion).*"
 
 - runFlow:
     when:

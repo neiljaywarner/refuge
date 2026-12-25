@@ -8,6 +8,10 @@ abstract class PostRepository {
   Future<Post> createPost(Post post);
 
   /// Removes one reflection by [postId]. Authors use this to take down their own post.
+  ///
+  /// Cloud stores enforce author-only deletion. Firestore rules allow delete
+  /// only when `request.auth.uid` matches the stored `authorId`, or when that
+  /// author is banned.
   Future<void> deletePost({required String postId});
 
   /// Permanently removes every post by [authorName] or [authorId].

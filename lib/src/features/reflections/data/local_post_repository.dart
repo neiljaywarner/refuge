@@ -77,6 +77,12 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     }
   }
 
+  /// Completes when the first bookmark hydration has finished.
+  Future<void> ensureHydrated() => _hydrationFuture;
+
+  /// The account whose bookmarks are currently loaded, if [adoptAccount] ran.
+  String? get adoptedAccount => _adoptedAccount;
+
   /// Whether [postId] is currently marked as saved by the member.
   bool isPostSaved(String postId) => _savedPostIds.contains(postId);
 
@@ -140,6 +146,19 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
       savedPosts: _store.where((row) => _savedPostIds.contains(row.id) || row.isSaved).toList(),
       toggledPost: post,
     );
+  }
+
+  /// Restores [post]'s bookmark into [accountId]'s bucket.
+  ///
+  /// When that account is no longer active, the current in-memory feed is left
+  /// alone so a later member does not inherit the earlier member's row.
+  Future<void> restoreBookmarkForAccount({required String? accountId, required Post post}) async {
+    if (!post.isSaved) return;
+    if (_didAdopt && _adoptedAccount == _normalizeAccount(accountId)) {
+      await restoreDeletedPost(post);
+      return;
+    }
+    await _savedPostsStore.persistSavedPostForAccount(accountId: accountId, post: post);
   }
 
   /// Drops posts in [spaceKey] that a successful cloud snapshot no longer has.

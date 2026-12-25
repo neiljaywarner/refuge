@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +10,7 @@ import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart
 import 'package:refuge4serverpod/src/features/reflections/data/appwrite_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_account_scope.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/pending_delete_store.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/pending_post_outbox.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_store.dart';
@@ -30,9 +33,9 @@ class _RestoreFailOutbox extends PendingPostOutbox {
   var failEnqueue = false;
 
   @override
-  Future<bool> enqueue(Post post) async {
+  Future<bool> enqueue(Post post, {String? storageKey}) async {
     if (failEnqueue) return false;
-    return super.enqueue(post);
+    return super.enqueue(post, storageKey: storageKey);
   }
 }
 
@@ -225,11 +228,25 @@ void main() {
       ],
     );
     final outbox = PendingPostOutbox(environment: 'dev', memory: {});
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final queued = Post(
+      id: 'cloud-own',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: '[Support]',
+      content: 'Cloud reflection.',
+      timestamp: DateTime.utc(2026, 11, 10, 3),
+      reactions: const {},
+      publishStatus: PostPublishStatus.pending,
+    );
+    expect(await outbox.enqueue(queued), isTrue);
+    expect(await outbox.ids(), {'cloud-own'});
     final repository = AppwritePostRepository(
       isDevMode: true,
       customFirestore: fs,
       fallback: fallback,
       outbox: outbox,
+      pendingDeletes: pendingDeletes,
     );
 
     await repository.deletePost(postId: 'cloud-own');
@@ -417,6 +434,202 @@ void main() {
           (error) => error.message,
           'message',
           'Could not restore the pending reflection.',
+        ),
+      ),
+    );
+    expect(fallback.findPost(post.id), isNotNull);
+  });
+
+  test('failed delete rollback stays in the originating account', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    final deleteStarted = Completer<void>();
+    final resumeDelete = Completer<void>();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('saved-pending')).thenReturn(doc);
+    when(() => doc.delete()).thenAnswer((_) async {
+      if (!deleteStarted.isCompleted) deleteStarted.complete();
+      await resumeDelete.future;
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    });
+
+    final post = Post(
+      id: 'saved-pending',
+      authorName: 'Fellow Member',
+      authorId: 'uid-account-a',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Saved pending reflection.',
+      timestamp: DateTime.utc(2026, 1, 6),
+      reactions: const {},
+      isSaved: true,
+      publishStatus: PostPublishStatus.pending,
+    );
+    final store = SavedPostsStore(environment: 'dev');
+    store.adoptAccount('uid-account-a');
+    await store.persistToggle(
+      postId: post.id,
+      isSaved: true,
+      allSavedIds: {post.id},
+      savedPosts: [post],
+      toggledPost: post,
+    );
+    final fallback = LocalPostRepository(initialPosts: [post], savedPostsStore: store);
+    final outbox = PendingPostOutbox(environment: 'dev', memory: {});
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      outbox: outbox,
+      pendingDeletes: pendingDeletes,
+    );
+    await repository.adoptAccount('uid-account-a');
+    expect(await outbox.enqueue(post), isTrue);
+
+    final deletion = repository.deletePost(postId: post.id);
+    await deleteStarted.future;
+    await repository.adoptAccount('uid-account-b');
+    resumeDelete.complete();
+    await expectLater(deletion, throwsA(isA<FirebaseException>()));
+
+    expect(await outbox.ids(), isEmpty);
+    expect(fallback.findPost(post.id)?.authorId, isNot('uid-account-a'));
+    outbox.adoptAccount('uid-account-a');
+    expect(await outbox.ids(), {post.id});
+    final prefs = await SharedPreferences.getInstance();
+    final scopeA = localAccountScope(environment: 'dev', accountId: 'uid-account-a');
+    final scopeB = localAccountScope(environment: 'dev', accountId: 'uid-account-b');
+    expect(prefs.getStringList(savedPostIdsKeyForScope(scopeA)), contains(post.id));
+    expect(prefs.getStringList(savedPostIdsKeyForScope(scopeB)) ?? const <String>[], isEmpty);
+  });
+
+  test('recreated cloud reflection stays hidden until compensating delete settles', () async {
+    final fs = FakeFirebaseFirestore();
+    final post = Post(
+      id: 'flush-recreate',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: '[Support]',
+      content: 'Deleted then recreated.',
+      timestamp: DateTime.utc(2026, 1, 8),
+      reactions: const {},
+    );
+    await fs.collection('reflections_dev').doc(post.id).set({
+      'authorName': post.authorName,
+      'spaceKey': post.spaceKey,
+      'content': post.content,
+      'createdAt': post.timestamp.toIso8601String(),
+      'toneTag': post.toneTag,
+      'reactions': {'relatable': 0},
+    });
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: LocalPostRepository(isDevMode: false, initialPosts: [post]),
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+
+    await repository.deletePost(postId: post.id);
+    await fs.collection('reflections_dev').doc(post.id).set({
+      'authorName': post.authorName,
+      'spaceKey': post.spaceKey,
+      'content': post.content,
+      'createdAt': post.timestamp.toIso8601String(),
+      'toneTag': post.toneTag,
+      'reactions': {'relatable': 0},
+    });
+
+    final visible = await repository.getPosts(spaceKey: 'prayer');
+    expect(visible.where((row) => row.id == post.id), isEmpty);
+    expect((await fs.collection('reflections_dev').doc(post.id).get()).exists, isFalse);
+  });
+
+  test('failed compensating delete keeps retry state and hides the cloud row', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('retry-hide')).thenReturn(doc);
+    when(() => doc.delete()).thenAnswer((_) async {});
+
+    final post = Post(
+      id: 'retry-hide',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: '[Support]',
+      content: 'Hide until cloud delete settles.',
+      timestamp: DateTime.utc(2026, 1, 9),
+      reactions: const {},
+    );
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: LocalPostRepository(isDevMode: false, initialPosts: [post]),
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+
+    await repository.deletePost(postId: post.id);
+    expect(await pendingDeletes.ids(), contains(post.id));
+
+    when(() => doc.delete())
+        .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+    when(() => collection.where('spaceKey', isEqualTo: 'prayer'))
+        .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+
+    final visible = await repository.getPosts(spaceKey: 'prayer');
+    expect(visible.where((row) => row.id == post.id), isEmpty);
+    expect(await pendingDeletes.ids(), contains(post.id));
+  });
+
+  test('concurrent outbox writes keep both pending reflections', () async {
+    final outbox = PendingPostOutbox(environment: 'dev', memory: {});
+    final first = Post(
+      id: 'pending-a',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'First queued.',
+      timestamp: DateTime.utc(2026, 1, 4),
+      reactions: const {},
+    );
+    final second = first.copyWith(id: 'pending-b', content: 'Second queued.');
+    await Future.wait([outbox.enqueue(first), outbox.enqueue(second)]);
+    expect(await outbox.ids(), {'pending-a', 'pending-b'});
+  });
+
+  test('deletePost refuses another member\'s authored reflection', () async {
+    final post = Post(
+      id: 'someone-else',
+      authorName: 'David M.',
+      authorId: 'uid-account-b',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Not yours.',
+      timestamp: DateTime.utc(2026, 1, 10),
+      reactions: const {},
+    );
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: [post]);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      fallback: fallback,
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: PendingDeleteStore(environment: 'dev', memory: {}),
+    );
+    await repository.adoptAccount('uid-account-a');
+
+    await expectLater(
+      repository.deletePost(postId: post.id),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          'Only the author can delete this reflection.',
         ),
       ),
     );

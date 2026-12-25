@@ -130,7 +130,8 @@ tags:
     visible: ".*(Vote & Feedback|Open navigation menu).*"
     timeout: 15000
 # Standard keeps the operating-system text scale. When the large-font layout
-# remains, feed_tab lives only in the closed drawer.
+# remains, feed_tab lives only in the closed drawer. Close the drawer after
+# asserting feed_tab so the app-bar menu button is hittable again.
 - runFlow:
     when:
       visible:
@@ -142,10 +143,17 @@ tags:
           visible:
             id: "feed_tab"
           timeout: 10000
+      - assertVisible:
+          id: "feed_tab"
       - tapOn:
           id: "feed_tab"
-- assertVisible:
-    id: "feed_tab"
+- runFlow:
+    when:
+      notVisible:
+        id: "large_font_open_drawer_button"
+    commands:
+      - assertVisible:
+          id: "feed_tab"
 - runFlow:
     when:
       visible:

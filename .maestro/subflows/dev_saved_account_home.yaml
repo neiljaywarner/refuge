@@ -22,7 +22,7 @@ appId: com.belongonthespectrum.refuge.dev
           text: "Sign in"
           below: ".*Forgotten password.*"
       - extendedWaitUntil:
-          visible: ".*(Save & Enter Belong|This space|Vote & Feedback).*"
+          visible: ".*(Save & Enter Belong|This space|Vote & Feedback|Notifications tab|Open navigation menu).*"
           timeout: 60000
 
 # Google Password Manager can cover Welcome after a physical-device sign-in.
@@ -36,7 +36,7 @@ appId: com.belongonthespectrum.refuge.dev
     commands:
       - tapOn: "Skip for now"
       - extendedWaitUntil:
-          visible: ".*(This space|Vote & Feedback).*"
+          visible: ".*(This space|Vote & Feedback|Notifications tab|Open navigation menu).*"
           timeout: 30000
 
 - extendedWaitUntil:

@@ -16,6 +16,7 @@ class PendingPostOutbox {
 
   final String environment;
   String? _accountId;
+  Future<void> _tail = Future<void>.value();
 
   /// When set, tests skip [SharedPreferences].
   final Map<String, String>? memory;
@@ -29,11 +30,15 @@ class PendingPostOutbox {
     _accountId = _normalize(accountId);
   }
 
-  String get storageKey =>
-      'belong_pending_posts_v1_${localAccountScope(environment: environment, accountId: _accountId)}';
+  String storageKeyFor(String? accountId) =>
+      'belong_pending_posts_v1_${localAccountScope(environment: environment, accountId: _normalize(accountId))}';
 
-  Future<bool> enqueue(Post post) async {
-    final key = storageKey;
+  String get storageKey => storageKeyFor(_accountId);
+
+  Future<bool> enqueue(Post post, {String? storageKey}) =>
+      _serialized(() => _enqueue(post, storageKey ?? this.storageKey));
+
+  Future<bool> _enqueue(Post post, String key) async {
     final current = await _tryReadAll(key);
     if (current == null) return false;
     final next = [
@@ -48,10 +53,12 @@ class PendingPostOutbox {
   ///
   /// Callers that must not treat a failed read as an empty queue should use
   /// [readAllIfAvailable] and abort when it returns null.
-  Future<List<Post>> readAll() async => await readAllIfAvailable() ?? const [];
+  Future<List<Post>> readAll({String? storageKey}) async =>
+      await readAllIfAvailable(storageKey: storageKey) ?? const [];
 
   /// Pending rows, or `null` when the durable store could not be read.
-  Future<List<Post>?> readAllIfAvailable() => _tryReadAll(storageKey);
+  Future<List<Post>?> readAllIfAvailable({String? storageKey}) =>
+      _serialized(() => _tryReadAll(storageKey ?? this.storageKey));
 
   /// Reads [key]. Returns `null` when storage is unavailable so a later write
   /// cannot replace a durable queue with an empty list.
@@ -76,13 +83,15 @@ class PendingPostOutbox {
     }
   }
 
-  Future<Set<String>> ids() async {
-    final posts = await readAll();
+  Future<Set<String>> ids({String? storageKey}) async {
+    final posts = await readAll(storageKey: storageKey);
     return {for (final post in posts) post.id};
   }
 
-  Future<bool> remove(String id) async {
-    final key = storageKey;
+  Future<bool> remove(String id, {String? storageKey}) =>
+      _serialized(() => _remove(id, storageKey ?? this.storageKey));
+
+  Future<bool> _remove(String id, String key) async {
     final current = await _tryReadAll(key);
     if (current == null) return false;
     return _write([
@@ -91,14 +100,28 @@ class PendingPostOutbox {
     ], key);
   }
 
-  Future<bool> removeWhere(bool Function(Post post) test) async {
-    final key = storageKey;
+  Future<bool> removeWhere(bool Function(Post post) test, {String? storageKey}) =>
+      _serialized(() => _removeWhere(test, storageKey ?? this.storageKey));
+
+  Future<bool> _removeWhere(bool Function(Post post) test, String key) async {
     final current = await _tryReadAll(key);
     if (current == null) return false;
     return _write([
       for (final post in current)
         if (!test(post)) post,
     ], key);
+  }
+
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final result = Completer<T>();
+    _tail = _tail.then((_) async {
+      try {
+        result.complete(await action());
+      } catch (error, stack) {
+        result.completeError(error, stack);
+      }
+    });
+    return result.future;
   }
 
   Future<_RawOutboxRead> _readRaw(String key) async {

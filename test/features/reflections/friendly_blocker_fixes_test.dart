@@ -41,7 +41,7 @@ class _DenyOutbox extends PendingPostOutbox {
   _DenyOutbox() : super(memory: {});
 
   @override
-  Future<bool> enqueue(Post post) async => false;
+  Future<bool> enqueue(Post post, {String? storageKey}) async => false;
 }
 
 class _FlakyMailbox extends InMemoryDirectMessageMailbox {

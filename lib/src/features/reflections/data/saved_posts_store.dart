@@ -213,4 +213,28 @@ class SavedPostsStore {
       }
     } catch (_) {}
   }
+
+  /// Writes [post] into [accountId]'s bookmark bucket without adopting that account.
+  ///
+  /// Used when a delete rollback must restore the originating member's saved
+  /// row after [adoptAccount] has already pointed this store at someone else.
+  Future<void> persistSavedPostForAccount({required String? accountId, required Post post}) async {
+    final scope = localAccountScope(environment: environment, accountId: accountId);
+    try {
+      final prefs = await _safePrefs();
+      if (prefs == null) return;
+      final ids = {...?prefs.getStringList(savedPostIdsKeyForScope(scope)), post.id};
+      await prefs.setStringList(savedPostIdsKeyForScope(scope), ids.toList());
+      final cache = <String, dynamic>{};
+      final raw = prefs.getString(savedPostsCacheKeyForScope(scope));
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          cache.addAll(Map<String, dynamic>.from(decoded));
+        }
+      }
+      cache[post.id] = post.copyWith(isSaved: true).toJson();
+      await prefs.setString(savedPostsCacheKeyForScope(scope), jsonEncode(cache));
+    } catch (_) {}
+  }
 }
