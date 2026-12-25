@@ -142,6 +142,8 @@ tags:
           visible:
             id: "feed_tab"
           timeout: 10000
+      - tapOn:
+          id: "feed_tab"
 - assertVisible:
     id: "feed_tab"
 - runFlow:
