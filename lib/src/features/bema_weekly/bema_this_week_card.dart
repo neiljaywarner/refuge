@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import 'bema_calendar_download.dart';
+import 'bema_weekly_calendar.dart';
 import 'bema_weekly_source_links.dart';
 import 'bema_weekly_study.dart';
 
@@ -14,6 +17,7 @@ class BemaThisWeekCard extends StatelessWidget {
     required this.onOpenDiscussion,
     this.showCalendarDate = false,
     this.calendarNow,
+    this.weeklyPostAppUrl,
   });
 
   final BemaWeeklyStudy study;
@@ -27,6 +31,74 @@ class BemaThisWeekCard extends StatelessWidget {
 
   /// Clock for [showCalendarDate]. Defaults to [DateTime.now].
   final DateTime? calendarNow;
+
+  /// BEMA web app origin for calendar description links (BEMA builds only).
+  final String? weeklyPostAppUrl;
+
+  Future<void> _openAddToCalendarSheet(BuildContext context) async {
+    final appLink =
+        weeklyPostAppUrl ??
+        bemaWeeklyDiscussionAppLink(websiteUrl: 'https://bemademo.web.app/', study: study);
+    final now = calendarNow ?? DateTime.now();
+    final googleUri = buildBemaGoogleCalendarUrl(study: study, appLink: appLink, now: now);
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                child: Text(
+                  'Add to calendar',
+                  style: Theme.of(sheetContext).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              ListTile(
+                key: const Key('bema_calendar_google'),
+                leading: const Icon(Icons.event_rounded),
+                title: const Text('Google Calendar'),
+                subtitle: const Text('Opens a new event in your browser'),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  await launchUrl(googleUri, mode: LaunchMode.externalApplication);
+                },
+              ),
+              ListTile(
+                key: const Key('bema_calendar_ics'),
+                leading: const Icon(Icons.download_rounded),
+                title: const Text('Download calendar file (.ics)'),
+                subtitle: const Text('Import into Apple Calendar, Outlook, and others'),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  final ics = buildBemaGatheringIcs(study: study, appLink: appLink, now: now);
+                  final filename = 'bema-week-${study.episodeNumber}.ics';
+                  final saved = await downloadBemaCalendarIcs(filename: filename, icsContents: ics);
+                  if (!context.mounted) return;
+                  if (!saved) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Calendar file download works in the BEMA web app. '
+                          'Try Google Calendar, or open this page in a browser.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +170,20 @@ class BemaThisWeekCard extends StatelessWidget {
                 ),
             ],
           );
+          final addToCalendar = showCalendarDate
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('bema_weekly_add_to_calendar'),
+                    onPressed: () => _openAddToCalendarSheet(context),
+                    icon: const Icon(Icons.calendar_month_outlined, size: 20),
+                    label: const Text(
+                      'Add to calendar',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                )
+              : null;
           final join = FilledButton(
             key: const Key('bema_weekly_join_call'),
             style: FilledButton.styleFrom(
@@ -128,6 +214,7 @@ class BemaThisWeekCard extends StatelessWidget {
                 heading,
                 const SizedBox(height: 8),
                 links,
+                if (addToCalendar != null) ...[const SizedBox(height: 4), addToCalendar],
                 const SizedBox(height: 8),
                 join,
               ],
@@ -147,6 +234,7 @@ class BemaThisWeekCard extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               links,
+              if (addToCalendar != null) addToCalendar,
             ],
           );
         },
