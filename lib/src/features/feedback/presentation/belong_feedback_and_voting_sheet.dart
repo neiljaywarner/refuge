@@ -35,6 +35,8 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
   final _confirmedItems = <String, VotableFeatureItem>{};
   final _guestSessionWantVoted = <String, bool>{};
   final _writeChains = <String, Future<void>>{};
+  String? _sessionMemberId;
+  var _sessionIdentityKnown = false;
 
   @override
   List<VotableFeatureItem> build() {
@@ -68,14 +70,47 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     return repo.loadInitialFeatures();
   }
 
+  String? _currentMemberId() {
+    final uid = ref.read(featureVotesMemberIdProvider)()?.trim();
+    return (uid == null || uid.isEmpty) ? null : uid;
+  }
+
+  void _reconcileMemberIdentity() {
+    final uid = _currentMemberId();
+    if (!_sessionIdentityKnown) {
+      _sessionMemberId = uid;
+      _sessionIdentityKnown = true;
+      return;
+    }
+    if (uid == _sessionMemberId) return;
+    _sessionMemberId = uid;
+    _guestSessionWantVoted.clear();
+    _confirmedItems.clear();
+  }
+
   Future<void> _hydrateVotes(FeatureVotesRepository votesRepo) async {
+    _reconcileMemberIdentity();
     final generation = ++_hydrateGeneration;
     try {
       final records = await votesRepo.listVotes();
       if (_disposed || generation != _hydrateGeneration) return;
+      _rememberConfirmedRecords(state, records);
       state = _mergeVoteRecords(state, records);
     } catch (_) {
       // Keep the Belong 1.0 catalog when the selected store is unavailable.
+    }
+  }
+
+  void _rememberConfirmedRecords(List<VotableFeatureItem> items, List<FeatureVoteRecord> records) {
+    final uid = _currentMemberId();
+    if (uid == null) return;
+    final byId = {for (final record in records) record.featureId: record};
+    for (final item in items) {
+      final remote = byId[item.id];
+      _confirmedItems[item.id] = item.copyWith(
+        votes: remote?.votes ?? 0,
+        userVoted: remote?.voterIds.contains(uid) ?? false,
+      );
     }
   }
 
@@ -84,8 +119,8 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     List<FeatureVoteRecord> records,
   ) {
     final byId = {for (final record in records) record.featureId: record};
-    final uid = ref.read(featureVotesMemberIdProvider)()?.trim();
-    final signedIn = uid != null && uid.isNotEmpty;
+    final uid = _currentMemberId();
+    final signedIn = uid != null;
     return _applyPendingVotes([
       for (final item in items)
         switch (byId[item.id]) {
@@ -118,17 +153,14 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
   void toggleVote(String featureId) {
     ref.read(voteSaveErrorMessageProvider.notifier).state = null;
     _hydrateGeneration++;
+    _reconcileMemberIdentity();
     final repo = ref.read(featureVotingRepositoryProvider);
-    final prior = state;
-    final voterId = ref.read(featureVotesMemberIdProvider)()?.trim();
+    final voterId = _currentMemberId();
     state = repo.toggleVote(state, featureId);
     final voted = state.where((item) => item.id == featureId);
     if (voted.isEmpty) return;
-    if (voterId == null || voterId.isEmpty) {
+    if (voterId == null) {
       _guestSessionWantVoted[featureId] = voted.first.userVoted;
-    } else if (!_pendingRevisions.containsKey(featureId)) {
-      final priorItem = prior.where((item) => item.id == featureId);
-      if (priorItem.isNotEmpty) _confirmedItems[featureId] = priorItem.first;
     }
     final revision = ++_voteRevision;
     _pendingRevisions[featureId] = revision;
@@ -204,9 +236,13 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
       );
       if (_disposed) return;
       final current = state.where((item) => item.id == featureId);
-      final baseline = current.isNotEmpty ? current.first : _confirmedItems[featureId];
+      final baseline = _confirmedItems[featureId] ?? (current.isNotEmpty ? current.first : null);
       if (baseline != null) {
         _confirmedItems[featureId] = baseline.copyWith(votes: record.votes, userVoted: wantVoted);
+      }
+      if (_currentMemberId() != voterId) {
+        _clearPendingIfCurrent(featureId, revision);
+        return;
       }
       _clearPendingIfCurrent(featureId, revision);
       // Hydration is confirmation work; the next queued write starts after commit.
@@ -215,8 +251,13 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
       if (_disposed) return;
       if (_pendingRevisions[featureId] != revision) return;
       _clearPendingIfCurrent(featureId, revision);
+      if (_currentMemberId() != voterId) return;
       final confirmed = _confirmedItems[featureId];
-      if (confirmed == null) return;
+      if (confirmed == null) {
+        unawaited(_hydrateVotes(votesRepo));
+        ref.read(voteSaveErrorMessageProvider.notifier).state = kVoteDidNotSaveMessage;
+        return;
+      }
       VoteStorageService.instance.setFeatureVoted(featureId, confirmed.userVoted);
       state = [for (final item in state) item.id == featureId ? confirmed : item];
       ref.read(voteSaveErrorMessageProvider.notifier).state = kVoteDidNotSaveMessage;
