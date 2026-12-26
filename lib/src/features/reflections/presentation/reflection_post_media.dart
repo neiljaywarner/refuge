@@ -34,6 +34,8 @@ class ReflectionPostMedia extends StatefulWidget {
   State<ReflectionPostMedia> createState() => _ReflectionPostMediaState();
 }
 
+// Legacy State kept until a HookWidget retrofit. One load-failed flag.
+// ignore: belong_lints/prefer_hook_widget
 class _ReflectionPostMediaState extends State<ReflectionPostMedia> {
   var _loadFailed = false;
 

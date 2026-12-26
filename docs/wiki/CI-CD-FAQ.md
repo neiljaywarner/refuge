@@ -9,7 +9,7 @@ Parent epic: [#513](https://github.com/neiljaywarner/refuge/issues/513).
 | Check | Local hook | Pull request CI | Merge to `main` |
 | --- | --- | --- | --- |
 | `dart format -l 100` on staged Dart | pre-commit | `lib`, `test`, `tool`, `packages/belong_lints` at 100 columns | |
-| `dart analyze` for Belong lint rules | pre-commit | fails on `no_print_use_app_logger`, `prefer_use_text_editing_controller`, and `dispose_controllers` | |
+| `dart analyze` for Belong lint rules | pre-commit | fails on any `belong_lints` diagnostic and pyramid_lint `dispose_controllers` | |
 | Unit and widget tests | optional, see below | manifest in `tool/ci_widget_test_manifest.txt` (81 files on `main` as of Oct 2026), 40% floor on `lcov.info` from that run | |
 | Privacy scan | pre-push | | |
 | Firebase Hosting (dev site on `main`; production on release) | | | deploy workflow |
@@ -60,13 +60,13 @@ Under `lib/`, call `AppLogger.debug`, `AppLogger.info`, `AppLogger.warning`, or 
 
 `custom_lint` 0.8.1 cannot be added on this SDK. It supports analyzer 8, and Dart 3.13 loads analyzer plugins through `analysis_server_plugin`. The same checks live in `packages/belong_lints`. Run `dart analyze` from the repository root to see them. `flutter analyze` on this SDK does not report those plugin diagnostics. Restart the analysis server after pulling the plugin.
 
-CI runs `dart analyze` and fails the job when `no_print_use_app_logger`, `prefer_use_text_editing_controller`, or pyramid_lint `dispose_controllers` appears. Other analyzer errors already on `main` do not fail that step.
+CI runs `dart analyze` and fails the job when any `belong_lints` diagnostic or pyramid_lint `dispose_controllers` appears. Other analyzer errors already on `main` do not fail that step.
 
 ### Why did analyze fail on `prefer_use_text_editing_controller`?
 
 Inside a hook widget (`HookWidget`, `HookConsumerWidget`, or hook state), create text fields with `useTextEditingController()`. Do not construct `TextEditingController()` there.
 
-A `StatefulWidget` that keeps a controller and disposes it in `dispose` is allowed. pyramid_lint `dispose_controllers` is the check that the controller is disposed. pyramid_lint 3 does not ship a separate "prefer useTextEditingController" rule, so Belong's plugin owns that one.
+A `StatefulWidget` that keeps a `TextEditingController` and disposes it in `dispose` is allowed. pyramid_lint `dispose_controllers` is the check that the controller is disposed. `FocusNode`, `ScrollController`, and `PageController` should use `useFocusNode`, `useScrollController`, and `usePageController` instead of manual allocation.
 
 ### Why did analyze fail on `dispose_controllers`?
 
@@ -74,7 +74,7 @@ A `ChangeNotifier` controller (`TextEditingController`, `ScrollController`, `Ani
 
 ### Why are fat-arrow bodies and single quotes not required yet?
 
-`prefer_expression_function_bodies` and `prefer_single_quotes` are enabled in `analysis_options.yaml` after the [#519](https://github.com/neiljaywarner/refuge/issues/519) sweep. CI still fails only on the three Belong plugin rules above; run `dart fix --apply` locally when analyze reports these style hints. Switch expressions are preferred in review when they stay readable.
+`prefer_expression_function_bodies` and `prefer_single_quotes` are enabled in `analysis_options.yaml` after the [#519](https://github.com/neiljaywarner/refuge/issues/519) sweep. CI still fails only on Belong plugin diagnostics and `dispose_controllers`; run `dart fix --apply` locally when analyze reports these style hints. Switch expressions are preferred in review when they stay readable.
 
 ### Primary constructors (#609)
 

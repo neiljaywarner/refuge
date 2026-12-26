@@ -135,6 +135,8 @@ class BelongMembersDirectoryView extends ConsumerStatefulWidget {
   ConsumerState<BelongMembersDirectoryView> createState() => _BelongMembersDirectoryViewState();
 }
 
+// Legacy State kept until a HookConsumerWidget retrofit. Search controller plus filters.
+// ignore: belong_lints/prefer_hook_widget
 class _BelongMembersDirectoryViewState extends ConsumerState<BelongMembersDirectoryView> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';

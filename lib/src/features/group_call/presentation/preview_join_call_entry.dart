@@ -144,6 +144,8 @@ class _PreviewJoinCallReady extends StatefulWidget {
   State<_PreviewJoinCallReady> createState() => _PreviewJoinCallReadyState();
 }
 
+// Legacy State kept until a HookWidget retrofit. One text controller.
+// ignore: belong_lints/prefer_hook_widget
 class _PreviewJoinCallReadyState extends State<_PreviewJoinCallReady> {
   late final TextEditingController _link = TextEditingController(text: widget.initialPreviewLink);
 
@@ -283,6 +285,8 @@ class PreviewJoinCallSheet extends StatefulWidget {
   State<PreviewJoinCallSheet> createState() => _PreviewJoinCallSheetState();
 }
 
+// Legacy State kept until a HookWidget retrofit. Controller plus a message field.
+// ignore: belong_lints/prefer_hook_widget
 class _PreviewJoinCallSheetState extends State<PreviewJoinCallSheet> {
   late final TextEditingController _link = TextEditingController(text: widget.previewLink ?? '');
   String? _message;

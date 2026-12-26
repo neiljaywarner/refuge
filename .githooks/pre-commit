@@ -2,6 +2,7 @@
 # Formats staged Dart files, then fails if a Belong lint rule is violated.
 # Line length matches CI (100 columns, issue #519).
 # Other pre-existing analyzer errors are printed and do not block the commit.
+# Analyzes staged Dart files so the hook stays fast on typical commits.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -13,9 +14,24 @@ fi
 printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 dart format -l 100
 printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 git add
 
+# Every belong_lints LintCode, plus pyramid_lint dispose_controllers.
+# LintCode names sit on the line after the constructor, so match across space.
+rules=$(python3 - <<'PY'
+import pathlib, re
+text = "\n".join(p.read_text() for p in pathlib.Path("packages/belong_lints/lib").rglob("*.dart"))
+print("|".join(sorted(set(re.findall(r"LintCode\(\s*'([a-z0-9_]+)'", text)))))
+PY
+)
+if [ -z "$rules" ]; then
+  echo "Belong lint failed. No belong_lints rule names were found."
+  exit 1
+fi
+
 report=$(mktemp)
-dart analyze > "$report" || true
-if grep -E 'no_print_use_app_logger|prefer_use_text_editing_controller|avoid_untyped_json_decode_cast|avoid_linear_text_scaler_from_scale_one|avoid_unsafe_string_initial|avoid_widget_ref_after_await|dispose_controllers' "$report"; then
+printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 dart analyze > "$report" || true
+# Match the diagnostic code at the end of an analyzer line, not filenames in
+# progress output such as "Analyzing prefer_hook_widget.dart...".
+if grep -E " - (${rules}|dispose_controllers)$" "$report"; then
   echo "Belong lint failed. Fix the diagnostics above."
   rm -f "$report"
   exit 1
