@@ -26,6 +26,26 @@ describe('web/PWA smoke host guard', () => {
     );
   });
 
+  it('normalizes trailing DNS dots before refusing production hosts', () => {
+    assert.equal(isProductionHost('belongonthespectrum.web.app.'), true);
+    assert.equal(isProductionHost('belongonthespectrum.firebaseapp.com.'), true);
+    assert.equal(isProductionHost('belongonthespectrum--preview.web.app.'), true);
+    assert.throws(
+      () => assertSafeSmokeUrl('https://belongonthespectrum.web.app./', { allowRemote: true }),
+      /production hostname/,
+    );
+    assert.throws(
+      () =>
+        assertSafeSmokeUrl('https://belongonthespectrum.firebaseapp.com./', { allowRemote: true }),
+      /production hostname/,
+    );
+    assert.throws(
+      () =>
+        assertSafeSmokeUrl('https://belongonthespectrum--preview.web.app./', { allowRemote: true }),
+      /production hostname/,
+    );
+  });
+
   it('refuses remote origins unless --url is explicit', () => {
     assert.throws(
       () => assertSafeSmokeUrl('https://dev-belongonthespectrum.web.app/'),

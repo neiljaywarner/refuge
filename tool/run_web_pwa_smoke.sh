@@ -89,8 +89,18 @@ SMOKE_DIR="$ROOT/tool/web_pwa_smoke"
 
 if [[ "$SELF_TEST" -eq 1 ]]; then
   node --test "$SMOKE_DIR/host_guard.test.mjs"
-  if node "$SMOKE_DIR/smoke.mjs" --url "https://belongonthespectrum.web.app/" --allow-remote; then
+  set +e
+  PROD_OUTPUT="$(node "$SMOKE_DIR/smoke.mjs" --url "https://belongonthespectrum.web.app/" --allow-remote 2>&1)"
+  PROD_STATUS=$?
+  set -e
+  if [[ "$PROD_STATUS" -eq 0 ]]; then
     echo "Self-test failed: production URL was not refused." >&2
+    printf '%s\n' "$PROD_OUTPUT" >&2
+    exit 1
+  fi
+  if [[ "$PROD_OUTPUT" != *"Refusing production hostname"* ]]; then
+    echo "Self-test failed: production refusal diagnostic missing." >&2
+    printf '%s\n' "$PROD_OUTPUT" >&2
     exit 1
   fi
   echo "Self-test passed: production hosting is refused."
@@ -151,20 +161,30 @@ PY
 
 wait_for_http() {
   local url="$1"
-  python3 - "$url" <<'PY'
-import sys, time, urllib.request
-url = sys.argv[1]
+  local token="$2"
+  local pid="$3"
+  python3 - "$url" "$token" "$pid" <<'PY'
+import os, sys, time, urllib.request
+url, token, pid_text = sys.argv[1], sys.argv[2], sys.argv[3]
+pid = int(pid_text)
 deadline = time.time() + 30
 last_error = None
 while time.time() < deadline:
     try:
+        os.kill(pid, 0)
+    except OSError:
+        print(f"Smoke server pid {pid} exited before becoming ready.", file=sys.stderr)
+        sys.exit(1)
+    try:
         with urllib.request.urlopen(url, timeout=2) as response:
-            if response.status == 200:
+            header = response.headers.get("X-Smoke-Server-Token")
+            if response.status == 200 and header == token:
                 sys.exit(0)
+            last_error = f"status={response.status} token_match={header == token}"
     except Exception as error:  # noqa: BLE001 - wait loop reports the last error
         last_error = error
     time.sleep(0.2)
-print(f"Timed out waiting for {url}: {last_error}", file=sys.stderr)
+print(f"Timed out waiting for owned smoke server at {url}: {last_error}", file=sys.stderr)
 sys.exit(1)
 PY
 }
@@ -189,11 +209,36 @@ else
     PORT="$(pick_port)"
   fi
   echo "Serving $BUILD_DIR on http://127.0.0.1:${PORT}"
-  python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$BUILD_DIR" \
-    >/tmp/refuge-web-pwa-smoke-server.log 2>&1 &
+  SERVER_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+  python3 - "$PORT" "$BUILD_DIR" "$SERVER_TOKEN" <<'PY' >/tmp/refuge-web-pwa-smoke-server.log 2>&1 &
+import http.server
+import sys
+
+port = int(sys.argv[1])
+directory = sys.argv[2]
+token = sys.argv[3]
+
+class SmokeHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=directory, **kwargs)
+
+    def end_headers(self):
+        self.send_header("X-Smoke-Server-Token", token)
+        super().end_headers()
+
+    def log_message(self, format, *args):
+        sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))
+
+try:
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), SmokeHandler)
+except OSError as error:
+    print(f"Smoke server failed to bind 127.0.0.1:{port}: {error}", file=sys.stderr)
+    sys.exit(1)
+server.serve_forever()
+PY
   SERVER_PID="$!"
   TARGET_URL="http://127.0.0.1:${PORT}/"
-  wait_for_http "$TARGET_URL"
+  wait_for_http "$TARGET_URL" "$SERVER_TOKEN" "$SERVER_PID"
 fi
 
 if [[ "$ARTIFACT_DIR" != /* ]]; then

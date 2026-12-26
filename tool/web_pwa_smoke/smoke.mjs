@@ -9,7 +9,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { assertSafeSmokeUrl } from './host_guard.mjs';
+import { assertSafeSmokeUrl, isProductionHost, normalizeHostname } from './host_guard.mjs';
 
 const REQUIRED_PATHS = ['/', '/index.html', '/manifest.json', '/version.json'];
 const SIGN_IN_IDENTIFIERS = [
@@ -29,6 +29,23 @@ const SECURITY_HEADERS = [
   'referrer-policy',
   'permissions-policy',
 ];
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const STUB_HOSTS = [
+  'firebaseinstallations.googleapis.com',
+  'firebaseremoteconfig.googleapis.com',
+  'firebaseremoteconfigrealtime.googleapis.com',
+  'www.google-analytics.com',
+  'analytics.google.com',
+  'region1.google-analytics.com',
+  'app-measurement.com',
+  'www.googletagmanager.com',
+];
+const STUB_HOST_SUFFIXES = ['.google-analytics.com', '.app-measurement.com', '.analytics.google.com'];
+const STUB_CORS_HEADERS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+  'access-control-allow-headers': '*',
+};
 
 function parseArgs(argv) {
   const options = {
@@ -84,11 +101,68 @@ function headerMap(headers) {
   return out;
 }
 
-async function checkStaticAssets(baseUrl, failures) {
+function isStubHost(hostname) {
+  const host = normalizeHostname(hostname);
+  if (STUB_HOSTS.includes(host)) {
+    return true;
+  }
+  return STUB_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
+function stubBodyFor(hostname) {
+  const host = normalizeHostname(hostname);
+  if (host === 'firebaseinstallations.googleapis.com') {
+    return JSON.stringify({
+      name: 'projects/belong-smoke/installations/local-smoke',
+      fid: 'localSmokeFid0000000001',
+      refreshToken: 'local-smoke-refresh-token',
+      authToken: {
+        token: 'local-smoke-auth-token',
+        expiresIn: '604800s',
+      },
+    });
+  }
+  return '{}';
+}
+
+async function fetchChecked(url, { allowRemote, failures, label }) {
+  try {
+    assertSafeSmokeUrl(url, { allowRemote });
+  } catch (error) {
+    failures.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+
+  const result = await fetchStatus(url);
+  if (result.status >= 300 && result.status < 400) {
+    const location = headerValue(result.headers, 'location');
+    if (location) {
+      const next = new URL(location, url).toString();
+      try {
+        assertSafeSmokeUrl(next, { allowRemote });
+        failures.push(`${label}: HTTP ${result.status} redirect to ${next}`);
+      } catch (error) {
+        failures.push(
+          `${label}: HTTP ${result.status} redirect to refused URL (${error instanceof Error ? error.message : String(error)})`,
+        );
+      }
+    } else {
+      failures.push(`${label}: HTTP ${result.status} redirect`);
+    }
+  }
+  return result;
+}
+
+async function checkStaticAssets(baseUrl, failures, allowRemote) {
   const results = [];
   for (const pathname of REQUIRED_PATHS) {
     const url = joinUrl(baseUrl, pathname);
-    const { status } = await fetchStatus(url);
+    const fetched = await fetchChecked(url, {
+      allowRemote,
+      failures,
+      label: pathname,
+    });
+    const status = fetched?.status ?? 0;
     results.push({ path: pathname, status });
     if (status !== 200) {
       failures.push(`HTTP ${status} for ${pathname} (expected 200)`);
@@ -98,13 +172,17 @@ async function checkStaticAssets(baseUrl, failures) {
   }
 
   const manifestUrl = joinUrl(baseUrl, '/manifest.json');
-  const manifestResponse = await fetch(manifestUrl);
-  if (manifestResponse.status !== 200) {
-    failures.push(`manifest.json HTTP ${manifestResponse.status}`);
+  const manifestFetched = await fetchChecked(manifestUrl, {
+    allowRemote,
+    failures,
+    label: '/manifest.json',
+  });
+  if (!manifestFetched || manifestFetched.status !== 200) {
+    failures.push(`manifest.json HTTP ${manifestFetched?.status ?? 0}`);
     return { results, icons: [] };
   }
 
-  const manifest = await manifestResponse.json();
+  const manifest = await manifestFetched.response.json();
   const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
   const iconResults = [];
   const requiredIcons = [
@@ -137,7 +215,12 @@ async function checkStaticAssets(baseUrl, failures) {
       continue;
     }
     const iconUrl = joinUrl(baseUrl, src);
-    const { status } = await fetchStatus(iconUrl);
+    const fetched = await fetchChecked(iconUrl, {
+      allowRemote,
+      failures,
+      label: `manifest icon ${src}`,
+    });
+    const status = fetched?.status ?? 0;
     iconResults.push({ src, status, sizes: icon.sizes, purpose: icon.purpose ?? 'any' });
     if (status !== 200) {
       failures.push(`HTTP ${status} for manifest icon ${src} (expected 200)`);
@@ -163,6 +246,41 @@ async function launchBrowser() {
       );
     }
   }
+}
+
+async function installReadOnlyRoute(context, failures, label) {
+  await context.route('**/*', async (route) => {
+    const request = route.request();
+    const requestUrl = request.url();
+    let hostname = '';
+    try {
+      hostname = new URL(requestUrl).hostname;
+    } catch {
+      await route.continue();
+      return;
+    }
+
+    if (isProductionHost(hostname)) {
+      failures.push(
+        `${label}: refused production request ${request.method()} ${normalizeHostname(hostname)}`,
+      );
+      await route.abort();
+      return;
+    }
+
+    const method = request.method().toUpperCase();
+    if (method === 'OPTIONS' || WRITE_METHODS.has(method) || isStubHost(hostname)) {
+      await route.fulfill({
+        status: method === 'OPTIONS' ? 204 : 200,
+        contentType: 'application/json',
+        headers: STUB_CORS_HEADERS,
+        body: method === 'OPTIONS' ? '' : stubBodyFor(hostname),
+      });
+      return;
+    }
+
+    await route.continue();
+  });
 }
 
 async function enableFlutterSemantics(page) {
@@ -244,11 +362,28 @@ async function readServiceWorkerState(page) {
   });
 }
 
+function collectViewportFailures(label, pageErrors, consoleErrors, failedRequests, httpErrors, failures) {
+  if (pageErrors.length > 0) {
+    failures.push(`${label}: uncaught page errors: ${pageErrors.join(' | ')}`);
+  }
+  if (consoleErrors.length > 0) {
+    failures.push(`${label}: console errors: ${consoleErrors.join(' | ')}`);
+  }
+  if (failedRequests.length > 0) {
+    failures.push(`${label}: failed network requests: ${failedRequests.join(' | ')}`);
+  }
+  if (httpErrors.length > 0) {
+    failures.push(`${label}: HTTP >= 400 responses: ${httpErrors.join(' | ')}`);
+  }
+}
+
 async function checkViewport(browser, baseUrl, viewport, artifactDir, timeoutMs, failures) {
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
     ignoreHTTPSErrors: false,
   });
+  const label = `${viewport.name} ${viewport.width}x${viewport.height}`;
+  await installReadOnlyRoute(context, failures, label);
   const page = await context.newPage();
   const pageErrors = [];
   const consoleErrors = [];
@@ -272,7 +407,6 @@ async function checkViewport(browser, baseUrl, viewport, artifactDir, timeoutMs,
     }
   });
 
-  const label = `${viewport.name} ${viewport.width}x${viewport.height}`;
   try {
     const response = await page.goto(baseUrl, { waitUntil: 'networkidle', timeout: timeoutMs });
     const status = response?.status() ?? 0;
@@ -291,19 +425,6 @@ async function checkViewport(browser, baseUrl, viewport, artifactDir, timeoutMs,
     const swState = await readServiceWorkerState(page);
     console.log(`${label}: service worker (informational): ${JSON.stringify(swState)}`);
 
-    if (pageErrors.length > 0) {
-      failures.push(`${label}: uncaught page errors: ${pageErrors.join(' | ')}`);
-    }
-    if (consoleErrors.length > 0) {
-      failures.push(`${label}: console errors: ${consoleErrors.join(' | ')}`);
-    }
-    if (failedRequests.length > 0) {
-      failures.push(`${label}: failed network requests: ${failedRequests.join(' | ')}`);
-    }
-    if (httpErrors.length > 0) {
-      failures.push(`${label}: HTTP >= 400 responses: ${httpErrors.join(' | ')}`);
-    }
-
     const screenshotPath = path.join(
       artifactDir,
       `${viewport.name}-${viewport.width}x${viewport.height}.png`,
@@ -311,6 +432,14 @@ async function checkViewport(browser, baseUrl, viewport, artifactDir, timeoutMs,
     await page.screenshot({ path: screenshotPath, fullPage: true });
     console.log(`${label}: screenshot ${screenshotPath}`);
     console.log(`${label}: sign-in semantics present`);
+    collectViewportFailures(
+      label,
+      pageErrors,
+      consoleErrors,
+      failedRequests,
+      httpErrors,
+      failures,
+    );
   } catch (error) {
     failures.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
     try {
@@ -322,6 +451,14 @@ async function checkViewport(browser, baseUrl, viewport, artifactDir, timeoutMs,
     } catch {
       // Keep the original failure.
     }
+    collectViewportFailures(
+      label,
+      pageErrors,
+      consoleErrors,
+      failedRequests,
+      httpErrors,
+      failures,
+    );
   } finally {
     await context.close();
   }
@@ -346,10 +483,14 @@ async function main() {
   await mkdir(options.artifactDir, { recursive: true });
 
   console.log(`Read-only web/PWA smoke against ${parsed.origin}`);
-  const staticReport = await checkStaticAssets(baseUrl, failures);
-  const root = await fetchStatus(baseUrl);
+  const staticReport = await checkStaticAssets(baseUrl, failures, options.allowRemote);
+  const root = await fetchChecked(baseUrl, {
+    allowRemote: options.allowRemote,
+    failures,
+    label: 'root',
+  });
   console.log(
-    `Root security headers (informational): ${JSON.stringify(headerMap(root.headers))}`,
+    `Root security headers (informational): ${JSON.stringify(headerMap(root?.headers))}`,
   );
 
   const browser = await launchBrowser();

@@ -14,6 +14,10 @@ export const PRODUCTION_HOSTS = Object.freeze([
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
+export function normalizeHostname(hostname) {
+  return String(hostname).toLowerCase().replace(/\.+$/, '');
+}
+
 export function hostnameOf(rawUrl) {
   let parsed;
   try {
@@ -21,15 +25,15 @@ export function hostnameOf(rawUrl) {
   } catch {
     throw new Error(`Invalid URL: ${rawUrl}`);
   }
-  return parsed.hostname.toLowerCase();
+  return normalizeHostname(parsed.hostname);
 }
 
 export function isLoopbackHost(hostname) {
-  return LOOPBACK_HOSTS.has(String(hostname).toLowerCase());
+  return LOOPBACK_HOSTS.has(normalizeHostname(hostname));
 }
 
 export function isProductionHost(hostname) {
-  const host = String(hostname).toLowerCase();
+  const host = normalizeHostname(hostname);
   if (PRODUCTION_HOSTS.includes(host)) {
     return true;
   }
@@ -64,7 +68,7 @@ export function assertSafeSmokeUrl(rawUrl, { allowRemote = false } = {}) {
     throw new Error('Refusing smoke URL that includes credentials.');
   }
 
-  const host = parsed.hostname.toLowerCase();
+  const host = normalizeHostname(parsed.hostname);
   if (isProductionHost(host)) {
     throw new Error(
       `Refusing production hostname "${host}". The web/PWA smoke suite never targets production hosting.`,
