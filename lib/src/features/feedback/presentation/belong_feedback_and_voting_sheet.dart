@@ -28,6 +28,9 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
   StreamSubscription<List<VotableFeatureItem>>? _subscription;
   var _hydrateGeneration = 0;
   var _disposed = false;
+  final _pendingWantVoted = <String, bool>{};
+  final _pendingVotes = <String, int>{};
+  final _writeChains = <String, Future<void>>{};
 
   @override
   List<VotableFeatureItem> build() {
@@ -42,7 +45,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     _subscription = repo.watchFeatures().listen((updatedList) {
       final votedIds = VoteStorageService.instance.getVotedFeatureIds();
       final currentMap = {for (final item in state) item.id: item};
-      state = [
+      state = _applyPendingVotes([
         for (final remote in updatedList)
           remote.copyWith(
             userVoted:
@@ -50,7 +53,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
                 votedIds.contains(remote.id) ||
                 (currentMap[remote.id]?.userVoted ?? false),
           ),
-      ];
+      ]);
       unawaited(_hydrateVotes(votesRepo));
     });
     ref.onDispose(() {
@@ -76,10 +79,9 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     List<VotableFeatureItem> items,
     List<FeatureVoteRecord> records,
   ) {
-    if (records.isEmpty) return items;
     final byId = {for (final record in records) record.featureId: record};
     final uid = ref.read(featureVotesMemberIdProvider)()?.trim();
-    return [
+    return _applyPendingVotes([
       for (final item in items)
         switch (byId[item.id]) {
           final remote? => item.copyWith(
@@ -88,10 +90,18 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
                 ? remote.voterIds.contains(uid)
                 : item.userVoted,
           ),
-          _ => item,
+          _ => item.copyWith(votes: 0),
         },
-    ];
+    ]);
   }
+
+  List<VotableFeatureItem> _applyPendingVotes(List<VotableFeatureItem> items) => [
+    for (final item in items)
+      if (_pendingWantVoted[item.id] case final wantVoted?)
+        item.copyWith(userVoted: wantVoted, votes: _pendingVotes[item.id] ?? item.votes)
+      else
+        item,
+  ];
 
   void toggleVote(String featureId) {
     ref.read(voteSaveErrorMessageProvider.notifier).state = null;
@@ -101,13 +111,41 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     state = repo.toggleVote(state, featureId);
     final voted = state.where((item) => item.id == featureId);
     if (voted.isEmpty) return;
+    _pendingWantVoted[featureId] = voted.first.userVoted;
+    _pendingVotes[featureId] = voted.first.votes;
     unawaited(
-      _persistVoteThroughRepository(
-        featureId: featureId,
-        wantVoted: voted.first.userVoted,
-        prior: prior,
-      ),
+      _enqueueVoteWrite(featureId: featureId, wantVoted: voted.first.userVoted, prior: prior),
     );
+  }
+
+  Future<void> _enqueueVoteWrite({
+    required String featureId,
+    required bool wantVoted,
+    required List<VotableFeatureItem> prior,
+  }) {
+    final previous = _writeChains[featureId];
+    final Future<void> next;
+    if (previous == null) {
+      next = _persistVoteThroughRepository(
+        featureId: featureId,
+        wantVoted: wantVoted,
+        prior: prior,
+      );
+    } else {
+      next = () async {
+        try {
+          await previous;
+        } catch (_) {}
+        if (_disposed) return;
+        await _persistVoteThroughRepository(
+          featureId: featureId,
+          wantVoted: wantVoted,
+          prior: prior,
+        );
+      }();
+    }
+    _writeChains[featureId] = next;
+    return next;
   }
 
   Future<void> _persistVoteThroughRepository({
@@ -115,22 +153,36 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     required bool wantVoted,
     required List<VotableFeatureItem> prior,
   }) async {
+    if (_disposed) return;
     final uid = ref.read(featureVotesMemberIdProvider)()?.trim();
-    if (uid == null || uid.isEmpty) return;
+    if (uid == null || uid.isEmpty) {
+      _clearPendingIfCurrent(featureId, wantVoted);
+      return;
+    }
     final votesRepo = ref.read(featureVotesRepositoryProvider);
     try {
       await votesRepo.vote(featureId: featureId, voterId: uid, wantVoted: wantVoted);
       if (_disposed) return;
+      _clearPendingIfCurrent(featureId, wantVoted);
       await _hydrateVotes(votesRepo);
     } catch (_) {
       if (_disposed) return;
+      if (_pendingWantVoted[featureId] != wantVoted) return;
+      _clearPendingIfCurrent(featureId, wantVoted);
       VoteStorageService.instance.setFeatureVoted(
         featureId,
         prior.firstWhere((item) => item.id == featureId).userVoted,
       );
-      state = prior;
+      final priorItem = prior.firstWhere((item) => item.id == featureId);
+      state = [for (final item in state) item.id == featureId ? priorItem : item];
       ref.read(voteSaveErrorMessageProvider.notifier).state = kVoteDidNotSaveMessage;
     }
+  }
+
+  void _clearPendingIfCurrent(String featureId, bool wantVoted) {
+    if (_pendingWantVoted[featureId] != wantVoted) return;
+    _pendingWantVoted.remove(featureId);
+    _pendingVotes.remove(featureId);
   }
 
   void proposeFeature({required String title, required String description}) {
