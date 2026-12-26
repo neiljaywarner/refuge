@@ -46,17 +46,12 @@ class const BemaWeeklyStudy({
 const BemaWeeklyStudy currentBemaWeeklyStudy = bemaEpisode184;
 
 /// Every episode the weekly post can still link, including past weeks.
-const List<BemaWeeklyStudy> kBemaWeeklyStudies = [
-  bemaEpisode184,
-  bemaEpisode183,
-];
+const List<BemaWeeklyStudy> kBemaWeeklyStudies = [bemaEpisode184, bemaEpisode183];
 
 /// Registry plus the current episode if a weekly update forgot the list.
 List<BemaWeeklyStudy> bemaWeeklyStudyRegistry() {
   final studies = [...kBemaWeeklyStudies];
-  if (studies.every(
-    (study) => study.episodeNumber != currentBemaWeeklyStudy.episodeNumber,
-  )) {
+  if (studies.every((study) => study.episodeNumber != currentBemaWeeklyStudy.episodeNumber)) {
     studies.insert(0, currentBemaWeeklyStudy);
   }
   return studies;
@@ -68,8 +63,11 @@ List<BemaWeeklyStudy> bemaWeeklyStudyRegistry() {
 /// [BemaWeeklyStudy.gatheringLabel] stays the recurring "Sundays, 7:30 PM CT"
 /// line. This names the next calendar date, and moves to the following Sunday
 /// after 7:30 PM Central.
+/// Sunday 7:30 PM Chicago wall time as [DateTime.utc] calendar fields (not a UTC instant).
+DateTime bemaNextGatheringChicagoWallClock(DateTime now) => _nextSundayEveningChicago(now.toUtc());
+
 String bemaNextGatheringLabel(DateTime now) {
-  final meeting = _nextSundayEveningChicago(now.toUtc());
+  final meeting = bemaNextGatheringChicagoWallClock(now);
   const months = <String>[
     'Jan',
     'Feb',
@@ -87,6 +85,40 @@ String bemaNextGatheringLabel(DateTime now) {
   return 'Sunday, ${months[meeting.month - 1]} ${meeting.day}, 7:30 PM CT';
 }
 
+/// Next gathering start as a real UTC instant (Sunday 7:30 PM America/Chicago).
+DateTime bemaNextGatheringStartUtc(DateTime now) {
+  final meeting = _nextSundayEveningChicago(now.toUtc());
+  return _chicagoWallFieldsToUtc(meeting);
+}
+
+/// Converts Chicago wall-clock fields (stored in a [DateTime.utc] shell) to UTC.
+DateTime _chicagoWallFieldsToUtc(DateTime wallFields) {
+  var utc = DateTime.utc(
+    wallFields.year,
+    wallFields.month,
+    wallFields.day,
+    wallFields.hour,
+    wallFields.minute,
+    wallFields.second,
+  );
+  for (var i = 0; i < 5; i++) {
+    final wall = _chicagoWallClock(utc);
+    final delta = Duration(
+      microseconds: DateTime.utc(
+        wallFields.year,
+        wallFields.month,
+        wallFields.day,
+        wallFields.hour,
+        wallFields.minute,
+        wallFields.second,
+      ).difference(wall).inMicroseconds,
+    );
+    if (delta.inSeconds == 0) break;
+    utc = utc.add(delta);
+  }
+  return utc;
+}
+
 /// Wall-clock Sunday 7:30 PM in Chicago, stored as UTC calendar fields.
 DateTime _nextSundayEveningChicago(DateTime utc) {
   final wall = _chicagoWallClock(utc);
@@ -96,13 +128,7 @@ DateTime _nextSundayEveningChicago(DateTime utc) {
     wall.month,
     wall.day,
   ).subtract(Duration(days: daysSinceSunday));
-  var meeting = DateTime.utc(
-    thisSunday.year,
-    thisSunday.month,
-    thisSunday.day,
-    19,
-    30,
-  );
+  var meeting = DateTime.utc(thisSunday.year, thisSunday.month, thisSunday.day, 19, 30);
   if (wall.isAfter(meeting)) {
     meeting = meeting.add(const Duration(days: 7));
   }
@@ -126,18 +152,8 @@ DateTime _chicagoWallClock(DateTime utc) {
 /// America/Chicago offset. Daylight time runs from 08:00 UTC on the second
 /// Sunday in March until 07:00 UTC on the first Sunday in November.
 Duration _chicagoOffset(DateTime utc) {
-  final start = _nthWeekday(
-    utc.year,
-    3,
-    DateTime.sunday,
-    2,
-  ).add(const Duration(hours: 8));
-  final end = _nthWeekday(
-    utc.year,
-    11,
-    DateTime.sunday,
-    1,
-  ).add(const Duration(hours: 7));
+  final start = _nthWeekday(utc.year, 3, DateTime.sunday, 2).add(const Duration(hours: 8));
+  final end = _nthWeekday(utc.year, 11, DateTime.sunday, 1).add(const Duration(hours: 7));
   final isDaylight = !utc.isBefore(start) && utc.isBefore(end);
   return Duration(hours: isDaylight ? -5 : -6);
 }
@@ -181,9 +197,7 @@ const String kBemaWeeklyStudyAuthorId = 'bema-weekly-study-system';
 bool _isAutomaticWeeklyStudyPost(Post post) {
   if (isWeeklyDiscussionPostId(post.id)) return true;
   final authorId = post.authorId?.trim();
-  if (authorId != null &&
-      authorId.isNotEmpty &&
-      authorId == kBemaWeeklyStudyAuthorId) {
+  if (authorId != null && authorId.isNotEmpty && authorId == kBemaWeeklyStudyAuthorId) {
     return true;
   }
   if (post.authorName.trim().toLowerCase() != 'weekly study') return false;
@@ -216,13 +230,11 @@ bool _cloudRowMatchesStudy(Post post, BemaWeeklyStudy study) {
   // content fallback.
   if (!_isAutomaticWeeklyStudyPost(post)) return false;
   final content = post.content;
-  if (content.contains('BEMA ${study.episodeNumber}') &&
-      content.contains(study.title)) {
+  if (content.contains('BEMA ${study.episodeNumber}') && content.contains(study.title)) {
     return true;
   }
   final namedEpisode = RegExp(r'BEMA (\d+)').firstMatch(content);
-  if (namedEpisode != null &&
-      namedEpisode.group(1) != '${study.episodeNumber}') {
+  if (namedEpisode != null && namedEpisode.group(1) != '${study.episodeNumber}') {
     return false;
   }
   return study.episodeNumber == currentBemaWeeklyStudy.episodeNumber &&
@@ -232,8 +244,7 @@ bool _cloudRowMatchesStudy(Post post, BemaWeeklyStudy study) {
 /// True when [post] is an earlier week's auto-post. Only the current episode
 /// stays in the feed, so last week does not keep saying "This week".
 bool isStaleWeeklyDiscussionPost(Post post) =>
-    isWeeklyDiscussionPostId(post.id) &&
-    post.id != currentBemaWeeklyStudy.discussionPostId;
+    isWeeklyDiscussionPostId(post.id) && post.id != currentBemaWeeklyStudy.discussionPostId;
 
 /// Client-side BEMA feed rule. Shared Belong feeds do not use this.
 ///
@@ -249,13 +260,11 @@ bool bemaKeepsFeedPost(Post post) {
   if (post.timestamp.isBefore(bemaFeedStartsAt)) return false;
   if (isStaleWeeklyDiscussionPost(post)) return false;
   final matched = weeklyStudyForPost(post);
-  if (matched != null &&
-      matched.episodeNumber != currentBemaWeeklyStudy.episodeNumber) {
+  if (matched != null && matched.episodeNumber != currentBemaWeeklyStudy.episodeNumber) {
     return false;
   }
   if (post.isDemo) return false;
-  final blob = '${post.authorName}\n${post.content}\n${post.toneTag}'
-      .toLowerCase();
+  final blob = '${post.authorName}\n${post.content}\n${post.toneTag}'.toLowerCase();
   // Do not block generic words such as "belong", "refuge", or "autistic" —
   // a real prayer or identity post can say them (#1035, #1075 CodeRabbit).
   const blocked = ['belong on the spectrum', 'calm tech'];
@@ -299,8 +308,7 @@ const BemaWeeklyStudy bemaEpisode184 = BemaWeeklyStudy(
   showNotesUrl: 'https://www.bemadiscipleship.com/184',
   transcriptUrl: 'https://docs.google.com/document/d/e/2PACX-1vSryhq5gxCQ9SpkgWMODu3h00arXASl18huJTnq7UQfkC6dHjr8DqWtZ4xQN_rvoUFxcYblzYTBA_XA/pub',
   discussionVideoUrl: 'https://www.youtube.com/watch?v=aVsWx6MfMjc',
-  applePodcastsUrl:
-      'https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115183',
+  applePodcastsUrl: 'https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115183',
   followsEpisodeNumber: 183,
   followsTitle: 'Revelation — Seals from Scripture',
   followsUrl: 'https://www.bemadiscipleship.com/183',
@@ -332,8 +340,7 @@ const BemaWeeklyStudy bemaEpisode183 = BemaWeeklyStudy(
   showNotesUrl: 'https://www.bemadiscipleship.com/183',
   transcriptUrl: 'https://docs.google.com/document/d/e/2PACX-1vSGLBFW5q1hmjuBRFR2D4SkPi5tTyHoHMaHJR9AoTyFgm_FRIIxrtvfLuXTgNFnhH2c_l92fVSYXR4o/pub',
   discussionVideoUrl: 'https://www.youtube.com/watch?v=q4RSOhwDV4M',
-  applePodcastsUrl:
-      'https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115183',
+  applePodcastsUrl: 'https://podcasts.apple.com/us/podcast/the-bema-podcast/id1148115183',
   followsEpisodeNumber: 182,
   followsTitle: 'Revelation — The Throne Room',
   followsUrl: 'https://www.bemadiscipleship.com/182',
@@ -362,9 +369,7 @@ String weeklyDiscussionBody(BemaWeeklyStudy study) {
     ..writeln('This week is BEMA ${study.episodeNumber}, ${study.title}.')
     ..writeln('${study.subtitle}. We gather ${study.gatheringLabel}.')
     ..writeln()
-    ..writeln(
-      'It follows episode ${study.followsEpisodeNumber}, ${study.followsTitle}.',
-    )
+    ..writeln('It follows episode ${study.followsEpisodeNumber}, ${study.followsTitle}.')
     ..writeln()
     ..writeln('Discussion questions');
   for (var i = 0; i < study.questions.length; i++) {

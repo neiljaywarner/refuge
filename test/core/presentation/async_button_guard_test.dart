@@ -26,6 +26,8 @@ const _allowed = <String, int>{
   'lib/src/features/profile/presentation/member_profile_sheet.dart': 1,
   // Save for Later: already inside AsyncActionButton.
   'lib/src/features/reflections/presentation/reflection_card.dart': 1,
+  // Add to calendar sheet: Google URL launch and web .ics download (no spinner).
+  'lib/src/features/bema_weekly/bema_this_week_card.dart': 2,
 };
 
 void main() {
