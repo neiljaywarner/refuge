@@ -308,6 +308,7 @@ class FirebaseFeatureVotingRepository
     this.memberId,
     this.persistFeedbackDocument,
     this.votePersistFailureBus,
+    this.persistVotesRemotely = true,
   });
 
   final String featuresCollectionPath;
@@ -321,6 +322,10 @@ class FirebaseFeatureVotingRepository
   final Future<String?> Function(Map<String, dynamic> data)? persistFeedbackDocument;
 
   final VotePersistFailureBus? votePersistFailureBus;
+
+  /// When false, [toggleVote] stays optimistic and the Feature Votes controller
+  /// persists through [FeatureVotesRepository] instead of a second Firestore write.
+  final bool persistVotesRemotely;
 
   @override
   final GitHubFeedbackClient? gitHubClient;
@@ -418,7 +423,7 @@ class FirebaseFeatureVotingRepository
             voteItem,
       ];
       final fs = firestore;
-      if (fs != null) {
+      if (persistVotesRemotely && fs != null) {
         final targetItem = next.firstWhere((e) => e.id == featureId);
         unawaited(
           _persistSignedInVote(
@@ -637,6 +642,7 @@ final featureVotingRepositoryProvider = Provider<FeatureVotingRepository>((ref) 
       primary: FirebaseFeatureVotingRepository(
         gitHubClient: gitHubClient,
         votePersistFailureBus: votePersistBus,
+        persistVotesRemotely: false,
       ),
     ),
   };

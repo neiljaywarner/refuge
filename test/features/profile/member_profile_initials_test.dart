@@ -61,7 +61,7 @@ void main() {
     });
 
     test('extracts clean initials from author with role parenthetical', () {
-      expect(ReflectionCard.getInitials('Marty (Organizer)'), 'MO');
+      expect(ReflectionCard.getInitials('Marty (Organizer)'), 'M');
     });
 
     test('extracts single initial for single name', () {

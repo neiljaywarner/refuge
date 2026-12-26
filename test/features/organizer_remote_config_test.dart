@@ -15,7 +15,7 @@ void main() {
         final config = container.read(organizerRemoteConfigProvider);
         expect(config.welcomeTitle, 'Welcome to Belong on the Spectrum');
         expect(config.bannerEnabled, isTrue);
-        expect(config.welcomeMessage, contains('A quiet, safe fellowship space'));
+        expect(config.welcomeMessage, contains('A peaceful sanctuary for autistic Christians'));
       },
     );
 

@@ -6,6 +6,7 @@ import 'package:refuge4serverpod/src/features/messages/presentation/calm_notific
 import 'package:refuge4serverpod/src/features/notifications/data/app_launcher_badge_service.dart';
 import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
+import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/post_repository.dart';
 import 'package:refuge4serverpod/src/home_screen.dart';
@@ -51,6 +52,7 @@ void main() {
         await $.pumpWidget(
           ProviderScope(
             overrides: [
+              memberProfileProvider.overrideWith(_SignedInProfileNotifier.new),
               postRepositoryProvider.overrideWithValue(LocalPostRepository(isDevMode: true)),
               appLauncherBadgeServiceProvider.overrideWithValue(_FakeBadge()),
               belongNotificationsProvider.overrideWith(
@@ -102,4 +104,16 @@ void main() {
       expect($('No notifications in mentions right now.'), findsOneWidget);
     });
   });
+}
+
+class _SignedInProfileNotifier extends MemberProfileNotifier {
+  @override
+  MemberProfile build() => const MemberProfile(
+    displayName: 'Fellow Member',
+    email: 'member@belongonthespectrum.com',
+    bio: 'Bio',
+    comfortBadges: [],
+    isSignedIn: true,
+    userId: 'member-1',
+  );
 }

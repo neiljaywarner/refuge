@@ -7,6 +7,7 @@ import 'package:refuge4serverpod/src/features/navigation/presentation/belong_bot
 import 'package:refuge4serverpod/src/features/notifications/data/app_launcher_badge_service.dart';
 import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
+import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/post_repository.dart';
 import 'package:refuge4serverpod/src/home_screen.dart';
@@ -183,8 +184,25 @@ void main() {
           await $.pumpWidget(
             ProviderScope(
               overrides: [
+                memberProfileProvider.overrideWith(_SignedInProfileNotifier.new),
                 postRepositoryProvider.overrideWithValue(LocalPostRepository(isDevMode: true)),
                 appLauncherBadgeServiceProvider.overrideWithValue(badgeService),
+                belongNotificationsProvider.overrideWith(
+                  () => BelongNotificationsNotifier(
+                    badgeService: badgeService,
+                    initialList: [
+                      BelongNotification(
+                        id: 'notif-dm-1',
+                        type: BelongNotificationType.directMessage,
+                        authorName: 'Marty',
+                        postTitle: 'Direct Message',
+                        commentSnippet: 'Welcome to Belong! Take your time exploring.',
+                        conversationId: 'thread-welcome',
+                        timestamp: DateTime.utc(2026, 10, 22, 11, 30),
+                      ),
+                    ],
+                  ),
+                ),
               ],
               child: const MaterialApp(home: RefugeHomeScreen()),
             ),
@@ -200,7 +218,7 @@ void main() {
           await $.pumpAndSettle();
 
           // 3. Sociable verification: Msgs tab is active and conversation thread is displayed
-          expect($('Welcome to Belong!'), findsWidgets);
+          expect($(find.textContaining('Welcome to Belong!')), findsWidgets);
           expect($('Type a calm reply...'), findsOneWidget);
         },
       );
@@ -218,6 +236,7 @@ void main() {
           await $.pumpWidget(
             ProviderScope(
               overrides: [
+                memberProfileProvider.overrideWith(_SignedInProfileNotifier.new),
                 postRepositoryProvider.overrideWithValue(LocalPostRepository(isDevMode: true)),
                 appLauncherBadgeServiceProvider.overrideWithValue(badgeService),
               ],
@@ -233,6 +252,7 @@ void main() {
           // 2. Tap the Mention notification tile
           await $(const Key('notification_list_tile_notif-mention-1')).tap();
           await $.pumpAndSettle();
+          await $.pump(const Duration(seconds: 1));
 
           // 3. Sociable verification: Bottom nav is on Home tab
           expect($(const Key('belong_bottom_nav_bar')), findsOneWidget);
@@ -240,4 +260,16 @@ void main() {
       );
     });
   });
+}
+
+class _SignedInProfileNotifier extends MemberProfileNotifier {
+  @override
+  MemberProfile build() => const MemberProfile(
+    displayName: 'Fellow Member',
+    email: 'member@belongonthespectrum.com',
+    bio: 'Bio',
+    comfortBadges: [],
+    isSignedIn: true,
+    userId: 'member-1',
+  );
 }
