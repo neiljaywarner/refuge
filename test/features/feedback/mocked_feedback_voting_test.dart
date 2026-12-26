@@ -59,6 +59,7 @@ void main() {
           contactEmail: any(named: 'contactEmail'),
           attachmentUrl: any(named: 'attachmentUrl'),
           screenshotAttachment: any(named: 'screenshotAttachment'),
+          submissionId: any(named: 'submissionId'),
         ),
       ).thenAnswer((_) async => const FeedbackSubmissionResult(isPrivateTriage: false));
     });
@@ -102,6 +103,7 @@ void main() {
             contactEmail: any(named: 'contactEmail'),
             attachmentUrl: any(named: 'attachmentUrl'),
             screenshotAttachment: any(named: 'screenshotAttachment'),
+            submissionId: any(named: 'submissionId'),
           ),
         );
       },
@@ -129,6 +131,7 @@ void main() {
           contactEmail: 'member@belongonthespectrum.com',
           attachmentUrl: any(named: 'attachmentUrl'),
           screenshotAttachment: any(named: 'screenshotAttachment'),
+          submissionId: any(named: 'submissionId'),
         ),
       ).called(1);
     });
@@ -154,6 +157,7 @@ void main() {
           contactEmail: 'member@belongonthespectrum.com',
           attachmentUrl: any(named: 'attachmentUrl'),
           screenshotAttachment: any(named: 'screenshotAttachment'),
+          submissionId: any(named: 'submissionId'),
         ),
       ).called(1);
     });
@@ -184,6 +188,7 @@ void main() {
           contactEmail: any(named: 'contactEmail'),
           attachmentUrl: any(named: 'attachmentUrl'),
           screenshotAttachment: any(named: 'screenshotAttachment'),
+          submissionId: any(named: 'submissionId'),
         ),
       );
     });
@@ -207,6 +212,7 @@ void main() {
           contactEmail: 'not-an-email',
           attachmentUrl: any(named: 'attachmentUrl'),
           screenshotAttachment: any(named: 'screenshotAttachment'),
+          submissionId: any(named: 'submissionId'),
         ),
       ).called(1);
     });
@@ -229,6 +235,7 @@ void main() {
           contactEmail: captureAny(named: 'contactEmail'),
           attachmentUrl: any(named: 'attachmentUrl'),
           screenshotAttachment: any(named: 'screenshotAttachment'),
+          submissionId: any(named: 'submissionId'),
         ),
       ).captured;
       expect(captured.single, isNull);
@@ -245,6 +252,7 @@ void main() {
           contactEmail: any(named: 'contactEmail'),
           attachmentUrl: any(named: 'attachmentUrl'),
           screenshotAttachment: any(named: 'screenshotAttachment'),
+          submissionId: any(named: 'submissionId'),
         ),
       ).thenThrow(Exception('offline'));
 

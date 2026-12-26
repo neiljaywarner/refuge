@@ -12,7 +12,7 @@ void main() {
     });
 
     Future<void> pumpApp(PatrolTester $) async {
-      $.tester.view.physicalSize = const Size(1200, 1600);
+      $.tester.view.physicalSize = const Size(430, 1600);
       $.tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         $.tester.view.resetPhysicalSize();
@@ -88,11 +88,14 @@ void main() {
 
       const testContent = 'Grateful for quiet moments of stillness in a hurried world.';
 
-      // Enter text into the reflection TextField
-      await $(TextField).enterText(testContent);
+      // Compact composer expands on tap, then accepts the reflection.
+      await $(const Key('reflection_composer_input')).tap();
+      await $.pumpAndSettle();
+      await $(const Key('reflection_composer_input')).enterText(testContent);
 
       // Tap 'Publish Reflection'
       await $('Publish Reflection').tap();
+      await $.pumpAndSettle();
 
       // Verify the new post is rendered
       expect($(testContent), findsOneWidget);
@@ -112,6 +115,7 @@ void main() {
 
       // Tap pray reaction
       await prayingButton.tap();
+      await $.pumpAndSettle();
 
       // Verify it incremented to 7
       expect($('7 Praying'), findsOneWidget);
@@ -123,6 +127,7 @@ void main() {
 
       // Tap support reaction
       await supportButton.tap();
+      await $.pumpAndSettle();
 
       // Verify incremented to 5
       expect($('5 Support'), findsOneWidget);
@@ -136,16 +141,21 @@ void main() {
       expect($('David M. (UK)'), findsOneWidget);
       expect($('Elena R. (Colorado)'), findsOneWidget);
 
-      // Tap filter chip for '[Comfort Only]'
-      final comfortFilterChips = $(find.widgetWithText(ChoiceChip, '[Comfort Only]'));
-      await comfortFilterChips.first.tap();
+      // Tone filters live in the compact popup after #671.
+      await $(const Key('tone_filter_popup_button')).tap();
+      await $.pumpAndSettle();
+      await $(const Key('tone_filter_chip_comfort_only')).tap();
+      await $.pumpAndSettle();
 
       // Elena should be present, David should be filtered out
       expect($('Elena R. (Colorado)'), findsOneWidget);
       expect($('David M. (UK)'), findsNothing);
 
       // Switch filter back to 'All'
-      await $(find.widgetWithText(ChoiceChip, 'All')).tap();
+      await $(const Key('tone_filter_popup_button')).tap();
+      await $.pumpAndSettle();
+      await $(const Key('tone_filter_chip_all')).tap();
+      await $.pumpAndSettle();
 
       expect($('David M. (UK)'), findsOneWidget);
       expect($('Elena R. (Colorado)'), findsOneWidget);
@@ -153,7 +163,7 @@ void main() {
 
     patrolWidgetTest('Calm-tech meme gallery allows selecting and dismissing meme', ($) async {
       $.tester.view.devicePixelRatio = 1.0;
-      $.tester.view.physicalSize = const Size(1080, 2400);
+      $.tester.view.physicalSize = const Size(430, 1600);
       addTearDown(() {
         $.tester.view.resetPhysicalSize();
         $.tester.view.resetDevicePixelRatio();
@@ -161,8 +171,8 @@ void main() {
 
       await pumpApp($);
 
-      // Verify 'Add Meme / GIF' button is present
-      final addMemeButton = $('Add Meme / GIF');
+      // Compact composer exposes Add Meme / GIF on a phone-width layout.
+      final addMemeButton = $(const Key('composer_add_meme_compact_button'));
       expect(addMemeButton, findsOneWidget);
 
       // Open gallery modal

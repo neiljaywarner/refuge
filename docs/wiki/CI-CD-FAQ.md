@@ -10,7 +10,7 @@ Parent epic: [#513](https://github.com/neiljaywarner/refuge/issues/513).
 | --- | --- | --- | --- |
 | `dart format -l 100` on staged Dart | pre-commit | `lib`, `test`, `tool`, `packages/belong_lints` at 100 columns | |
 | `dart analyze` for Belong lint rules | pre-commit | fails on any `belong_lints` diagnostic and pyramid_lint `dispose_controllers` | |
-| Unit and widget tests | optional, see below | manifest in `tool/ci_widget_test_manifest.txt` (81 files on `main` as of Oct 2026), 40% floor on `lcov.info` from that run | |
+| Unit and widget tests | optional, see below | completeness check, then the manifest in `tool/ci_widget_test_manifest.txt`, 40% floor on `lcov.info` from that run | |
 | Privacy scan | pre-push | | |
 | Firebase Hosting (dev site on `main`; production on release) | | | deploy workflow |
 | Patrol, Maestro, Firebase Test Lab | | | manual or a later workflow |
@@ -36,7 +36,7 @@ REFUGE_PRE_PUSH_TESTS=1 git push
 
 The floor is 40% line coverage. Very Good Ventures workflows default to 100% and a spell checker. We do not. The goal is to stop large untested drops, not to chase a perfect number.
 
-CI runs the largest passing subset of `flutter test` (81 `*_test.dart` files listed in `tool/ci_widget_test_manifest.txt`). The full tree compiles on `main`, but some cases in other files still fail (Patrol/BDD/UI drift). The widened manifest run records line coverage in `coverage/lcov.info` from those tests. Integration tests, Patrol, and Maestro stay outside this floor. Shrink or grow the manifest in a reviewed pull request when failures are fixed or new ones appear.
+CI runs every passing `test/**/*_test.dart` file listed in `tool/ci_widget_test_manifest.txt`. A file that still fails belongs in `tool/ci_widget_test_quarantine.txt` with an issue number and a reason. `dart run tool/check_ci_test_manifest.dart` fails the pull request when a test file is in neither list, so a new test cannot silently fall out of CI. The manifest run records line coverage in `coverage/lcov.info`. Integration tests, Patrol, and Maestro stay outside this floor. Promote a quarantined file into the manifest in a reviewed pull request when it passes.
 
 `tool/check_line_coverage.dart` reads `coverage/lcov.info` and exits non-zero under the floor.
 

@@ -62,11 +62,16 @@ class Post {
   List<ReactionMember> membersForReaction(String reactionType) =>
       reactionMembers[reactionType] ?? const [];
 
-  /// Reaction count for [reactionType], preferring [reactionMembers] length when available.
+  /// Reaction count for [reactionType].
+  ///
+  /// Seeded totals can be larger than the named [reactionMembers] list, so the
+  /// displayed count is the greater of the stored total and that list length.
   int countForReaction(String reactionType) {
+    final stored = reactions[reactionType] ?? 0;
     final members = reactionMembers[reactionType];
-    if (members != null && members.isNotEmpty) return members.length;
-    return reactions[reactionType] ?? 0;
+    if (members == null || members.isEmpty) return stored;
+    // Seeded totals can be larger than the named member list.
+    return stored > members.length ? stored : members.length;
   }
 
   /// Same relative or calendar label as a direct message, using [timestamp].
