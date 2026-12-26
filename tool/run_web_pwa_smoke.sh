@@ -88,7 +88,7 @@ need_cmd python3
 SMOKE_DIR="$ROOT/tool/web_pwa_smoke"
 
 if [[ "$SELF_TEST" -eq 1 ]]; then
-  node --test "$SMOKE_DIR/host_guard.test.mjs"
+  node --test "$SMOKE_DIR/host_guard.test.mjs" "$SMOKE_DIR/smoke.test.mjs"
   set +e
   PROD_OUTPUT="$(node "$SMOKE_DIR/smoke.mjs" --url "https://belongonthespectrum.web.app/" --allow-remote 2>&1)"
   PROD_STATUS=$?

@@ -49,6 +49,7 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+          node --test host_guard.test.mjs smoke.test.mjs
 
       - name: Read-only local web/PWA smoke
         run: bash tool/run_web_pwa_smoke.sh --artifact-dir scratch/web-pwa-smoke

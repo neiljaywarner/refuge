@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test host_guard.test.mjs"
+    "test": "node --test host_guard.test.mjs smoke.test.mjs"
   },
   "dependencies": {
     "playwright": "1.57.0"

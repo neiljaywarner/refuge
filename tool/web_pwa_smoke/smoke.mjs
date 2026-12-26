@@ -8,6 +8,7 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { assertSafeSmokeUrl, isProductionHost, normalizeHostname } from './host_guard.mjs';
 
@@ -77,9 +78,94 @@ function joinUrl(base, pathname) {
   return new URL(pathname, base.endsWith('/') ? base : `${base}/`).toString();
 }
 
-async function fetchStatus(url) {
-  const response = await fetch(url, { redirect: 'manual' });
+export function resolveManifestIconUrl(src, manifestUrl) {
+  return new URL(src, manifestUrl).toString();
+}
+
+export function iconPurposeTokens(purpose) {
+  if (purpose == null || String(purpose).trim() === '') {
+    return ['any'];
+  }
+  return String(purpose)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+export function iconMatchesRequired(icon, needed) {
+  const sizes = String(icon.sizes ?? '');
+  if (!sizes.includes(needed.sizes)) {
+    return false;
+  }
+  const tokens = iconPurposeTokens(icon.purpose);
+  if (needed.purpose === 'maskable') {
+    return tokens.includes('maskable');
+  }
+  return tokens.includes('any');
+}
+
+function timeoutSignal(timeoutMs) {
+  const ms = Number(timeoutMs);
+  if (!Number.isFinite(ms) || ms <= 0) {
+    return undefined;
+  }
+  return AbortSignal.timeout(ms);
+}
+
+export async function fetchStatus(url, timeoutMs) {
+  const response = await fetch(url, { redirect: 'manual', signal: timeoutSignal(timeoutMs) });
   return { status: response.status, headers: response.headers, response };
+}
+
+export function assertSafeBrowserUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error(`Invalid URL: ${rawUrl}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Refusing non-HTTP smoke URL: ${rawUrl}`);
+  }
+  const host = normalizeHostname(parsed.hostname);
+  if (isProductionHost(host)) {
+    throw new Error(
+      `Refusing production hostname "${host}". The web/PWA smoke suite never targets production hosting.`,
+    );
+  }
+  return parsed;
+}
+
+function redirectLocation(headers) {
+  return headerValue(headers, 'location');
+}
+
+async function defaultRedirectFetch(url, timeoutMs) {
+  const result = await fetchStatus(url, timeoutMs);
+  return result.response;
+}
+
+export async function followGuardedRedirects(
+  url,
+  { fetchImpl = defaultRedirectFetch, timeoutMs = 60000, maxHops = 20 } = {},
+) {
+  let current = url;
+  for (let hop = 0; hop <= maxHops; hop += 1) {
+    assertSafeBrowserUrl(current);
+    const response = await fetchImpl(current, timeoutMs);
+    const status = response.status;
+    if (status >= 300 && status < 400) {
+      const location = redirectLocation(response.headers);
+      if (!location) {
+        return { status, headers: response.headers, response, url: current };
+      }
+      current = new URL(location, current).toString();
+      assertSafeBrowserUrl(current);
+      continue;
+    }
+    return { status, headers: response.headers, response, url: current };
+  }
+  throw new Error(`Too many redirects starting from ${url}`);
 }
 
 function headerValue(headers, name) {
@@ -125,7 +211,7 @@ function stubBodyFor(hostname) {
   return '{}';
 }
 
-async function fetchChecked(url, { allowRemote, failures, label }) {
+export async function fetchChecked(url, { allowRemote, failures, label, timeoutMs }) {
   try {
     assertSafeSmokeUrl(url, { allowRemote });
   } catch (error) {
@@ -133,7 +219,7 @@ async function fetchChecked(url, { allowRemote, failures, label }) {
     return null;
   }
 
-  const result = await fetchStatus(url);
+  const result = await fetchStatus(url, timeoutMs);
   if (result.status >= 300 && result.status < 400) {
     const location = headerValue(result.headers, 'location');
     if (location) {
@@ -153,7 +239,7 @@ async function fetchChecked(url, { allowRemote, failures, label }) {
   return result;
 }
 
-async function checkStaticAssets(baseUrl, failures, allowRemote) {
+async function checkStaticAssets(baseUrl, failures, allowRemote, timeoutMs) {
   const results = [];
   for (const pathname of REQUIRED_PATHS) {
     const url = joinUrl(baseUrl, pathname);
@@ -161,6 +247,7 @@ async function checkStaticAssets(baseUrl, failures, allowRemote) {
       allowRemote,
       failures,
       label: pathname,
+      timeoutMs,
     });
     const status = fetched?.status ?? 0;
     results.push({ path: pathname, status });
@@ -176,6 +263,7 @@ async function checkStaticAssets(baseUrl, failures, allowRemote) {
     allowRemote,
     failures,
     label: '/manifest.json',
+    timeoutMs,
   });
   if (!manifestFetched || manifestFetched.status !== 200) {
     failures.push(`manifest.json HTTP ${manifestFetched?.status ?? 0}`);
@@ -193,14 +281,7 @@ async function checkStaticAssets(baseUrl, failures, allowRemote) {
   ];
 
   for (const needed of requiredIcons) {
-    const match = icons.find((icon) => {
-      const sizes = String(icon.sizes ?? '');
-      const purpose = icon.purpose ? String(icon.purpose) : null;
-      if (needed.purpose === 'maskable') {
-        return sizes.includes(needed.sizes) && purpose && purpose.includes('maskable');
-      }
-      return sizes.includes(needed.sizes) && (!purpose || purpose === 'any');
-    });
+    const match = icons.find((icon) => iconMatchesRequired(icon, needed));
     if (!match) {
       failures.push(
         `manifest.json missing ${needed.purpose ?? 'any'} icon sized ${needed.sizes}`,
@@ -214,11 +295,12 @@ async function checkStaticAssets(baseUrl, failures, allowRemote) {
       failures.push('manifest icon is missing src');
       continue;
     }
-    const iconUrl = joinUrl(baseUrl, src);
+    const iconUrl = resolveManifestIconUrl(src, manifestUrl);
     const fetched = await fetchChecked(iconUrl, {
       allowRemote,
       failures,
       label: `manifest icon ${src}`,
+      timeoutMs,
     });
     const status = fetched?.status ?? 0;
     iconResults.push({ src, status, sizes: icon.sizes, purpose: icon.purpose ?? 'any' });
@@ -248,38 +330,124 @@ async function launchBrowser() {
   }
 }
 
-async function installReadOnlyRoute(context, failures, label) {
+async function fulfillStub(route, hostname, method) {
+  await route.fulfill({
+    status: method === 'OPTIONS' ? 204 : 200,
+    contentType: 'application/json',
+    headers: STUB_CORS_HEADERS,
+    body: method === 'OPTIONS' ? '' : stubBodyFor(hostname),
+  });
+}
+
+async function fetchRouteHop(route, url, timeoutMs, firstHop) {
+  const options = { maxRedirects: 0, timeout: timeoutMs };
+  if (!firstHop) {
+    const original = new URL(route.request().url());
+    const next = new URL(url);
+    if (original.protocol !== next.protocol) {
+      const headers = { ...route.request().headers() };
+      delete headers.host;
+      delete headers['content-length'];
+      const init = {
+        method: route.request().method(),
+        headers,
+        redirect: 'manual',
+        signal: timeoutSignal(timeoutMs),
+      };
+      const fetched = await fetch(url, init);
+      const body = Buffer.from(await fetched.arrayBuffer());
+      return {
+        kind: 'node',
+        status: fetched.status,
+        headers: fetched.headers,
+        body,
+      };
+    }
+    options.url = url;
+  }
+  const response = await route.fetch(options);
+  return { kind: 'playwright', status: response.status(), headers: response.headers(), response };
+}
+
+async function fulfillValidatedRoute(route, hop) {
+  if (hop.kind === 'playwright') {
+    await route.fulfill({ response: hop.response });
+    return;
+  }
+  const headers = {};
+  for (const [key, value] of hop.headers.entries()) {
+    headers[key] = value;
+  }
+  await route.fulfill({
+    status: hop.status,
+    headers,
+    body: hop.body,
+  });
+}
+
+export async function installReadOnlyRoute(context, failures, label, timeoutMs = 60000) {
   await context.route('**/*', async (route) => {
     const request = route.request();
     const requestUrl = request.url();
-    let hostname = '';
+    let parsed;
     try {
-      hostname = new URL(requestUrl).hostname;
-    } catch {
+      parsed = assertSafeBrowserUrl(requestUrl);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('production hostname')) {
+        failures.push(
+          `${label}: refused production request ${request.method()} ${normalizeHostname(new URL(requestUrl).hostname)}`,
+        );
+        await route.abort();
+        return;
+      }
       await route.continue();
       return;
     }
 
-    if (isProductionHost(hostname)) {
+    const method = request.method().toUpperCase();
+    if (method === 'OPTIONS' || WRITE_METHODS.has(method) || isStubHost(parsed.hostname)) {
+      await fulfillStub(route, parsed.hostname, method);
+      return;
+    }
+
+    try {
+      let current = requestUrl;
+      let hop = await fetchRouteHop(route, current, timeoutMs, true);
+      for (let i = 0; i < 20; i += 1) {
+        if (hop.status < 300 || hop.status >= 400) {
+          await fulfillValidatedRoute(route, hop);
+          return;
+        }
+        const location = redirectLocation(hop.headers);
+        if (!location) {
+          await fulfillValidatedRoute(route, hop);
+          return;
+        }
+        current = new URL(location, current).toString();
+        try {
+          parsed = assertSafeBrowserUrl(current);
+        } catch (error) {
+          failures.push(
+            `${label}: refused production redirect ${request.method()} ${normalizeHostname(new URL(current).hostname)} (${error instanceof Error ? error.message : String(error)})`,
+          );
+          await route.abort();
+          return;
+        }
+        if (isStubHost(parsed.hostname)) {
+          await fulfillStub(route, parsed.hostname, 'GET');
+          return;
+        }
+        hop = await fetchRouteHop(route, current, timeoutMs, false);
+      }
+      failures.push(`${label}: too many redirects for ${request.method()} ${requestUrl}`);
+      await route.abort();
+    } catch (error) {
       failures.push(
-        `${label}: refused production request ${request.method()} ${normalizeHostname(hostname)}`,
+        `${label}: route fetch failed for ${request.method()} ${requestUrl} (${error instanceof Error ? error.message : String(error)})`,
       );
       await route.abort();
-      return;
     }
-
-    const method = request.method().toUpperCase();
-    if (method === 'OPTIONS' || WRITE_METHODS.has(method) || isStubHost(hostname)) {
-      await route.fulfill({
-        status: method === 'OPTIONS' ? 204 : 200,
-        contentType: 'application/json',
-        headers: STUB_CORS_HEADERS,
-        body: method === 'OPTIONS' ? '' : stubBodyFor(hostname),
-      });
-      return;
-    }
-
-    await route.continue();
   });
 }
 
@@ -383,7 +551,7 @@ async function checkViewport(browser, baseUrl, viewport, artifactDir, timeoutMs,
     ignoreHTTPSErrors: false,
   });
   const label = `${viewport.name} ${viewport.width}x${viewport.height}`;
-  await installReadOnlyRoute(context, failures, label);
+  await installReadOnlyRoute(context, failures, label, timeoutMs);
   const page = await context.newPage();
   const pageErrors = [];
   const consoleErrors = [];
@@ -483,11 +651,17 @@ async function main() {
   await mkdir(options.artifactDir, { recursive: true });
 
   console.log(`Read-only web/PWA smoke against ${parsed.origin}`);
-  const staticReport = await checkStaticAssets(baseUrl, failures, options.allowRemote);
+  const staticReport = await checkStaticAssets(
+    baseUrl,
+    failures,
+    options.allowRemote,
+    options.timeoutMs,
+  );
   const root = await fetchChecked(baseUrl, {
     allowRemote: options.allowRemote,
     failures,
     label: 'root',
+    timeoutMs: options.timeoutMs,
   });
   console.log(
     `Root security headers (informational): ${JSON.stringify(headerMap(root?.headers))}`,
@@ -530,7 +704,13 @@ async function main() {
   console.log('Web/PWA smoke passed at 1280x800 and 390x844.');
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});
+const isDirectRun =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  });
+}
