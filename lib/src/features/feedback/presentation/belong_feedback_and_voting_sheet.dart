@@ -33,6 +33,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
   final _pendingVotes = <String, int>{};
   final _pendingRevisions = <String, int>{};
   final _confirmedItems = <String, VotableFeatureItem>{};
+  final _preWriteFallbacks = <String, VotableFeatureItem>{};
   final _guestSessionWantVoted = <String, bool>{};
   final _writeChains = <String, Future<void>>{};
   String? _sessionMemberId;
@@ -86,6 +87,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     _sessionMemberId = uid;
     _guestSessionWantVoted.clear();
     _confirmedItems.clear();
+    _preWriteFallbacks.clear();
   }
 
   Future<void> _hydrateVotes(FeatureVotesRepository votesRepo) async {
@@ -114,6 +116,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
         votes: remote?.votes ?? 0,
         userVoted: remote?.voterIds.contains(uid) ?? false,
       );
+      _preWriteFallbacks.remove(item.id);
     }
   }
 
@@ -159,6 +162,12 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     _reconcileMemberIdentity();
     final repo = ref.read(featureVotingRepositoryProvider);
     final voterId = _currentMemberId();
+    final prior = state.where((item) => item.id == featureId);
+    if (prior.isNotEmpty &&
+        !_confirmedItems.containsKey(featureId) &&
+        !_preWriteFallbacks.containsKey(featureId)) {
+      _preWriteFallbacks[featureId] = prior.first;
+    }
     state = repo.toggleVote(state, featureId);
     final voted = state.where((item) => item.id == featureId);
     if (voted.isEmpty) return;
@@ -242,6 +251,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
       final baseline = _confirmedItems[featureId] ?? (current.isNotEmpty ? current.first : null);
       if (baseline != null) {
         _confirmedItems[featureId] = baseline.copyWith(votes: record.votes, userVoted: wantVoted);
+        _preWriteFallbacks.remove(featureId);
       }
       if (_currentMemberId() != voterId) {
         _clearPendingIfCurrent(featureId, revision);
@@ -255,14 +265,15 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
       if (_pendingRevisions[featureId] != revision) return;
       _clearPendingIfCurrent(featureId, revision);
       if (_currentMemberId() != voterId) return;
-      final confirmed = _confirmedItems[featureId];
-      if (confirmed == null) {
+      final restored = _confirmedItems[featureId] ?? _preWriteFallbacks[featureId];
+      if (restored == null) {
         unawaited(_hydrateVotes(votesRepo));
         ref.read(voteSaveErrorMessageProvider.notifier).state = kVoteDidNotSaveMessage;
         return;
       }
-      VoteStorageService.instance.setFeatureVoted(featureId, confirmed.userVoted);
-      state = [for (final item in state) item.id == featureId ? confirmed : item];
+      VoteStorageService.instance.setFeatureVoted(featureId, restored.userVoted);
+      state = [for (final item in state) item.id == featureId ? restored : item];
+      _preWriteFallbacks.remove(featureId);
       ref.read(voteSaveErrorMessageProvider.notifier).state = kVoteDidNotSaveMessage;
     }
   }

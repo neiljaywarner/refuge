@@ -220,6 +220,26 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('failed write restores the pre-tap vote when hydration never confirmed', (
+      tester,
+    ) async {
+      await pumpSheet(tester, votesRepo: _HydrateAndWriteFailFeatureVotesRepository());
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      expect(voteCount('planned-google-sign-in', '0'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '0'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(VoteStorageService.instance.isFeatureVoted('planned-google-sign-in'), isFalse);
+      expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
+    });
+
     testWidgets('same-value overlapping taps keep pending protection by revision', (tester) async {
       final votesRepo = _HoldableFeatureVotesRepository(
         InMemoryFeatureVotesRepository(
@@ -374,6 +394,24 @@ class _TalliedCatalogVotingRepository extends InMemoryFeatureVotingRepository {
   List<VotableFeatureItem> loadInitialFeatures() => [
     for (final item in super.loadInitialFeatures()) item.copyWith(votes: 4),
   ];
+}
+
+class _HydrateAndWriteFailFeatureVotesRepository implements FeatureVotesRepository {
+  @override
+  Future<List<FeatureVoteRecord>> listVotes() async => throw StateError('hydrate failed');
+
+  @override
+  Future<FeatureVoteRecord?> readVote(String featureId) async => null;
+
+  @override
+  Future<FeatureVoteRecord> vote({
+    required String featureId,
+    required String voterId,
+    required bool wantVoted,
+  }) async => throw StateError('vote failed for $featureId');
+
+  @override
+  Future<FeatureVotesChecksum> aggregateChecksum() async => throw StateError('hydrate failed');
 }
 
 class _HoldThenFailFeatureVotesRepository implements FeatureVotesRepository {
