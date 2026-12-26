@@ -104,10 +104,28 @@ class _ConditionalHookFinder extends RecursiveAstVisitor<void> {
   @override
   void visitIfStatement(IfStatement node) {
     node.expression.accept(this);
+    final caseClause = node.caseClause;
+    if (caseClause != null) {
+      _insideConditional(() => caseClause.accept(this));
+    }
     _insideConditional(() => node.thenStatement.accept(this));
     final elseStatement = node.elseStatement;
     if (elseStatement != null) {
       _insideConditional(() => elseStatement.accept(this));
+    }
+  }
+
+  @override
+  void visitIfElement(IfElement node) {
+    node.expression.accept(this);
+    final caseClause = node.caseClause;
+    if (caseClause != null) {
+      _insideConditional(() => caseClause.accept(this));
+    }
+    _insideConditional(() => node.thenElement.accept(this));
+    final elseElement = node.elseElement;
+    if (elseElement != null) {
+      _insideConditional(() => elseElement.accept(this));
     }
   }
 
@@ -141,6 +159,14 @@ class _ConditionalHookFinder extends RecursiveAstVisitor<void> {
 
   @override
   void visitForStatement(ForStatement node) {
+    _insideConditional(() {
+      node.forLoopParts.accept(this);
+      node.body.accept(this);
+    });
+  }
+
+  @override
+  void visitForElement(ForElement node) {
     _insideConditional(() {
       node.forLoopParts.accept(this);
       node.body.accept(this);

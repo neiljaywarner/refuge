@@ -219,6 +219,28 @@ class StillNested extends HookWidget {
       expect(hits.map((node) => node.methodName.name), ['useState', 'useState']);
     });
 
+    test('flags hooks in collection if/for elements and if-case guards', () {
+      final unit = _parse('''
+class HookWidget {}
+class Widget {}
+class BuildContext {}
+
+class CollectionHooks extends HookWidget {
+  Widget build(BuildContext context, bool ready, List<int> items, Object value) {
+    final children = [
+      if (ready) useState(0),
+      for (final item in items) useState(item),
+    ];
+    if (value case int n when useState(true).value) {
+      children;
+    }
+    return Widget();
+  }
+}
+''');
+      expect(unconditionalHookViolations(unit), hasLength(3));
+    });
+
     test('flags conditional hooks in StatefulHookWidget State.build', () {
       final unit = _parse('''
 class StatefulHookWidget {}
