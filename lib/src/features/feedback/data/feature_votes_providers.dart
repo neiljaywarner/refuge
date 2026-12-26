@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/config/app_flavor.dart';
 import '../../../core/config/feature_votes_backend_mode.dart';
 import '../domain/feature_votes_repository.dart';
+import 'feature_voting_repository.dart';
 import 'firestore_feature_votes_repository.dart';
 import 'member_feedback_bridge.dart';
 import 'powersync_feature_votes_repository.dart';
@@ -22,12 +23,18 @@ final backendModeProvider = Provider<BackendMode>(
 ///
 /// Belong 1.0 Feature Votes reads and votes go through this provider.
 /// Production stays on Firestore; PowerSync is a non-prod/QA override.
-final featureVotesRepositoryProvider = Provider<FeatureVotesRepository>(
-  (ref) => switch (ref.watch(backendModeProvider)) {
+///
+/// An in-memory catalog override keeps tallies in memory so tests and callers
+/// that replace only [featureVotingRepositoryProvider] never open Firestore.
+final featureVotesRepositoryProvider = Provider<FeatureVotesRepository>((ref) {
+  if (ref.watch(featureVotingRepositoryProvider).target == .inMemory) {
+    return InMemoryFeatureVotesRepository();
+  }
+  return switch (ref.watch(backendModeProvider)) {
     .firestore => FirestoreFeatureVotesRepository(),
     .powersync => PowerSyncFeatureVotesRepository(),
-  },
-);
+  };
+});
 
 /// Signed-in member id used when persisting Feature Votes. Tests override this.
 final featureVotesMemberIdProvider = Provider<String? Function()>((ref) => readCurrentMemberId);

@@ -1,0 +1,316 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_votes_repository.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
+import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
+import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+
+void main() {
+  group('Feature Votes provider isolation', () {
+    test('in-memory catalog override keeps tallies off Firestore', () {
+      final container = ProviderContainer(
+        overrides: [
+          featureVotingRepositoryProvider.overrideWithValue(InMemoryFeatureVotingRepository()),
+        ],
+      );
+      addTearDown(container.dispose);
+      expect(container.read(featureVotesRepositoryProvider), isA<InMemoryFeatureVotesRepository>());
+    });
+
+    test('in-memory backend target keeps tallies off Firestore', () {
+      final container = ProviderContainer(
+        overrides: [featureVotingBackendTargetProvider.overrideWithValue(BackendTarget.inMemory)],
+      );
+      addTearDown(container.dispose);
+      expect(container.read(featureVotesRepositoryProvider), isA<InMemoryFeatureVotesRepository>());
+    });
+
+    test('production catalog still defaults Feature Votes to Firestore', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(featureVotingRepositoryProvider).target, isNot(BackendTarget.inMemory));
+      expect(container.read(backendModeProvider), BackendMode.firestore);
+    });
+  });
+
+  group('Feature Votes optimistic queue hardening', () {
+    setUp(VoteStorageService.instance.clear);
+    tearDown(VoteStorageService.instance.clear);
+
+    Future<void> pumpSheet(
+      WidgetTester tester, {
+      required FeatureVotesRepository votesRepo,
+      FeatureVotingRepository? votingRepo,
+      String? Function()? memberId,
+      BackendMode? backendMode,
+    }) async {
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            featureVotingRepositoryProvider.overrideWithValue(
+              votingRepo ?? InMemoryFeatureVotingRepository(),
+            ),
+            featureVotesRepositoryProvider.overrideWithValue(votesRepo),
+            featureVotesMemberIdProvider.overrideWithValue(memberId ?? () => 'tester'),
+            if (backendMode != null) backendModeProvider.overrideWithValue(backendMode),
+          ],
+          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> revealVoteButton(WidgetTester tester, String featureId) async {
+      await tester.dragUntilVisible(
+        find.byKey(Key('vote_button_$featureId')),
+        find.byType(ListView).first,
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Finder voteCount(String featureId, String count) =>
+        find.descendant(of: find.byKey(Key('vote_button_$featureId')), matching: find.text(count));
+
+    testWidgets('guest PowerSync hydration keeps the local vote increment', (tester) async {
+      await pumpSheet(
+        tester,
+        votesRepo: PowerSyncFeatureVotesRepository(),
+        memberId: () => null,
+        backendMode: BackendMode.powersync,
+      );
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      expect(voteCount('planned-google-sign-in', '0'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('guest PowerSync hydration still clears stale catalog tallies', (tester) async {
+      await pumpSheet(
+        tester,
+        votesRepo: PowerSyncFeatureVotesRepository(),
+        votingRepo: _TalliedCatalogVotingRepository(),
+        memberId: () => null,
+        backendMode: BackendMode.powersync,
+      );
+      await revealVoteButton(tester, 'planned-native-store-apps');
+      expect(voteCount('planned-native-store-apps', '0'), findsOneWidget);
+    });
+
+    testWidgets('failed on/off writes roll back to the last confirmed server state', (
+      tester,
+    ) async {
+      final votesRepo = _AlwaysFailFeatureVotesRepository(
+        InMemoryFeatureVotesRepository(
+          seed: [
+            const FeatureVoteRecord(
+              featureId: 'planned-google-sign-in',
+              votes: 1,
+              voterIds: ['member-a'],
+            ),
+          ],
+        ),
+      );
+      await pumpSheet(tester, votesRepo: votesRepo);
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
+    });
+
+    testWidgets('same-value overlapping taps keep pending protection by revision', (tester) async {
+      final votesRepo = _HoldableFeatureVotesRepository(
+        InMemoryFeatureVotesRepository(
+          seed: [
+            const FeatureVoteRecord(
+              featureId: 'planned-google-sign-in',
+              votes: 1,
+              voterIds: ['member-a'],
+            ),
+          ],
+        ),
+      )..holdVotes = true;
+      await pumpSheet(tester, votesRepo: votesRepo);
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      expect(votesRepo.holds, hasLength(1));
+      votesRepo.holds.first.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(voteCount('planned-google-sign-in', '2'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up),
+        ),
+        findsOneWidget,
+      );
+      for (final hold in votesRepo.holds.skip(1)) {
+        if (!hold.isCompleted) hold.complete();
+      }
+      votesRepo.holdVotes = false;
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '2'), findsOneWidget);
+    });
+
+    testWidgets('queued writes keep the Firebase UID captured at tap time', (tester) async {
+      var uid = 'member-a';
+      final votesRepo = _HoldableFeatureVotesRepository(
+        InMemoryFeatureVotesRepository(
+          seed: [
+            const FeatureVoteRecord(
+              featureId: 'planned-google-sign-in',
+              votes: 1,
+              voterIds: ['seed-member'],
+            ),
+          ],
+        ),
+      )..holdVotes = true;
+      await pumpSheet(tester, votesRepo: votesRepo, memberId: () => uid);
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      uid = 'member-b';
+      votesRepo.holds.single.complete();
+      votesRepo.holdVotes = false;
+      await tester.pumpAndSettle();
+      expect(votesRepo.votes, isNotEmpty);
+      expect(votesRepo.votes.single.voterId, 'member-a');
+      final stored = await votesRepo.readVote('planned-google-sign-in');
+      expect(stored?.voterIds, contains('member-a'));
+      expect(stored?.voterIds, isNot(contains('member-b')));
+    });
+
+    testWidgets('write queue releases after commit without waiting for hydration', (tester) async {
+      final votesRepo = _HoldableFeatureVotesRepository(
+        InMemoryFeatureVotesRepository(
+          seed: [
+            const FeatureVoteRecord(
+              featureId: 'planned-google-sign-in',
+              votes: 1,
+              voterIds: ['member-a'],
+            ),
+          ],
+        ),
+      );
+      await pumpSheet(tester, votesRepo: votesRepo);
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      votesRepo.holdList = Completer<void>();
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      await tester.pump();
+      expect(votesRepo.votes, hasLength(1));
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      await tester.pump();
+      expect(votesRepo.votes.map((vote) => vote.wantVoted), [true, false]);
+      votesRepo.holdList!.complete();
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
+    });
+  });
+}
+
+class _TalliedCatalogVotingRepository extends InMemoryFeatureVotingRepository {
+  @override
+  List<VotableFeatureItem> loadInitialFeatures() => [
+    for (final item in super.loadInitialFeatures()) item.copyWith(votes: 4),
+  ];
+}
+
+class _AlwaysFailFeatureVotesRepository implements FeatureVotesRepository {
+  _AlwaysFailFeatureVotesRepository(this._inner);
+
+  final FeatureVotesRepository _inner;
+
+  @override
+  Future<List<FeatureVoteRecord>> listVotes() => _inner.listVotes();
+
+  @override
+  Future<FeatureVoteRecord?> readVote(String featureId) => _inner.readVote(featureId);
+
+  @override
+  Future<FeatureVoteRecord> vote({
+    required String featureId,
+    required String voterId,
+    required bool wantVoted,
+  }) {
+    throw StateError('vote failed for $featureId');
+  }
+
+  @override
+  Future<FeatureVotesChecksum> aggregateChecksum() => _inner.aggregateChecksum();
+}
+
+class _HoldableFeatureVotesRepository implements FeatureVotesRepository {
+  _HoldableFeatureVotesRepository(this._inner);
+
+  final FeatureVotesRepository _inner;
+  Completer<void>? holdList;
+  var holdVotes = false;
+  final holds = <Completer<void>>[];
+  final votes = <({String featureId, String voterId, bool wantVoted})>[];
+
+  @override
+  Future<List<FeatureVoteRecord>> listVotes() async {
+    final hold = holdList;
+    if (hold != null) await hold.future;
+    return _inner.listVotes();
+  }
+
+  @override
+  Future<FeatureVoteRecord?> readVote(String featureId) => _inner.readVote(featureId);
+
+  @override
+  Future<FeatureVoteRecord> vote({
+    required String featureId,
+    required String voterId,
+    required bool wantVoted,
+  }) async {
+    if (holdVotes) {
+      final hold = Completer<void>();
+      holds.add(hold);
+      await hold.future;
+    }
+    votes.add((featureId: featureId, voterId: voterId, wantVoted: wantVoted));
+    return _inner.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
+  }
+
+  @override
+  Future<FeatureVotesChecksum> aggregateChecksum() => _inner.aggregateChecksum();
+}
