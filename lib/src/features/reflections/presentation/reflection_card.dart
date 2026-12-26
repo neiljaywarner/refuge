@@ -17,6 +17,7 @@ import '../../profile/domain/member_profile.dart';
 import '../../profile/presentation/other_member_profile_dialog.dart';
 import '../data/post_repository.dart';
 import '../domain/post.dart';
+import 'delete_own_reflection_dialog.dart';
 import 'reaction_details_sheet.dart';
 import 'reflection_post_media.dart';
 import 'reflections_providers.dart';
@@ -65,6 +66,14 @@ class ReflectionCard extends ConsumerWidget {
     final hasEncouraged = post.hasMemberReacted('encouraged', currentUserId);
     final hasRelated = post.hasMemberReacted('relatable', currentUserId);
     final weeklyStudy = weeklyStudyForPost(post);
+    final profile = ref.watch(memberProfileProvider);
+    final canDeleteOwnPost = isOwnReflection(
+      postAuthorId: post.authorId,
+      postAuthorName: post.authorName,
+      isSignedIn: profile.isSignedIn,
+      currentUserId: currentUserId ?? profile.userId,
+      currentDisplayName: profile.displayName,
+    );
 
     return Container(
       key: Key('reflection_card_${post.id}'),
@@ -168,7 +177,8 @@ class ReflectionCard extends ConsumerWidget {
               // pushed the reflection itself down the screen (#951).
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final maxTagWidth = constraints.maxWidth - 64;
+                  final actionWidth = canDeleteOwnPost ? 112.0 : 64.0;
+                  final maxTagWidth = constraints.maxWidth - actionWidth;
                   return Wrap(
                     spacing: 4,
                     runSpacing: 4,
@@ -288,6 +298,47 @@ class ReflectionCard extends ConsumerWidget {
                               : (isContrast ? Colors.white70 : Colors.grey.shade600),
                         ),
                       ),
+                      if (canDeleteOwnPost)
+                        Semantics(
+                          identifier: 'delete_own_reflection_button',
+                          button: true,
+                          label: 'Delete my reflection: ${post.content}',
+                          hint: 'Asks before removing this reflection from the feed',
+                          child: IconButton(
+                            key: Key('delete_own_reflection_button_${post.id}'),
+                            tooltip: 'Delete my reflection: ${post.content}',
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                              padding: .zero,
+                            ),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: isContrast
+                                  ? Colors.yellow
+                                  : Theme.of(context).colorScheme.error,
+                            ),
+                            onPressed: () async {
+                              final confirmed = await DeleteOwnReflectionDialog.show(context);
+                              if (!confirmed || !context.mounted) return;
+                              final messenger = ScaffoldMessenger.maybeOf(context);
+                              try {
+                                await ref.read(postRepositoryProvider).deletePost(postId: post.id);
+                              } catch (_) {
+                                if (messenger == null || !messenger.mounted) return;
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    key: Key('delete_own_reflection_failed_snackbar'),
+                                    content: Text(
+                                      'This reflection could not be deleted. Please try again.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        ),
                     ],
                   );
                 },

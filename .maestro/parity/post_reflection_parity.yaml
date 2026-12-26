@@ -1,0 +1,94 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box full reflection publish path plus idempotent own-post cleanup.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
+name: "Post a reflection and delete own post (parity)"
+tags:
+  - parity
+  - reflections
+  - black-box
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+
+- extendedWaitUntil:
+    visible: ".*(Sign in to Belong on the Spectrum|Save & Enter Belong|This space|Vote & Feedback|Notifications tab).*"
+    timeout: 60000
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+
+- assertVisible:
+    id: "feed_tab"
+- assertVisible:
+    id: "reflection_composer"
+
+# Remove a leftover parity reflection from an interrupted rerun.
+# Bind the tap to this card's unique delete label so another own post is kept.
+- repeat:
+    times: 5
+    commands:
+      - runFlow:
+          when:
+            visible: ".*Parity slice four quiet thought.*"
+          commands:
+            - tapOn:
+                id: "delete_own_reflection_button"
+                text: "Delete my reflection: Parity slice four quiet thought"
+            - extendedWaitUntil:
+                visible:
+                  id: "delete_own_reflection_dialog"
+                timeout: 10000
+            - tapOn:
+                id: "delete_own_reflection_confirm_button"
+            - extendedWaitUntil:
+                notVisible: ".*Parity slice four quiet thought.*"
+                timeout: 15000
+
+- tapOn:
+    id: "reflection_composer"
+- tapOn:
+    id: "reflection_composer_input"
+- inputText: "Parity slice four quiet thought"
+- hideKeyboard
+- tapOn:
+    id: "publish_reflection_button"
+- extendedWaitUntil:
+    visible: ".*Parity slice four quiet thought.*"
+    timeout: 20000
+- assertVisible: ".*Parity slice four quiet thought.*"
+- assertVisible:
+    id: "delete_own_reflection_button"
+    text: "Delete my reflection: Parity slice four quiet thought"
+
+# Cancel first so the confirmation path is covered, then delete for cleanup.
+- tapOn:
+    id: "delete_own_reflection_button"
+    text: "Delete my reflection: Parity slice four quiet thought"
+- extendedWaitUntil:
+    visible:
+      id: "delete_own_reflection_dialog"
+    timeout: 10000
+- tapOn:
+    id: "delete_own_reflection_cancel_button"
+- assertVisible: ".*Parity slice four quiet thought.*"
+
+- tapOn:
+    id: "delete_own_reflection_button"
+    text: "Delete my reflection: Parity slice four quiet thought"
+- extendedWaitUntil:
+    visible:
+      id: "delete_own_reflection_dialog"
+    timeout: 10000
+- tapOn:
+    id: "delete_own_reflection_confirm_button"
+- extendedWaitUntil:
+    notVisible: ".*Parity slice four quiet thought.*"
+    timeout: 15000
+- assertVisible:
+    id: "feed_tab"
+- assertVisible: ".*Vote & Feedback.*"

@@ -299,15 +299,21 @@ class LargeFontShareThoughtButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => FloatingActionButton.extended(
-    key: const Key('large_font_share_thought_button'),
-    heroTag: 'large_font_share_thought',
-    tooltip: 'Share a thought',
-    onPressed: onPressed,
-    icon: const Icon(Icons.edit_note_rounded),
-    label: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 180),
-      child: const Text('Share a thought', maxLines: 1, overflow: TextOverflow.ellipsis),
+  Widget build(BuildContext context) => Semantics(
+    identifier: 'large_font_share_thought_button',
+    button: true,
+    label: 'Share a thought',
+    hint: 'Opens the full-screen reflection composer',
+    child: FloatingActionButton.extended(
+      key: const Key('large_font_share_thought_button'),
+      heroTag: 'large_font_share_thought',
+      tooltip: 'Share a thought',
+      onPressed: onPressed,
+      icon: const Icon(Icons.edit_note_rounded),
+      label: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 180),
+        child: const Text('Share a thought', maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
     ),
   );
 }

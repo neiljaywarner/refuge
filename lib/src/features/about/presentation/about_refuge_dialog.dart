@@ -66,6 +66,7 @@ void showAboutRefugeDialog(
     builder: (ctx) {
       final brand = _brandOrBelong(ctx);
       return Semantics(
+        identifier: 'about_belong_dialog',
         namesRoute: true,
         scopesRoute: true,
         explicitChildNodes: true,
@@ -164,22 +165,28 @@ void showAboutRefugeDialog(
                   AboutBuildStamp(identity: identity, version: versionFuture),
                 const Gap(12),
                 // Dedicated High Contrast Mode Toggle (Issue #277)
-                SwitchListTile(
-                  contentPadding: .zero,
-                  dense: true,
-                  title: const Text(
-                    'High Contrast Mode',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                Semantics(
+                  identifier: 'about_high_contrast_switch',
+                  toggled: currentMode == SensoryMode.contrast,
+                  label: 'High Contrast Mode',
+                  hint: 'Turns the stark black and yellow sensory comfort palette on or off',
+                  child: SwitchListTile(
+                    contentPadding: .zero,
+                    dense: true,
+                    title: const Text(
+                      'High Contrast Mode',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: const Text(
+                      'Stark black & yellow palette for maximum visual clarity',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    value: currentMode == SensoryMode.contrast,
+                    onChanged: (val) {
+                      onSelectMode?.call(val ? SensoryMode.contrast : SensoryMode.sage);
+                      Navigator.pop(ctx);
+                    },
                   ),
-                  subtitle: const Text(
-                    'Stark black & yellow palette for maximum visual clarity',
-                    style: TextStyle(fontSize: 11),
-                  ),
-                  value: currentMode == SensoryMode.contrast,
-                  onChanged: (val) {
-                    onSelectMode?.call(val ? SensoryMode.contrast : SensoryMode.sage);
-                    Navigator.pop(ctx);
-                  },
                 ),
                 if (!brand.isBema) ...[
                   const Gap(6),
@@ -192,34 +199,38 @@ void showAboutRefugeDialog(
                     spacing: 8.0,
                     runSpacing: 4.0,
                     children: [
-                      ChoiceChip(
-                        label: const Text('☀️ Clean Slate'),
+                      _sensoryChoiceChip(
+                        identifier: 'about_sensory_theme_clean',
+                        label: '☀️ Clean Slate',
                         selected: currentMode == SensoryMode.clean,
-                        onSelected: (_) {
+                        onSelected: () {
                           onSelectMode?.call(SensoryMode.clean);
                           Navigator.pop(ctx);
                         },
                       ),
-                      ChoiceChip(
-                        label: const Text('🌿 Sage Botanical'),
+                      _sensoryChoiceChip(
+                        identifier: 'about_sensory_theme_sage',
+                        label: '🌿 Sage Botanical',
                         selected: currentMode == SensoryMode.sage,
-                        onSelected: (_) {
+                        onSelected: () {
                           onSelectMode?.call(SensoryMode.sage);
                           Navigator.pop(ctx);
                         },
                       ),
-                      ChoiceChip(
-                        label: const Text('🌙 Dark'),
+                      _sensoryChoiceChip(
+                        identifier: 'about_sensory_theme_charcoal',
+                        label: '🌙 Dark',
                         selected: currentMode == SensoryMode.charcoal,
-                        onSelected: (_) {
+                        onSelected: () {
                           onSelectMode?.call(SensoryMode.charcoal);
                           Navigator.pop(ctx);
                         },
                       ),
-                      ChoiceChip(
-                        label: const Text('👁️ High Contrast'),
+                      _sensoryChoiceChip(
+                        identifier: 'about_sensory_theme_contrast',
+                        label: '👁️ High Contrast',
                         selected: currentMode == SensoryMode.contrast,
-                        onSelected: (_) {
+                        onSelected: () {
                           onSelectMode?.call(SensoryMode.contrast);
                           Navigator.pop(ctx);
                         },
@@ -243,13 +254,20 @@ void showAboutRefugeDialog(
                     runSpacing: 4.0,
                     children: [
                       for (final scale in SensoryFontScale.values)
-                        ChoiceChip(
-                          label: Text('${scale.label} (${scale.percentage})'),
+                        Semantics(
+                          identifier: 'sensory_font_scale_${scale.name}',
+                          button: true,
                           selected: currentFontScale == scale,
-                          onSelected: (_) {
-                            onSelectFontScale?.call(scale);
-                            Navigator.pop(ctx);
-                          },
+                          label: '${scale.label} (${scale.percentage})',
+                          hint: 'Sets sensory font size to ${scale.percentage}',
+                          child: ChoiceChip(
+                            label: Text('${scale.label} (${scale.percentage})'),
+                            selected: currentFontScale == scale,
+                            onSelected: (_) {
+                              onSelectFontScale?.call(scale);
+                              Navigator.pop(ctx);
+                            },
+                          ),
                         ),
                     ],
                   ),
@@ -330,13 +348,35 @@ void showAboutRefugeDialog(
                 icon: const Icon(Icons.receipt_long_rounded, size: 16),
                 label: const Text('Diagnostics & Logs', style: TextStyle(fontSize: 12)),
               ),
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+            Semantics(
+              identifier: 'about_belong_close_button',
+              button: true,
+              hint: 'Closes the About dialog',
+              child: TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+            ),
           ],
         ),
       );
     },
   );
 }
+
+Widget _sensoryChoiceChip({
+  required String identifier,
+  required String label,
+  required bool selected,
+  required VoidCallback onSelected,
+}) => Semantics(
+  identifier: identifier,
+  button: true,
+  selected: selected,
+  label: label,
+  hint: 'Applies this sensory comfort theme',
+  child: ChoiceChip(label: Text(label), selected: selected, onSelected: (_) => onSelected()),
+);
 
 /// Belong copy when the dialog is opened outside a [ProviderScope] (widget tests).
 CommunityBrandConfig _brandOrBelong(BuildContext context) {

@@ -82,6 +82,24 @@ void main() {
       expect($(const Key('delete_my_account_button')), findsNothing);
     });
 
+    patrolWidgetTest('cancel returns without deleting the account', ($) async {
+      final sink = InMemoryAccountDeletionSink();
+      final repository = AccountDeletionRepository(sinks: [sink], flavor: 'dev');
+      final container = await pumpProfile($, signedIn: true, repository: repository);
+
+      await $(const Key('delete_my_account_button')).tap();
+      await $.pumpAndSettle();
+      expect(find.bySemanticsIdentifier('delete_my_account_dialog'), findsOneWidget);
+      expect($(const Key('delete_my_account_confirm_field')), findsOneWidget);
+
+      await $(const Key('delete_my_account_cancel_button')).tap();
+      await $.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('delete_my_account_dialog'), findsNothing);
+      expect(container.read(memberProfileProvider).isSignedIn, isTrue);
+      expect(sink.records, isEmpty);
+    });
+
     patrolWidgetTest('requires DELETE and then signs the member out', ($) async {
       final sink = InMemoryAccountDeletionSink();
       final repository = AccountDeletionRepository(sinks: [sink], flavor: 'dev');

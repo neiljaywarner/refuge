@@ -60,6 +60,7 @@ import 'features/reflections/presentation/reflections_providers.dart';
 import 'features/reflections/presentation/space_navigation_bar.dart';
 import 'features/reflections/presentation/threaded_discussion_sheet.dart';
 import 'features/search/presentation/community_search_view.dart';
+import 'features/sensory_themes/domain/sensory_font_scale.dart';
 import 'features/sensory_themes/domain/sensory_mode.dart';
 import 'features/sensory_themes/presentation/sensory_theme_controller.dart';
 
@@ -239,6 +240,11 @@ class RefugeHomeScreen extends HookConsumerWidget {
       }
     }
 
+    void setSensoryFontScale(SensoryFontScale scale) {
+      themeNotifier?.setFontScale(scale);
+      ref.read(sensoryFontScaleProvider.notifier).setScale(scale);
+    }
+
     void openAbout() {
       showAboutRefugeDialog(
         context,
@@ -246,6 +252,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
         isContrast: isContrast,
         currentMode: currentMode,
         onSelectMode: setSensoryMode,
+        currentFontScale: themeNotifier?.fontScale ?? ref.read(sensoryFontScaleProvider),
+        onSelectFontScale: setSensoryFontScale,
         onOpenFeedback: openVoteAndFeedback,
       );
     }
@@ -779,8 +787,10 @@ class RefugeHomeScreen extends HookConsumerWidget {
         automaticallyImplyLeading: false,
         leading: largeFont
             ? Semantics(
+                identifier: 'large_font_open_drawer_button',
                 button: true,
                 label: 'Open navigation menu, ${homeSpaceTitle(brand, selectedSpace.value)}',
+                hint: 'Opens the large-text home menu, including About and sensory settings',
                 excludeSemantics: true,
                 onTap: () => scaffoldKey.currentState?.openDrawer(),
                 child: IconButton(
@@ -949,15 +959,20 @@ class RefugeHomeScreen extends HookConsumerWidget {
         ),
         actions: [
           Semantics(
+            identifier: 'home_high_contrast_toggle_button',
+            button: true,
             // The name stays here without a tooltip on Belong. A tooltip hit
             // region was remaining over Vote & Feedback after the pointer
             // passed this icon. Bema has no Vote button, so the tooltip is safe.
             label: brand.isBema
                 ? (isContrast ? 'Standard contrast' : 'High contrast')
                 : (isContrast ? 'Switch to Sage Theme' : 'Switch to High Contrast'),
+            hint: 'Toggles high-contrast sensory comfort',
             excludeSemantics: true,
             child: IconButton(
               key: const Key('home_high_contrast_toggle_button'),
+              // Identifier lives on the wrapping Semantics so Maestro can toggle
+              // sensory comfort without relying on the unlabeled Belong tooltip.
               tooltip: brand.isBema ? (isContrast ? 'Standard contrast' : 'High contrast') : '',
               icon: Icon(
                 brand.isBema
@@ -978,6 +993,9 @@ class RefugeHomeScreen extends HookConsumerWidget {
           if (!brand.isBema)
             Semantics(
               identifier: 'sensory_theme_toggle_button',
+              button: true,
+              label: 'Sensory Themes',
+              hint: 'Opens Clean, Sage, Dark, and Contrast palettes',
               child: PopupMenuButton<SensoryMode>(
                 tooltip: 'Sensory Themes',
                 icon: const Icon(Icons.brightness_6_rounded, size: 20),
@@ -999,6 +1017,9 @@ class RefugeHomeScreen extends HookConsumerWidget {
           if (!largeFont)
             Semantics(
               identifier: 'about_belong_info_button',
+              button: true,
+              label: aboutActionLabel(brand),
+              hint: 'Opens About Belong and sensory comfort settings',
               child: IconButton(
                 tooltip: kIsWeb ? '' : aboutActionLabel(brand),
                 icon: const Icon(Icons.info_outline_rounded, size: 18),

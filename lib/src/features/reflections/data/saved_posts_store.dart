@@ -175,10 +175,14 @@ class SavedPostsStore {
     required Iterable<Post> savedPosts,
     Post? toggledPost,
   }) async {
+    // Bind writes to the account that started this mutation. AuthGate can
+    // adopt another account while SharedPreferences or Firestore is awaiting.
+    final scope = _scope;
+    final uid = _uid;
     try {
       final prefs = await _safePrefs();
       if (prefs != null) {
-        await prefs.setStringList(savedPostIdsKeyForScope(_scope), allSavedIds.toList());
+        await prefs.setStringList(savedPostIdsKeyForScope(scope), allSavedIds.toList());
         final cacheMap = <String, Map<String, dynamic>>{
           for (final post in savedPosts)
             if (allSavedIds.contains(post.id)) post.id: post.copyWith(isSaved: true).toJson(),
@@ -188,12 +192,11 @@ class SavedPostsStore {
         } else if (!isSaved) {
           cacheMap.remove(postId);
         }
-        await prefs.setString(savedPostsCacheKeyForScope(_scope), jsonEncode(cacheMap));
+        await prefs.setString(savedPostsCacheKeyForScope(scope), jsonEncode(cacheMap));
       }
     } catch (_) {}
 
     final fs = _firestore;
-    final uid = _uid;
     if (fs == null || uid == null) return;
     final docRef = fs.collection('users').doc(uid).collection('saved_posts').doc(postId);
     try {
@@ -208,6 +211,30 @@ class SavedPostsStore {
       } else {
         await docRef.delete().timeout(const Duration(seconds: 2));
       }
+    } catch (_) {}
+  }
+
+  /// Writes [post] into [accountId]'s bookmark bucket without adopting that account.
+  ///
+  /// Used when a delete rollback must restore the originating member's saved
+  /// row after [adoptAccount] has already pointed this store at someone else.
+  Future<void> persistSavedPostForAccount({required String? accountId, required Post post}) async {
+    final scope = localAccountScope(environment: environment, accountId: accountId);
+    try {
+      final prefs = await _safePrefs();
+      if (prefs == null) return;
+      final ids = {...?prefs.getStringList(savedPostIdsKeyForScope(scope)), post.id};
+      await prefs.setStringList(savedPostIdsKeyForScope(scope), ids.toList());
+      final cache = <String, dynamic>{};
+      final raw = prefs.getString(savedPostsCacheKeyForScope(scope));
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          cache.addAll(Map<String, dynamic>.from(decoded));
+        }
+      }
+      cache[post.id] = post.copyWith(isSaved: true).toJson();
+      await prefs.setString(savedPostsCacheKeyForScope(scope), jsonEncode(cache));
     } catch (_) {}
   }
 }

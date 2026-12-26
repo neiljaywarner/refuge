@@ -38,6 +38,12 @@ tags:
 - extendedWaitUntil:
     notVisible: ".*Discussion & Replies.*"
     timeout: 10000
+# After scrolling to Reply, the This space chip can sit above the fold.
+- scrollUntilVisible:
+    element:
+      id: "feed_tab"
+    direction: UP
+    timeout: 15000
 - assertVisible:
     id: "feed_tab"
 - assertVisible: ".*Vote & Feedback.*"

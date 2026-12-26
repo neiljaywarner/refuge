@@ -71,7 +71,8 @@ tags:
 - tapOn:
     id: "meme_gallery_close_button"
 - extendedWaitUntil:
-    notVisible: ".*Attach media.*"
+    notVisible:
+      id: "meme_gallery_close_button"
     timeout: 10000
 - assertNotVisible: ".*Attached:.*"
 - tapOn:

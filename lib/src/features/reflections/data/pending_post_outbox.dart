@@ -11,15 +11,18 @@ import 'local_account_scope.dart';
 /// Keys include the Firebase uid and the dev/prod partition so a second
 /// account on the same device cannot read the first account's drafts.
 class PendingPostOutbox {
-  PendingPostOutbox({this.environment = 'dev', String? accountId, Map<String, String>? memory})
-    : _accountId = _normalize(accountId),
-      _memory = memory;
+  PendingPostOutbox({this.environment = 'dev', String? accountId, this.memory, this.preferences})
+    : _accountId = _normalize(accountId);
 
   final String environment;
   String? _accountId;
+  Future<void> _tail = Future<void>.value();
 
   /// When set, tests skip [SharedPreferences].
-  final Map<String, String>? _memory;
+  final Map<String, String>? memory;
+
+  /// Optional preferences loader. Tests use this to simulate an unavailable store.
+  final Future<SharedPreferences?> Function()? preferences;
 
   String? get accountId => _accountId;
 
@@ -27,24 +30,45 @@ class PendingPostOutbox {
     _accountId = _normalize(accountId);
   }
 
-  String get storageKey =>
-      'belong_pending_posts_v1_${localAccountScope(environment: environment, accountId: _accountId)}';
+  String storageKeyFor(String? accountId) =>
+      'belong_pending_posts_v1_${localAccountScope(environment: environment, accountId: _normalize(accountId))}';
 
-  Future<bool> enqueue(Post post) async {
-    final current = await readAll();
+  String get storageKey => storageKeyFor(_accountId);
+
+  Future<bool> enqueue(Post post, {String? storageKey}) =>
+      _serialized(() => _enqueue(post, storageKey ?? this.storageKey));
+
+  Future<bool> _enqueue(Post post, String key) async {
+    final current = await _tryReadAll(key);
+    if (current == null) return false;
     final next = [
       for (final existing in current)
         if (existing.id != post.id) existing,
       post,
     ];
-    return _write(next);
+    return _write(next, key);
   }
 
-  Future<List<Post>> readAll() async {
-    final raw = await _readRaw();
-    if (raw == null || raw.isEmpty) return const [];
+  /// Pending rows, or an empty list when storage is unavailable.
+  ///
+  /// Callers that must not treat a failed read as an empty queue should use
+  /// [readAllIfAvailable] and abort when it returns null.
+  Future<List<Post>> readAll({String? storageKey}) async =>
+      await readAllIfAvailable(storageKey: storageKey) ?? const [];
+
+  /// Pending rows, or `null` when the durable store could not be read.
+  Future<List<Post>?> readAllIfAvailable({String? storageKey}) =>
+      _serialized(() => _tryReadAll(storageKey ?? this.storageKey));
+
+  /// Reads [key]. Returns `null` when storage is unavailable so a later write
+  /// cannot replace a durable queue with an empty list.
+  Future<List<Post>?> _tryReadAll(String key) async {
+    final raw = await _readRaw(key);
+    if (!raw.available) return null;
+    final value = raw.value;
+    if (value == null || value.isEmpty) return const [];
     try {
-      final decoded = jsonDecode(raw);
+      final decoded = jsonDecode(value);
       if (decoded is! List) return const [];
       final posts = <Post>[];
       for (final item in decoded) {
@@ -59,51 +83,78 @@ class PendingPostOutbox {
     }
   }
 
-  Future<Set<String>> ids() async {
-    final posts = await readAll();
+  Future<Set<String>> ids({String? storageKey}) async {
+    final posts = await readAll(storageKey: storageKey);
     return {for (final post in posts) post.id};
   }
 
-  Future<void> remove(String id) async {
-    final current = await readAll();
-    await _write([
+  Future<bool> remove(String id, {String? storageKey}) =>
+      _serialized(() => _remove(id, storageKey ?? this.storageKey));
+
+  Future<bool> _remove(String id, String key) async {
+    final current = await _tryReadAll(key);
+    if (current == null) return false;
+    return _write([
       for (final post in current)
         if (post.id != id) post,
-    ]);
+    ], key);
   }
 
-  Future<void> removeWhere(bool Function(Post post) test) async {
-    final current = await readAll();
-    await _write([
+  Future<bool> removeWhere(bool Function(Post post) test, {String? storageKey}) =>
+      _serialized(() => _removeWhere(test, storageKey ?? this.storageKey));
+
+  Future<bool> _removeWhere(bool Function(Post post) test, String key) async {
+    final current = await _tryReadAll(key);
+    if (current == null) return false;
+    return _write([
       for (final post in current)
         if (!test(post)) post,
-    ]);
+    ], key);
   }
 
-  Future<String?> _readRaw() async {
-    final memory = _memory;
-    if (memory != null) return memory[storageKey];
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final result = Completer<T>();
+    _tail = _tail.then((_) async {
+      try {
+        result.complete(await action());
+      } catch (error, stack) {
+        result.completeError(error, stack);
+      }
+    });
+    return result.future;
+  }
+
+  Future<_RawOutboxRead> _readRaw(String key) async {
+    final stored = memory;
+    if (stored != null) return _RawOutboxRead.ok(stored[key]);
     final prefs = await _safePrefs();
-    return prefs?.getString(storageKey);
+    if (prefs == null) return const _RawOutboxRead.unavailable();
+    try {
+      return _RawOutboxRead.ok(prefs.getString(key));
+    } catch (_) {
+      return const _RawOutboxRead.unavailable();
+    }
   }
 
-  Future<bool> _write(List<Post> posts) async {
+  Future<bool> _write(List<Post> posts, String key) async {
     final encoded = jsonEncode([for (final post in posts) post.toJson()]);
-    final memory = _memory;
-    if (memory != null) {
-      memory[storageKey] = encoded;
+    final stored = memory;
+    if (stored != null) {
+      stored[key] = encoded;
       return true;
     }
     final prefs = await _safePrefs();
     if (prefs == null) return false;
     try {
-      return await prefs.setString(storageKey, encoded);
+      return await prefs.setString(key, encoded);
     } catch (_) {
       return false;
     }
   }
 
   Future<SharedPreferences?> _safePrefs() {
+    final loader = preferences;
+    if (loader != null) return loader();
     final result = Completer<SharedPreferences?>();
     runZonedGuarded(
       () async {
@@ -128,4 +179,12 @@ class PendingPostOutbox {
     if (trimmed == null || trimmed.isEmpty) return null;
     return trimmed;
   }
+}
+
+class _RawOutboxRead {
+  const _RawOutboxRead.ok(this.value) : available = true;
+  const _RawOutboxRead.unavailable() : value = null, available = false;
+
+  final String? value;
+  final bool available;
 }

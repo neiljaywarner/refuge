@@ -129,5 +129,31 @@ void main() {
 
       expect(selectedScale, SensoryFontScale.spacious);
     });
+
+    testWidgets('Home About chips apply sensory font scale', (tester) async {
+      final themeNotifier = ThemeNotifier();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [postRepositoryProvider.overrideWithValue(repository)],
+          child: MaterialApp(
+            home: RefugeHomeScreen(repository: repository, themeNotifier: themeNotifier),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsIdentifier('about_belong_info_button'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsIdentifier('about_belong_dialog'), findsOneWidget);
+
+      final chipFinder = find.bySemanticsIdentifier('sensory_font_scale_clarity');
+      await tester.ensureVisible(chipFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(chipFinder);
+      await tester.pumpAndSettle();
+
+      expect(themeNotifier.fontScale, SensoryFontScale.clarity);
+    });
   });
 }

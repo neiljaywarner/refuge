@@ -231,33 +231,39 @@ class ReflectionComposer extends HookWidget {
             Expanded(
               child: Semantics(
                 identifier: 'reflection_composer',
-                child: TextField(
-                  key: const Key('reflection_composer_input'),
-                  controller: contentController,
-                  minLines: 1,
-                  maxLines: collapsedHintLines,
-                  onTap: () {
-                    isExpanded.value = true;
-                  },
-                  onChanged: (val) {
-                    if (val.trim().isNotEmpty && !isExpanded.value) {
+                child: Semantics(
+                  identifier: 'reflection_composer_input',
+                  textField: true,
+                  label: 'Share an unhurried thought',
+                  hint: 'Opens the reflection composer',
+                  child: TextField(
+                    key: const Key('reflection_composer_input'),
+                    controller: contentController,
+                    minLines: 1,
+                    maxLines: collapsedHintLines,
+                    onTap: () {
                       isExpanded.value = true;
-                    }
-                  },
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: collapsedComposerHint(
-                      bema: _composerIsBema(context),
-                      spaceSlug: selectedSpace,
+                    },
+                    onChanged: (val) {
+                      if (val.trim().isNotEmpty && !isExpanded.value) {
+                        isExpanded.value = true;
+                      }
+                    },
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: collapsedComposerHint(
+                        bema: _composerIsBema(context),
+                        spaceSlug: selectedSpace,
+                      ),
+                      hintStyle: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 6),
                     ),
-                    hintStyle: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                    style: const TextStyle(fontSize: 13),
                   ),
-                  style: const TextStyle(fontSize: 13),
                 ),
               ),
             ),
@@ -279,14 +285,20 @@ class ReflectionComposer extends HookWidget {
                 ),
               ),
             ),
-            IconButton(
-              key: const Key('composer_expand_button'),
-              tooltip: 'Expand',
-              icon: const Icon(Icons.open_in_full_rounded, size: 16),
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                isExpanded.value = true;
-              },
+            Semantics(
+              identifier: 'composer_expand_button',
+              button: true,
+              label: 'Expand',
+              hint: 'Opens the full reflection composer',
+              child: IconButton(
+                key: const Key('composer_expand_button'),
+                tooltip: 'Expand',
+                icon: const Icon(Icons.open_in_full_rounded, size: 16),
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  isExpanded.value = true;
+                },
+              ),
             ),
           ],
         ),
@@ -336,14 +348,20 @@ class ReflectionComposer extends HookWidget {
                   ),
                 ),
                 if (!isModal)
-                  IconButton(
-                    key: const Key('composer_collapse_button'),
-                    tooltip: 'Collapse',
-                    icon: const Icon(Icons.close_fullscreen_rounded, size: 16),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
-                      isExpanded.value = false;
-                    },
+                  Semantics(
+                    identifier: 'composer_collapse_button',
+                    button: true,
+                    label: 'Collapse',
+                    hint: 'Closes the expanded reflection composer',
+                    child: IconButton(
+                      key: const Key('composer_collapse_button'),
+                      tooltip: 'Collapse',
+                      icon: const Icon(Icons.close_fullscreen_rounded, size: 16),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        isExpanded.value = false;
+                      },
+                    ),
                   ),
               ],
             ),
@@ -470,35 +488,41 @@ class ReflectionComposer extends HookWidget {
             const SizedBox(height: 8),
             Semantics(
               identifier: 'reflection_composer',
-              child: Tooltip(
-                message: 'Share an unhurried thought',
-                triggerMode: TooltipTriggerMode.manual,
-                child: Focus(
-                  onKeyEvent: isModal
-                      ? (node, event) {
-                          if (event is KeyDownEvent &&
-                              event.logicalKey == LogicalKeyboardKey.escape) {
-                            Navigator.of(context).maybePop();
-                            return KeyEventResult.handled;
+              child: Semantics(
+                identifier: 'reflection_composer_input',
+                textField: true,
+                label: 'Share an unhurried thought',
+                hint: 'Write a reflection, Scripture insight, or relatable thought',
+                child: Tooltip(
+                  message: 'Share an unhurried thought',
+                  triggerMode: TooltipTriggerMode.manual,
+                  child: Focus(
+                    onKeyEvent: isModal
+                        ? (node, event) {
+                            if (event is KeyDownEvent &&
+                                event.logicalKey == LogicalKeyboardKey.escape) {
+                              Navigator.of(context).maybePop();
+                              return KeyEventResult.handled;
+                            }
+                            return KeyEventResult.ignored;
                           }
-                          return KeyEventResult.ignored;
-                        }
-                      : null,
-                  child: TextField(
-                    key: const Key('reflection_composer_input'),
-                    controller: contentController,
-                    autofocus: true,
-                    maxLines: isImagePost || attachedMeme.value != null ? 2 : 3,
-                    decoration: InputDecoration(
-                      hintText: isImagePost
-                          ? 'Add an optional caption, thought, or context for this image...'
-                          : 'Share an unhurried thought, Scripture insight, or relatable reflection...',
-                      hintStyle: const TextStyle(fontSize: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                        : null,
+                    child: TextField(
+                      key: const Key('reflection_composer_input'),
+                      controller: contentController,
+                      autofocus: true,
+                      maxLines: isImagePost || attachedMeme.value != null ? 2 : 3,
+                      decoration: InputDecoration(
+                        hintText: isImagePost
+                            ? 'Add an optional caption, thought, or context for this image...'
+                            : 'Share an unhurried thought, Scripture insight, or relatable reflection...',
+                        hintStyle: const TextStyle(fontSize: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12.0),
+                          borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                        ),
+                        contentPadding: const EdgeInsets.all(12.0),
                       ),
-                      contentPadding: const EdgeInsets.all(12.0),
                     ),
                   ),
                 ),
@@ -608,25 +632,31 @@ class ReflectionComposer extends HookWidget {
                     icon: const Icon(Icons.unfold_less_rounded, size: 14),
                     label: const Text('Collapse', style: TextStyle(fontSize: 11)),
                   ),
-                AsyncActionButton(
-                  key: const Key('publish_reflection_button'),
-                  variant: AsyncButtonVariant.elevated,
-                  busyLabel: 'Publishing',
-                  isBusy: isPublishing.value,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    foregroundColor: isContrast ? Colors.black : Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  ),
-                  onPressed: handlePublish,
-                  icon: Icon(
-                    isImagePost ? Icons.photo_library_outlined : Icons.send_rounded,
-                    size: 14,
-                  ),
-                  child: Text(
-                    isImagePost ? 'Publish Image Post' : 'Publish Reflection',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                Semantics(
+                  identifier: 'publish_reflection_button',
+                  button: true,
+                  label: isImagePost ? 'Publish Image Post' : 'Publish Reflection',
+                  hint: 'Shares this reflection with the fellowship',
+                  child: AsyncActionButton(
+                    key: const Key('publish_reflection_button'),
+                    variant: AsyncButtonVariant.elevated,
+                    busyLabel: 'Publishing',
+                    isBusy: isPublishing.value,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      foregroundColor: isContrast ? Colors.black : Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    ),
+                    onPressed: handlePublish,
+                    icon: Icon(
+                      isImagePost ? Icons.photo_library_outlined : Icons.send_rounded,
+                      size: 14,
+                    ),
+                    child: Text(
+                      isImagePost ? 'Publish Image Post' : 'Publish Reflection',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ],
