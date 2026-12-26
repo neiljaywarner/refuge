@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/feature_votes_repository.dart';
+import '../domain/feedback_and_voting_models.dart';
 import '../domain/vote_tally.dart';
 
 /// Firestore adapter for `feature_votes`. Default production path.
@@ -60,9 +61,12 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
       return memory.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
     }
     final fs = _requireFirestore();
+    VoteTallyResult? committedTally;
+    var documentExisted = false;
     await fs.runTransaction((transaction) async {
       final ref = fs.collection(collectionPath).doc(featureId);
       final snap = await transaction.get(ref);
+      documentExisted = snap.exists;
       final data = snap.data() ?? <String, dynamic>{};
       final votes = (data['votes'] as num?)?.toInt() ?? 0;
       final voterIds =
@@ -73,6 +77,7 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
         uid: voterId,
         wantVoted: wantVoted,
       );
+      committedTally = tally;
       if (!tally.changed) return;
       final voteFields = <String, dynamic>{
         'votes': tally.votes,
@@ -82,14 +87,36 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
       if (snap.exists) {
         transaction.update(ref, voteFields);
       } else {
-        transaction.set(ref, {'id': featureId, ...voteFields});
+        transaction.set(ref, {'id': featureId, ..._catalogFields(featureId), ...voteFields});
       }
     });
-    final persisted = await readVote(featureId);
-    if (persisted == null) {
+    try {
+      final persisted = await readVote(featureId);
+      if (persisted != null) return persisted;
+    } catch (_) {
+      // A confirmed commit must not surface as a failed vote if readback fails.
+    }
+    if (!wantVoted && !documentExisted) {
+      return FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
+    }
+    final tally = committedTally;
+    if (tally == null) {
       throw StateError('feature_votes/$featureId missing after vote');
     }
-    return persisted;
+    return FeatureVoteRecord(
+      featureId: featureId,
+      votes: tally.votes,
+      voterIds: List<String>.unmodifiable(tally.voterIds),
+    );
+  }
+
+  Map<String, dynamic> _catalogFields(String featureId) {
+    for (final item in kDefaultBelongVotableFeatures) {
+      if (item.id == featureId) {
+        return {'title': item.title, 'description': item.description, 'stage': item.stage.name};
+      }
+    }
+    return const {};
   }
 
   FirebaseFirestore _requireFirestore() =>
