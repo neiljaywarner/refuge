@@ -118,11 +118,12 @@ bool _overridesLifecycle(ClassDeclaration node) {
 }
 
 bool _lifecycleBodiesAreSimple(ClassDeclaration node) {
+  final fields = _managedFields(node);
   for (final member in node.body.members) {
     if (member is! MethodDeclaration) continue;
     final name = member.name.lexeme;
-    if (name == 'initState' && !_isSimpleInitState(member)) return false;
-    if (name == 'dispose' && !_isSimpleDispose(member)) return false;
+    if (name == 'initState' && !_isSimpleInitState(member, fields)) return false;
+    if (name == 'dispose' && !_isSimpleDispose(member, fields)) return false;
   }
   return true;
 }
@@ -203,21 +204,21 @@ bool _createsAllowedController(Expression expression) {
   return false;
 }
 
-bool _isSimpleInitState(MethodDeclaration method) {
+bool _isSimpleInitState(MethodDeclaration method, _ManagedFields fields) {
   final body = method.body;
   if (body is EmptyFunctionBody) return true;
   if (body is! BlockFunctionBody) return false;
   for (final statement in body.block.statements) {
-    if (!_isSimpleInitStatement(statement)) return false;
+    if (!_isSimpleInitStatement(statement, fields)) return false;
   }
   return true;
 }
 
-bool _isSimpleInitStatement(Statement statement) {
+bool _isSimpleInitStatement(Statement statement, _ManagedFields fields) {
   if (statement is ExpressionStatement) {
     return _isSuperInit(statement.expression) ||
-        _isAssignment(statement.expression) ||
-        _isControllerListen(statement.expression);
+        _isSimpleAssignment(statement.expression, fields) ||
+        _isControllerListen(statement.expression, fields);
   }
   if (statement is VariableDeclarationStatement) {
     return statement.variables.variables.every((variable) {
@@ -230,20 +231,20 @@ bool _isSimpleInitStatement(Statement statement) {
   return false;
 }
 
-bool _isSimpleDispose(MethodDeclaration method) {
+bool _isSimpleDispose(MethodDeclaration method, _ManagedFields fields) {
   final body = method.body;
   if (body is EmptyFunctionBody) return true;
   if (body is! BlockFunctionBody) return false;
   for (final statement in body.block.statements) {
-    if (!_isSimpleDisposeStatement(statement)) return false;
+    if (!_isSimpleDisposeStatement(statement, fields)) return false;
   }
   return true;
 }
 
-bool _isSimpleDisposeStatement(Statement statement) {
+bool _isSimpleDisposeStatement(Statement statement, _ManagedFields fields) {
   if (statement is! ExpressionStatement) return false;
   return _isSuperDispose(statement.expression) ||
-      _isControllerDisposeOrListen(statement.expression);
+      _isControllerDisposeOrListen(statement.expression, fields);
 }
 
 bool _isSuperInit(Expression expression) {
@@ -260,18 +261,62 @@ bool _isSuperDispose(Expression expression) {
       node.methodName.name == 'dispose';
 }
 
-bool _isAssignment(Expression expression) => _unwrap(expression) is AssignmentExpression;
-
-bool _isControllerListen(Expression expression) {
+bool _isSimpleAssignment(Expression expression, _ManagedFields fields) {
   final node = _unwrap(expression);
-  return node is MethodInvocation && node.methodName.name == 'addListener';
+  if (node is! AssignmentExpression) return false;
+  final name = _receiverName(node.leftHandSide);
+  if (name == null || !fields.managed.contains(name)) return false;
+  return _isSimpleInitializer(node.rightHandSide) || _createsAllowedController(node.rightHandSide);
 }
 
-bool _isControllerDisposeOrListen(Expression expression) {
+bool _isControllerListen(Expression expression, _ManagedFields fields) {
+  final node = _unwrap(expression);
+  if (node is! MethodInvocation || node.methodName.name != 'addListener') return false;
+  final name = _receiverName(node.target);
+  return name != null && fields.controllers.contains(name);
+}
+
+bool _isControllerDisposeOrListen(Expression expression, _ManagedFields fields) {
   final node = _unwrap(expression);
   if (node is! MethodInvocation) return false;
   final name = node.methodName.name;
-  return name == 'dispose' || name == 'removeListener' || name == 'addListener';
+  if (name != 'dispose' && name != 'removeListener' && name != 'addListener') return false;
+  final receiver = _receiverName(node.target);
+  return receiver != null && fields.controllers.contains(receiver);
+}
+
+String? _receiverName(Expression? expression) {
+  if (expression == null) return null;
+  final node = _unwrap(expression);
+  if (node is SimpleIdentifier) return node.name;
+  if (node is PrefixedIdentifier && node.prefix.name == 'this') return node.identifier.name;
+  if (node is PropertyAccess && node.target is ThisExpression) return node.propertyName.name;
+  return null;
+}
+
+_ManagedFields _managedFields(ClassDeclaration node) {
+  final managed = <String>{};
+  final controllers = <String>{};
+  for (final member in node.body.members) {
+    if (member is! FieldDeclaration || member.isStatic) continue;
+    for (final variable in member.fields.variables) {
+      final kind = _fieldKind(member.fields.type, variable);
+      if (kind != _FieldKind.managed) continue;
+      managed.add(variable.name.lexeme);
+      final typeName = _typeName(member.fields.type);
+      if (typeName != null && _controllerTypes.contains(typeName)) {
+        controllers.add(variable.name.lexeme);
+      } else if (variable.initializer != null && _createsAllowedController(variable.initializer!)) {
+        controllers.add(variable.name.lexeme);
+      }
+    }
+  }
+  return _ManagedFields(managed, controllers);
+}
+
+class _ManagedFields(this.managed, this.controllers) {
+  final Set<String> managed;
+  final Set<String> controllers;
 }
 
 Expression _unwrap(Expression expression) {

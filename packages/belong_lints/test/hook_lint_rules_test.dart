@@ -95,6 +95,75 @@ class PlainWidget {
 ''');
       expect(unconditionalHookViolations(unit), isEmpty);
     });
+
+    test('flags custom hooks, ??= , null-aware args, and loop conditions', () {
+      final unit = _parse('''
+class HookWidget {}
+class Widget {}
+class BuildContext {}
+class ScrollController {
+  void jumpTo(double value) {}
+}
+
+int useCounter() => useState(0).value;
+
+class EdgeHooks extends HookWidget {
+  Widget build(BuildContext context, bool ready, int n, Object? supplied) {
+    var state = supplied;
+    state ??= useState(0);
+    ScrollController? controller;
+    controller?.jumpTo(useState(0.0).value);
+    var i = 0;
+    while (useState(true).value && i++ < n) {}
+    do {} while (useMemoized(() => false));
+    if (ready) useCounter();
+    return Widget();
+  }
+}
+''');
+      final names = unconditionalHookViolations(unit).map((node) => node.methodName.name).toSet();
+      expect(names, containsAll(['useState', 'useMemoized', 'useCounter']));
+    });
+
+    test('allows a hook after a caught throw and ignores non-hook helpers', () {
+      final unit = _parse('''
+class HookWidget {}
+class Widget {}
+class BuildContext {}
+
+bool useLargeFontHomeLayout(double textScale) => textScale > 1.3;
+
+class CaughtThrow extends HookWidget {
+  Widget build(BuildContext context) {
+    try {
+      throw FormatException();
+    } on FormatException {}
+    useState(0);
+    final largeFont = useLargeFontHomeLayout(1.4);
+    return Widget();
+  }
+}
+''');
+      expect(unconditionalHookViolations(unit), isEmpty);
+    });
+
+    test('flags conditional hooks in StatefulHookWidget State.build', () {
+      final unit = _parse('''
+class StatefulHookWidget {}
+class State<T> {}
+class Widget {}
+class BuildContext {}
+
+class Example extends StatefulHookWidget {}
+class _ExampleState extends State<Example> {
+  Widget build(BuildContext context, bool ready) {
+    if (ready) useState(0);
+    return Widget();
+  }
+}
+''');
+      expect(unconditionalHookViolations(unit), hasLength(1));
+    });
   });
 
   group('prefer_hook_widget', () {
@@ -209,6 +278,38 @@ class _FrameState extends State<Frame> {
 class WidgetsBinding {
   static final instance = WidgetsBinding();
   void addPostFrameCallback(void Function(Object?) callback) {}
+}
+''');
+      expect(preferHookWidgetClasses(unit), isEmpty);
+    });
+
+    test('exempts State that registers this or assigns a service result', () {
+      final unit = _parse('''
+class StatefulWidget {}
+class State<T> {}
+class Widget {}
+class BuildContext {}
+class Registry {
+  void addListener(Object listener) {}
+  void removeListener(Object listener) {}
+}
+class Service {
+  bool register(Object state) => true;
+}
+
+class Bound extends StatefulWidget {}
+class _BoundState extends State<Bound> {
+  bool ready = false;
+  void initState() {
+    super.initState();
+    ready = Service().register(this);
+    Registry().addListener(this);
+  }
+  void dispose() {
+    Registry().removeListener(this);
+    super.dispose();
+  }
+  Widget build(BuildContext context) => Widget();
 }
 ''');
       expect(preferHookWidgetClasses(unit), isEmpty);

@@ -1,8 +1,15 @@
+import 'dart:io';
+
+import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/element.dart';
 
 /// Superclass names that call hooks from `build`.
 const hookBuildTypeNames = {'HookWidget', 'HookConsumerWidget', 'HookState', 'HookConsumerState'};
+
+/// Widget types whose `State.build` may call hooks.
+const hookStatefulWidgetTypeNames = {'StatefulHookWidget', 'StatefulHookConsumerWidget'};
 
 /// Superclass names that own a [State] object for a stateful widget.
 const stateTypeNames = {'State', 'ConsumerState'};
@@ -12,6 +19,8 @@ const statefulWidgetTypeNames = {
   'StatefulWidget',
   'ConsumerStatefulWidget',
   'HookConsumerStatefulWidget',
+  'StatefulHookWidget',
+  'StatefulHookConsumerWidget',
 };
 
 final _hookName = RegExp(r'^use[A-Z][A-Za-z0-9]*$');
@@ -34,10 +43,36 @@ String classHeritageSource(ClassDeclaration node) {
   return parts.join(' ');
 }
 
-/// `true` when [node] extends a hook widget or hook state.
+/// `true` when [node] extends a hook widget or hook state, or is a `State`
+/// whose widget type is a hook-enabled stateful widget.
 bool isHookBuildClass(ClassDeclaration node) {
   final heritage = classHeritageSource(node);
-  return hookBuildTypeNames.any(heritage.contains);
+  if (hookBuildTypeNames.any(heritage.contains)) return true;
+  if (!isStateClass(node)) return false;
+  final widgetName = _stateWidgetTypeName(node);
+  if (widgetName == null) return false;
+  final widget = _classNamed(node, widgetName);
+  if (widget == null) return false;
+  return hookStatefulWidgetTypeNames.any(classHeritageSource(widget).contains);
+}
+
+String? _stateWidgetTypeName(ClassDeclaration node) {
+  final args = node.extendsClause?.superclass.typeArguments?.arguments;
+  if (args == null || args.isEmpty) return null;
+  final first = args.first;
+  if (first is NamedType) return first.name.lexeme;
+  return null;
+}
+
+ClassDeclaration? _classNamed(AstNode node, String name) {
+  final unit = node.thisOrAncestorOfType<CompilationUnit>();
+  if (unit == null) return null;
+  for (final declaration in unit.declarations) {
+    if (declaration is ClassDeclaration && declaration.namePart.typeName.lexeme == name) {
+      return declaration;
+    }
+  }
+  return null;
 }
 
 /// `true` when [node] is a `State` / `ConsumerState` subclass.
@@ -94,12 +129,23 @@ MethodInvocation? asHookInvocation(AstNode node) {
 }
 
 bool _isNonHookHelper(MethodInvocation node) {
+  if (_hasLocalDeclaration(node)) return _locallyDeclaredNonHook(node);
   final element = node.methodName.element;
-  if (element != null) {
-    final uri = element.library?.uri.toString() ?? '';
-    return !uri.contains('flutter_hooks');
+  if (element == null) return false;
+  final uri = element.library?.uri.toString() ?? '';
+  if (uri.contains('flutter_hooks')) return false;
+  return !_resolvedFunctionCallsHook(element, node.methodName.name);
+}
+
+bool _hasLocalDeclaration(MethodInvocation node) {
+  final unit = node.thisOrAncestorOfType<CompilationUnit>();
+  if (unit == null) return false;
+  for (final declaration in unit.declarations) {
+    if (declaration is FunctionDeclaration && declaration.name.lexeme == node.methodName.name) {
+      return true;
+    }
   }
-  return _locallyDeclaredNonHook(node);
+  return false;
 }
 
 bool _locallyDeclaredNonHook(MethodInvocation node) {
@@ -111,6 +157,28 @@ bool _locallyDeclaredNonHook(MethodInvocation node) {
     return !_functionBodyCallsHook(declaration.functionExpression.body);
   }
   return false;
+}
+
+bool _resolvedFunctionCallsHook(Element element, String name) {
+  final library = element.library;
+  if (library == null) return true;
+  for (final fragment in library.fragments) {
+    final path = fragment.source.fullName;
+    if (path.isEmpty) continue;
+    final file = File(path);
+    if (!file.existsSync()) continue;
+    try {
+      final unit = parseString(content: file.readAsStringSync()).unit;
+      for (final declaration in unit.declarations) {
+        if (declaration is! FunctionDeclaration) continue;
+        if (declaration.name.lexeme != name) continue;
+        return _functionBodyCallsHook(declaration.functionExpression.body);
+      }
+    } on FileSystemException {
+      return true;
+    }
+  }
+  return true;
 }
 
 bool _functionBodyCallsHook(FunctionBody body) {

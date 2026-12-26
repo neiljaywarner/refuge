@@ -29,7 +29,9 @@ fi
 
 report=$(mktemp)
 printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 dart analyze > "$report" || true
-if grep -E "${rules}|dispose_controllers" "$report"; then
+# Match the diagnostic code at the end of an analyzer line, not filenames in
+# progress output such as "Analyzing prefer_hook_widget.dart...".
+if grep -E " - (${rules}|dispose_controllers)$" "$report"; then
   echo "Belong lint failed. Fix the diagnostics above."
   rm -f "$report"
   exit 1

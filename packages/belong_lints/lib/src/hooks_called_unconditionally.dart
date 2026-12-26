@@ -129,6 +129,16 @@ class _ConditionalHookFinder extends RecursiveAstVisitor<void> {
   }
 
   @override
+  void visitAssignmentExpression(AssignmentExpression node) {
+    node.leftHandSide.accept(this);
+    if (node.operator.lexeme == '??=') {
+      _insideConditional(() => node.rightHandSide.accept(this));
+      return;
+    }
+    node.rightHandSide.accept(this);
+  }
+
+  @override
   void visitForStatement(ForStatement node) {
     _insideConditional(() {
       node.forLoopParts.accept(this);
@@ -138,14 +148,18 @@ class _ConditionalHookFinder extends RecursiveAstVisitor<void> {
 
   @override
   void visitWhileStatement(WhileStatement node) {
-    node.condition.accept(this);
-    _insideConditional(() => node.body.accept(this));
+    _insideConditional(() {
+      node.condition.accept(this);
+      node.body.accept(this);
+    });
   }
 
   @override
   void visitDoStatement(DoStatement node) {
-    _insideConditional(() => node.body.accept(this));
-    node.condition.accept(this);
+    _insideConditional(() {
+      node.body.accept(this);
+      node.condition.accept(this);
+    });
   }
 
   @override
@@ -190,7 +204,49 @@ class _ConditionalHookFinder extends RecursiveAstVisitor<void> {
   void visitMethodInvocation(MethodInvocation node) {
     final hook = asHookInvocation(node);
     if (hook != null && _conditional) found.add(hook);
-    super.visitMethodInvocation(node);
+    node.target?.accept(this);
+    node.typeArguments?.accept(this);
+    if (node.isNullAware) {
+      _insideConditional(() => node.argumentList.accept(this));
+      return;
+    }
+    node.argumentList.accept(this);
+  }
+
+  @override
+  void visitPropertyAccess(PropertyAccess node) {
+    node.target?.accept(this);
+    if (node.isNullAware) {
+      _insideConditional(() => node.propertyName.accept(this));
+      return;
+    }
+    node.propertyName.accept(this);
+  }
+
+  @override
+  void visitIndexExpression(IndexExpression node) {
+    node.target?.accept(this);
+    if (node.isNullAware) {
+      _insideConditional(() => node.index.accept(this));
+      return;
+    }
+    node.index.accept(this);
+  }
+
+  @override
+  void visitCascadeExpression(CascadeExpression node) {
+    node.target.accept(this);
+    if (node.isNullAware) {
+      _insideConditional(() {
+        for (final section in node.cascadeSections) {
+          section.accept(this);
+        }
+      });
+      return;
+    }
+    for (final section in node.cascadeSections) {
+      section.accept(this);
+    }
   }
 
   void _insideConditional(void Function() visit) {
@@ -208,6 +264,7 @@ bool _statementMayAbort(Statement statement) {
 
 class _AbortFinder extends RecursiveAstVisitor<void> {
   var found = false;
+  var _caughtThrowDepth = 0;
 
   @override
   void visitFunctionExpression(FunctionExpression node) {}
@@ -219,6 +276,18 @@ class _AbortFinder extends RecursiveAstVisitor<void> {
 
   @override
   void visitThrowExpression(ThrowExpression node) {
-    found = true;
+    if (_caughtThrowDepth == 0) found = true;
+  }
+
+  @override
+  void visitTryStatement(TryStatement node) {
+    final catches = node.catchClauses.isNotEmpty;
+    if (catches) _caughtThrowDepth++;
+    node.body.accept(this);
+    if (catches) _caughtThrowDepth--;
+    for (final clause in node.catchClauses) {
+      clause.accept(this);
+    }
+    node.finallyBlock?.accept(this);
   }
 }

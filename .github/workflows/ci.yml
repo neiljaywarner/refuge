@@ -91,7 +91,8 @@ jobs:
           print("|".join(sorted(set(re.findall(r"LintCode\(\s*'([a-z0-9_]+)'", text)))))
           PY
           )
-          if grep -E "${rules}|dispose_controllers" analyze.txt; then
+          # Match the diagnostic code, not a filename that happens to contain it.
+          if grep -E " - (${rules}|dispose_controllers)$" analyze.txt; then
             echo "A Belong lint rule failed."
             exit 1
           fi
