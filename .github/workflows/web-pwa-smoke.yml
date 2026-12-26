@@ -1,0 +1,62 @@
+# Non-blocking read-only web/PWA smoke for Belong V1 (#1166).
+# Builds Flutter web locally and serves it on 127.0.0.1. Never targets
+# production hosting and never signs in, registers, or posts.
+
+name: Web PWA smoke
+
+on:
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'web/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'tool/run_web_pwa_smoke.sh'
+      - 'tool/web_pwa_smoke/**'
+      - '.github/workflows/web-pwa-smoke.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: web-pwa-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-pwa-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Resolve packages
+        run: flutter pub get
+
+      - name: Host guard self-test
+        run: bash tool/run_web_pwa_smoke.sh --self-test
+
+      - name: Install Playwright Chromium
+        working-directory: tool/web_pwa_smoke
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Read-only local web/PWA smoke
+        run: bash tool/run_web_pwa_smoke.sh --artifact-dir scratch/web-pwa-smoke
+
+      - name: Upload smoke screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-pwa-smoke
+          path: scratch/web-pwa-smoke/
+          if-no-files-found: ignore

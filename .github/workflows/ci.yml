@@ -24,6 +24,9 @@ jobs:
       - name: Feedback forward function tests
         run: node --test appwrite/functions/feedback-forward/test/format.test.js appwrite/functions/feedback-forward/test/handle.test.js
 
+      - name: Web PWA smoke host guard
+        run: node --test tool/web_pwa_smoke/host_guard.test.mjs
+
       # functions/ holds the direct-message email handler and the Stream
       # token handlers. This step does not deploy either one.
       - name: Cloud Functions unit tests
