@@ -33,8 +33,7 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
   Future<List<FeatureVoteRecord>> listVotes() async {
     final memory = _memory;
     if (memory != null) return memory.listVotes();
-    final fs = _firestore;
-    if (fs == null) return const [];
+    final fs = _requireFirestore();
     final snapshot = await fs.collection(collectionPath).get();
     return [for (final doc in snapshot.docs) _recordFromDoc(doc.id, doc.data())];
   }
@@ -43,8 +42,7 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
   Future<FeatureVoteRecord?> readVote(String featureId) async {
     final memory = _memory;
     if (memory != null) return memory.readVote(featureId);
-    final fs = _firestore;
-    if (fs == null) return null;
+    final fs = _requireFirestore();
     final snap = await fs.collection(collectionPath).doc(featureId).get();
     final data = snap.data();
     if (!snap.exists || data == null) return null;
@@ -61,11 +59,8 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
     if (memory != null) {
       return memory.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
     }
-    final fs = _firestore;
-    if (fs == null) {
-      throw StateError('Firestore is unavailable for feature_votes');
-    }
-    return fs.runTransaction((transaction) async {
+    final fs = _requireFirestore();
+    await fs.runTransaction((transaction) async {
       final ref = fs.collection(collectionPath).doc(featureId);
       final snap = await transaction.get(ref);
       final data = snap.data() ?? <String, dynamic>{};
@@ -78,15 +73,7 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
         uid: voterId,
         wantVoted: wantVoted,
       );
-      final next = FeatureVoteRecord(
-        featureId: featureId,
-        votes: tally.votes,
-        voterIds: List<String>.unmodifiable(tally.voterIds),
-        updatedAt: DateTime.now().toUtc(),
-      );
-      if (!tally.changed) {
-        return _recordFromDoc(featureId, data);
-      }
+      if (!tally.changed) return;
       final voteFields = <String, dynamic>{
         'votes': tally.votes,
         'voterIds': tally.voterIds,
@@ -97,9 +84,16 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
       } else {
         transaction.set(ref, {'id': featureId, ...voteFields});
       }
-      return next;
     });
+    final persisted = await readVote(featureId);
+    if (persisted == null) {
+      throw StateError('feature_votes/$featureId missing after vote');
+    }
+    return persisted;
   }
+
+  FirebaseFirestore _requireFirestore() =>
+      _firestore ?? (throw StateError('Firestore is unavailable for feature_votes'));
 
   @override
   Future<FeatureVotesChecksum> aggregateChecksum() async => checksumFeatureVotes(await listVotes());

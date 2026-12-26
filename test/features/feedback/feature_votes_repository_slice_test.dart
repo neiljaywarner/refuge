@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/firestore_feature_votes_repository.dart';
@@ -199,5 +200,24 @@ void main() {
         isA<PowerSyncFeatureVotesRepository>(),
       );
     });
+
+    test('production flavor keeps the Firestore adapter', () {
+      final container = ProviderContainer(
+        overrides: [appFlavorProvider.overrideWithValue(AppFlavor.prod)],
+      );
+      addTearDown(container.dispose);
+      expect(container.read(backendModeProvider), BackendMode.firestore);
+      expect(
+        container.read(featureVotesRepositoryProvider),
+        isA<FirestoreFeatureVotesRepository>(),
+      );
+    });
+  });
+
+  test('unavailable Firestore is not reported as an empty vote set', () async {
+    final repo = FirestoreFeatureVotesRepository();
+    await expectLater(repo.listVotes(), throwsStateError);
+    await expectLater(repo.readVote('planned-native-store-apps'), throwsStateError);
+    await expectLater(repo.aggregateChecksum(), throwsStateError);
   });
 }

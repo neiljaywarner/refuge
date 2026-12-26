@@ -13,9 +13,6 @@ const String kFeatureVotesBackendDefine = String.fromEnvironment(
   defaultValue: 'firestore',
 );
 
-/// Compile-time flavor. Production never leaves Firestore in this slice.
-const String _kFlavorDefine = String.fromEnvironment('FLAVOR', defaultValue: 'dev');
-
 /// Resolves the feature-votes backend. [isProduction] locks Firestore.
 BackendMode resolveFeatureVotesBackendMode({required String define, required bool isProduction}) {
   if (isProduction) return .firestore;
@@ -25,8 +22,6 @@ BackendMode resolveFeatureVotesBackendMode({required String define, required boo
   };
 }
 
-/// Active feature-votes backend for this build.
-BackendMode get configuredFeatureVotesBackendMode => resolveFeatureVotesBackendMode(
-  define: kFeatureVotesBackendDefine,
-  isProduction: _kFlavorDefine.trim().toLowerCase() == 'prod',
-);
+/// Compile-time default used when no flavor override is available.
+BackendMode get configuredFeatureVotesBackendMode =>
+    resolveFeatureVotesBackendMode(define: kFeatureVotesBackendDefine, isProduction: false);
