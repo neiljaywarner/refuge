@@ -90,8 +90,14 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
         transaction.set(ref, {'id': featureId, ..._catalogFields(featureId), ...voteFields});
       }
     });
-    // Return the committed tally immediately so a stalled readback cannot hold
-    // the per-feature write queue after the transaction has already committed.
+    // Prefer the persisted record so callers see lastVotedAt. A failed readback
+    // still returns the committed tally so the write is not reported as lost.
+    try {
+      final persisted = await readVote(featureId);
+      if (persisted != null) return persisted;
+    } catch (_) {
+      // A confirmed commit must not surface as a failed vote if readback fails.
+    }
     if (!wantVoted && !documentExisted) {
       return FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
     }
