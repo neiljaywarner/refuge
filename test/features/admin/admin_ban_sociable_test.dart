@@ -100,11 +100,17 @@ void main() {
     expect($(const Key('account_paused_lockout')), findsOneWidget);
     expect($("This account can't sign in."), findsOneWidget);
     expect($('A quiet note from the feed'), findsNothing);
-    expect(await postRepo.getPosts(spaceKey: 'prayer'), isEmpty);
+    expect(
+      (await postRepo.getPosts(spaceKey: 'prayer')).where((post) => post.id == 'post-caleb'),
+      isEmpty,
+    );
 
     await $(const Key('try_post_button')).tap();
     await $.pumpAndSettle();
-    expect(await postRepo.getPosts(spaceKey: 'prayer'), isEmpty);
+    expect(
+      (await postRepo.getPosts(spaceKey: 'prayer')).where((post) => post.id == 'post-caleb'),
+      isEmpty,
+    );
   });
 
   patrolWidgetTest('Scenario: A ban is not undone from the app', ($) async {
@@ -173,7 +179,10 @@ void main() {
     expect($('A quiet note from the feed'), findsNothing);
     await $(const Key('try_post_button')).tap();
     await $.pumpAndSettle();
-    expect(await postRepo.getPosts(spaceKey: 'prayer'), isEmpty);
+    expect(
+      (await postRepo.getPosts(spaceKey: 'prayer')).where((post) => post.id == 'post-caleb'),
+      isEmpty,
+    );
   });
 }
 

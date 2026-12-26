@@ -17,7 +17,7 @@ CodeRabbit already catches most line-level WTFs before merge. Red's standing lan
 | 3. Native E2E | [Patrol](https://patrol.leancode.co/) | Permissions, notifications, system dialogs; hot restart while authoring (`patrol develop` resets Dart state, unlike hot reload); line coverage. Official `patrol-migrate-from-maestro` skill graduates Maestro flows to Dart. | `patrol develop --target <test_file>`, `patrol test --coverage` |
 | 4. Black-box flows | [Maestro](https://docs.maestro.dev/) | Human-readable English YAML flows, exploration and smoke tests via Maestro's MCP server; multi-app flows Patrol can't reach | `maestro test <flow_file_or_dir>` |
 
-Workflow: write the `.feature` file → reuse existing steps → generate (never edit generated `*_test.dart`) when tooling lands. For pass/fail today, use `flutter test path/to/file_test.dart` for widget/BDD tests and files that use `patrolWidgetTest` from `patrol_finders`; native `patrolTest` integration files require `patrol test`—`flutter test` on those only runs discovery, not the body (see [Patrol UI Tests](Patrol-UI-Tests)). Or run the set listed in `tool/ci_widget_test_manifest.txt` (what CI runs). A full-repo `flutter test` compiles but currently has **36 known failing cases** (see `.github/workflows/ci.yml`); treat it as diagnostics only, not the merge signal. Promote a whole feature file to Patrol only when it needs a real device or native UI; never mix Patrol and widget features in one file. Device runs (Patrol, Maestro) happen on a Mac or phone; the shared box has no emulator.
+Workflow: write the `.feature` file → reuse existing steps → generate (never edit generated `*_test.dart`) when tooling lands. For pass/fail today, use `flutter test path/to/file_test.dart` for widget/BDD tests and files that use `patrolWidgetTest` from `patrol_finders`; native `patrolTest` integration files require `patrol test`—`flutter test` on those only runs discovery, not the body (see [Patrol UI Tests](Patrol-UI-Tests)). Or run the set listed in `tool/ci_widget_test_manifest.txt` (what CI runs). After #1165 that manifest covers every `test/**/*_test.dart` file, or a documented quarantine entry. Device Patrol and Maestro stay outside it. Promote a whole feature file to Patrol only when it needs a real device or native UI; never mix Patrol and widget features in one file. Device runs (Patrol, Maestro) happen on a Mac or phone; the shared box has no emulator.
 
 See also: [Patrol UI Tests](Patrol-UI-Tests) · [Maestro UI Tests](Maestro-UI-Tests) · [Test Cases](Test-Cases) · [CI/CD FAQ](CI-CD-FAQ)
 
@@ -25,7 +25,7 @@ See also: [Patrol UI Tests](Patrol-UI-Tests) · [Maestro UI Tests](Maestro-UI-Te
 
 - **Brand isolation:** `BRAND` unset MUST stay Belong; Bema-only copy and flows are gated and tested both ways.
 - **Fail closed:** `-placeholder` tenant IDs return 503, never fail open.
-- **CI manifest:** every widget/BDD test file must have an **uncommented** path line in `tool/ci_widget_test_manifest.txt` or CI won't run it—CI strips comment lines, so a name that appears only in the commented-out excluded section (for example `test/bdd_features_test.dart` around line 10) does not count. An automated completeness check is planned (roadmap); until then, verify the manifest by hand when you add or move tests.
+- **CI manifest:** every widget/BDD test file must have an **uncommented** path line in `tool/ci_widget_test_manifest.txt` or CI won't run it. CI strips comment lines, so a name that appears only in a comment does not count. A file that still fails belongs in `tool/ci_widget_test_quarantine.txt` with an issue number and a reason. `dart run tool/check_ci_test_manifest.dart` fails when a `test/**/*_test.dart` file is in neither list.
 - **Privacy scan:** `dart run tool/refuge_cli.dart privacy-scan`. Zero secrets, PII, or private partner details in public repos.
 - **CodeRabbit catch → permanent guardrail:** every real bug class CodeRabbit catches becomes a regression test, lint/check, or reusable pattern. Seeds: unanchored regex (#1105), Firebase Hosting pre-rewrite header ordering (#1107), client-side revision counters (#1080).
 
@@ -35,7 +35,7 @@ See also: [Patrol UI Tests](Patrol-UI-Tests) · [Maestro UI Tests](Maestro-UI-Te
 - Install Maestro CLI + MCP on the box/Mac (box MCP currently fails with `spawn /usr/local/bin/maestro ENOENT`).
 - ~~Fix the failing `bema_weekly_study_test`~~ **Done** ([#1108](https://github.com/neiljaywarner/refuge/pull/1108), squash-merged).
 - Align `refuge` with the `refuge_bdd_steps` shared-steps pattern from `refuge-demo#149`.
-- Audit `tool/ci_widget_test_manifest.txt` and add a completeness check.
+- ~~Audit `tool/ci_widget_test_manifest.txt` and add a completeness check.~~ Tracked in [#1165](https://github.com/neiljaywarner/refuge/issues/1165).
 
 **Phase 2 (Weeks 2–3): Core BDD + Patrol flows**
 - Highest-risk Belong and Bema journeys: auth/error states, weekly study, threaded discussion, call lobby, brand isolation.

@@ -10,7 +10,7 @@ void main() {
   });
 
   testWidgets('theme, about, and composer labels are exposed for automation', (tester) async {
-    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.physicalSize = const Size(430, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -24,8 +24,8 @@ void main() {
       expect(find.byTooltip('About Belong'), findsOneWidget);
       expect(find.bySemanticsIdentifier('about_belong_info_button'), findsOneWidget);
       expect(find.bySemanticsIdentifier('reflection_composer'), findsOneWidget);
-      expect(find.text('This space · Prayer Sanctuary'), findsOneWidget);
-      expect(find.text('All Spaces'), findsOneWidget);
+      expect(find.text('Prayer Sanctuary'), findsWidgets);
+      expect(find.byKey(const Key('subnav_spaces_tab')), findsOneWidget);
       expect(find.bySemanticsLabel('Active sensory theme Sage'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Sensory Themes'));

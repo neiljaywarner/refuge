@@ -12,7 +12,7 @@ void main() {
     });
 
     Future<void> pumpRefuge(PatrolTester $) async {
-      $.tester.view.physicalSize = const Size(1200, 1600);
+      $.tester.view.physicalSize = const Size(430, 1600);
       $.tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         $.tester.view.resetPhysicalSize();
@@ -60,17 +60,22 @@ void main() {
     patrolWidgetTest('Scenario: Filtering reflections by mindful intent tags', ($) async {
       await pumpRefuge($);
 
-      // When I select the '[Comfort Only]' intent filter chip
-      final comfortFilter = $(find.widgetWithText(ChoiceChip, '[Comfort Only]'));
-      await comfortFilter.first.tap();
+      // When I select the '[Comfort Only]' intent filter
+      await $(const Key('tone_filter_popup_button')).tap();
+      await $.pumpAndSettle();
+      await $(const Key('tone_filter_chip_comfort_only')).tap();
+      await $.pumpAndSettle();
 
       // Then I should see reflections from 'Elena R. (Colorado)'
       expect($('Elena R. (Colorado)'), findsOneWidget);
       // And I should not see reflections from 'David M. (UK)'
       expect($('David M. (UK)'), findsNothing);
 
-      // When I select the 'All' intent filter chip
-      await $(find.widgetWithText(ChoiceChip, 'All')).tap();
+      // When I select the 'All' intent filter
+      await $(const Key('tone_filter_popup_button')).tap();
+      await $.pumpAndSettle();
+      await $(const Key('tone_filter_chip_all')).tap();
+      await $.pumpAndSettle();
 
       // Then I should see reflections from both
       expect($('David M. (UK)'), findsOneWidget);
@@ -86,7 +91,7 @@ void main() {
     });
 
     Future<void> pumpRefuge(PatrolTester $) async {
-      $.tester.view.physicalSize = const Size(1200, 1600);
+      $.tester.view.physicalSize = const Size(430, 1600);
       $.tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         $.tester.view.resetPhysicalSize();
@@ -145,7 +150,7 @@ void main() {
     });
 
     Future<void> pumpRefuge(PatrolTester $) async {
-      $.tester.view.physicalSize = const Size(1200, 1600);
+      $.tester.view.physicalSize = const Size(430, 1600);
       $.tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         $.tester.view.resetPhysicalSize();
@@ -163,6 +168,7 @@ void main() {
 
       // When I tap '6 Praying'
       await prayButton.tap();
+      await $.pumpAndSettle();
 
       // Then counter should increment to '7 Praying'
       expect($('7 Praying'), findsOneWidget);
@@ -177,10 +183,13 @@ void main() {
       const testReflection = 'Finding rest in Scripture and quiet stillness today.';
 
       // When I type into reflection composer
-      await $(TextField).enterText(testReflection);
+      await $(const Key('reflection_composer_input')).tap();
+      await $.pumpAndSettle();
+      await $(const Key('reflection_composer_input')).enterText(testReflection);
 
       // And tap 'Publish Reflection'
       await $('Publish Reflection').tap();
+      await $.pumpAndSettle();
 
       // Then reflection appears in the feed
       expect($(testReflection), findsOneWidget);
@@ -205,7 +214,7 @@ void main() {
     patrolWidgetTest('Scenario: Server-side Quiet Digest banner renders peaceful aggregates', (
       $,
     ) async {
-      $.tester.view.physicalSize = const Size(1200, 1600);
+      $.tester.view.physicalSize = const Size(430, 1600);
       $.tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         $.tester.view.resetPhysicalSize();

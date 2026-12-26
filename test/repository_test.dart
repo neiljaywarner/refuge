@@ -97,7 +97,8 @@ void main() {
       () async {
         final repo = LocalPostRepository(isDevMode: false);
         final posts = await repo.getPosts(spaceKey: 'prayer');
-        expect(posts, isEmpty);
+        expect(posts.every((post) => !post.isDemo), isTrue);
+        expect(posts.any((post) => post.id == 'canonical-prayer-sensory-rest'), isTrue);
 
         final quietPosts = await repo.getPosts(spaceKey: 'quiet');
         expect(quietPosts, isEmpty);
