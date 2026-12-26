@@ -147,6 +147,78 @@ class CaughtThrow extends HookWidget {
       expect(unconditionalHookViolations(unit), isEmpty);
     });
 
+    test('allows unconditional hooks in HookBuilder and HookConsumer builders', () {
+      final unit = _parse('''
+class HookWidget {}
+class Widget {}
+class BuildContext {}
+class HookBuilder {
+  HookBuilder({required Widget Function(BuildContext) builder});
+}
+class HookConsumer {
+  HookConsumer({required Widget Function(BuildContext) builder});
+}
+
+class ParentHooks extends HookWidget {
+  Widget build(BuildContext context) {
+    final count = useState(0);
+    return HookBuilder(
+      builder: (context) {
+        final inner = useState(count.value);
+        return Widget();
+      },
+    );
+  }
+}
+
+class ConsumerParent extends HookWidget {
+  Widget build(BuildContext context) {
+    return HookConsumer(
+      builder: (context) {
+        useEffect(() {}, const []);
+        return Widget();
+      },
+    );
+  }
+}
+''');
+      expect(unconditionalHookViolations(unit), isEmpty);
+    });
+
+    test('flags conditional hooks inside a HookBuilder builder', () {
+      final unit = _parse('''
+class HookWidget {}
+class Widget {}
+class BuildContext {}
+class HookBuilder {
+  HookBuilder({required Widget Function(BuildContext) builder});
+}
+
+class ParentHooks extends HookWidget {
+  Widget build(BuildContext context, bool ready) {
+    return HookBuilder(
+      builder: (context) {
+        if (ready) useState(0);
+        return Widget();
+      },
+    );
+  }
+}
+
+class StillNested extends HookWidget {
+  Widget build(BuildContext context) {
+    void nested() {
+      useState(1);
+    }
+    nested();
+    return Widget();
+  }
+}
+''');
+      final hits = unconditionalHookViolations(unit);
+      expect(hits.map((node) => node.methodName.name), ['useState', 'useState']);
+    });
+
     test('flags conditional hooks in StatefulHookWidget State.build', () {
       final unit = _parse('''
 class StatefulHookWidget {}

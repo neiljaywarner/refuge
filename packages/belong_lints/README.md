@@ -7,7 +7,7 @@ Analyzer plugin for Belong-specific rules:
 - `prefer_use_focus_node` — `FocusNode()` in hook widgets or `State`
 - `prefer_use_scroll_controller` — `ScrollController()` in hook widgets or `State`
 - `prefer_use_page_controller` — `PageController()` in hook widgets or `State`
-- `hooks_called_unconditionally` — `use*` hooks in branches, loops, `switch`, `try`/`catch`, closures, or after `return`
+- `hooks_called_unconditionally` — `use*` hooks in branches, loops, `switch`, `try`/`catch`, closures, or after `return`. `HookBuilder.builder` and `HookConsumer.builder` are separate hook scopes.
 - `prefer_hook_widget` — `State` classes that only hold simple fields or the common controllers
 - `avoid_untyped_json_decode_cast` — `jsonDecode(...) as Map` / `as List`
 - `avoid_linear_text_scaler_from_scale_one` — `TextScaler.linear(...scale(1)...)`

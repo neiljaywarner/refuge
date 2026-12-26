@@ -12,6 +12,7 @@ import 'hook_widgets.dart';
 /// flutter_hooks stores hook state by call order. A hook inside `if`, a loop,
 /// `switch`, `try`/`catch`, a ternary, a nested closure, or after an early
 /// `return` can skip a slot and attach the next hook to the wrong state.
+/// `HookBuilder.builder` and `HookConsumer.builder` are separate hook scopes.
 class HooksCalledUnconditionally({
   super.name = 'hooks_called_unconditionally',
   super.description = 'Flags use* hooks that are not called unconditionally at the top of build.',
@@ -201,16 +202,52 @@ class _ConditionalHookFinder extends RecursiveAstVisitor<void> {
   }
 
   @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    if (_visitHookBuilder(node, node.argumentList)) return;
+    super.visitInstanceCreationExpression(node);
+  }
+
+  @override
   void visitMethodInvocation(MethodInvocation node) {
     final hook = asHookInvocation(node);
     if (hook != null && _conditional) found.add(hook);
     node.target?.accept(this);
     node.typeArguments?.accept(this);
+    if (_visitHookBuilder(node, node.argumentList)) return;
     if (node.isNullAware) {
       _insideConditional(() => node.argumentList.accept(this));
       return;
     }
     node.argumentList.accept(this);
+  }
+
+  /// Visits a hook-builder callback as its own `build` scope.
+  ///
+  /// Returns `true` when [node] is a recognized hook builder.
+  bool _visitHookBuilder(AstNode node, ArgumentList arguments) {
+    final callback = hookBuilderCallback(node);
+    if (callback == null) return false;
+    for (final argument in arguments.arguments) {
+      if (argument is NamedArgument && argument.name.lexeme == 'builder') {
+        continue;
+      }
+      argument.accept(this);
+    }
+    _analyzeHookScope(callback.body);
+    return true;
+  }
+
+  void _analyzeHookScope(FunctionBody body) {
+    final previousConditionalDepth = _conditionalDepth;
+    final previousClosureDepth = _closureDepth;
+    final previousAfterReturn = _afterReturn;
+    _conditionalDepth = 0;
+    _closureDepth = 0;
+    _afterReturn = false;
+    body.accept(this);
+    _conditionalDepth = previousConditionalDepth;
+    _closureDepth = previousClosureDepth;
+    _afterReturn = previousAfterReturn;
   }
 
   @override

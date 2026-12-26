@@ -8,6 +8,12 @@ import 'package:analyzer/dart/element/element.dart';
 /// Superclass names that call hooks from `build`.
 const hookBuildTypeNames = {'HookWidget', 'HookConsumerWidget', 'HookState', 'HookConsumerState'};
 
+/// Widgets whose `builder` callback is invoked from their own `build`.
+///
+/// Hooks inside that callback belong to the child widget, not to a nested
+/// closure of the surrounding `build`.
+const hookBuilderTypeNames = {'HookBuilder', 'HookConsumer'};
+
 /// Widget types whose `State.build` may call hooks.
 const hookStatefulWidgetTypeNames = {'StatefulHookWidget', 'StatefulHookConsumerWidget'};
 
@@ -117,6 +123,40 @@ bool insideHookClass(AstNode node) {
 
 /// `true` when [name] follows the `useXxx` hook naming convention.
 bool isHookName(String name) => _hookName.hasMatch(name);
+
+/// The inline `builder` callback of a [HookBuilder] or [HookConsumer], if any.
+FunctionExpression? hookBuilderCallback(AstNode node) {
+  final arguments = switch (node) {
+    InstanceCreationExpression() when _isHookBuilderCreation(node) => node.argumentList,
+    MethodInvocation() when _isHookBuilderInvocation(node) => node.argumentList,
+    _ => null,
+  };
+  if (arguments == null) return null;
+  for (final argument in arguments.arguments) {
+    if (argument is! NamedArgument || argument.name.lexeme != 'builder') continue;
+    final expression = _unwrapExpression(argument.argumentExpression);
+    if (expression is FunctionExpression) return expression;
+  }
+  return null;
+}
+
+bool _isHookBuilderCreation(InstanceCreationExpression node) {
+  return hookBuilderTypeNames.contains(node.constructorName.type.name.lexeme);
+}
+
+bool _isHookBuilderInvocation(MethodInvocation node) {
+  if (!hookBuilderTypeNames.contains(node.methodName.name)) return false;
+  final target = node.target;
+  return target == null || target is SimpleIdentifier || target is PrefixedIdentifier;
+}
+
+Expression _unwrapExpression(Expression expression) {
+  var current = expression;
+  while (current is ParenthesizedExpression) {
+    current = current.expression;
+  }
+  return current;
+}
 
 /// The invocation that looks like a hook call, or `null`.
 MethodInvocation? asHookInvocation(AstNode node) {
