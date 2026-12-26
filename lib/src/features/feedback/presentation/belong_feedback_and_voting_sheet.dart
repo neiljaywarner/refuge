@@ -90,6 +90,9 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
 
   Future<void> _hydrateVotes(FeatureVotesRepository votesRepo) async {
     _reconcileMemberIdentity();
+    // Catalog-only in-memory harnesses own tallies on the catalog stream.
+    // An empty isolated store is not an authoritative zero vote set.
+    if (votesRepo is CatalogIsolatedFeatureVotesRepository) return;
     final generation = ++_hydrateGeneration;
     try {
       final records = await votesRepo.listVotes();

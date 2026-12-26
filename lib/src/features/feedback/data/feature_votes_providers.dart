@@ -24,11 +24,12 @@ final backendModeProvider = Provider<BackendMode>(
 /// Belong 1.0 Feature Votes reads and votes go through this provider.
 /// Production stays on Firestore; PowerSync is a non-prod/QA override.
 ///
-/// An in-memory catalog override keeps tallies in memory so tests and callers
-/// that replace only [featureVotingRepositoryProvider] never open Firestore.
+/// An in-memory catalog override keeps tallies on the catalog so tests and
+/// callers that replace only [featureVotingRepositoryProvider] never open
+/// Firestore, and hydration does not wipe those catalog tallies.
 final featureVotesRepositoryProvider = Provider<FeatureVotesRepository>((ref) {
   if (ref.watch(featureVotingRepositoryProvider).target == .inMemory) {
-    return InMemoryFeatureVotesRepository();
+    return CatalogIsolatedFeatureVotesRepository();
   }
   return switch (ref.watch(backendModeProvider)) {
     .firestore => FirestoreFeatureVotesRepository(),

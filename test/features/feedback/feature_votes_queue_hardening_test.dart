@@ -23,7 +23,30 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      expect(container.read(featureVotesRepositoryProvider), isA<InMemoryFeatureVotesRepository>());
+      expect(
+        container.read(featureVotesRepositoryProvider),
+        isA<CatalogIsolatedFeatureVotesRepository>(),
+      );
+    });
+
+    test('in-memory catalog override keeps a local vote after hydration', () async {
+      final container = ProviderContainer(
+        overrides: [
+          featureVotingRepositoryProvider.overrideWithValue(InMemoryFeatureVotingRepository()),
+        ],
+      );
+      addTearDown(container.dispose);
+      final featureId = container.read(featureVotingProvider).last.id;
+      container.read(featureVotingProvider.notifier).toggleVote(featureId);
+      expect(
+        container.read(featureVotingProvider).firstWhere((item) => item.id == featureId).votes,
+        1,
+      );
+      await pumpEventQueue();
+      expect(
+        container.read(featureVotingProvider).firstWhere((item) => item.id == featureId).votes,
+        1,
+      );
     });
 
     test('in-memory backend target keeps tallies off Firestore', () {
@@ -31,7 +54,10 @@ void main() {
         overrides: [featureVotingBackendTargetProvider.overrideWithValue(BackendTarget.inMemory)],
       );
       addTearDown(container.dispose);
-      expect(container.read(featureVotesRepositoryProvider), isA<InMemoryFeatureVotesRepository>());
+      expect(
+        container.read(featureVotesRepositoryProvider),
+        isA<CatalogIsolatedFeatureVotesRepository>(),
+      );
     });
 
     test('production catalog still defaults Feature Votes to Firestore', () {

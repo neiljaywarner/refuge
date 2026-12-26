@@ -115,3 +115,9 @@ class InMemoryFeatureVotesRepository implements FeatureVotesRepository {
   @override
   Future<FeatureVotesChecksum> aggregateChecksum() async => checksumFeatureVotes(await listVotes());
 }
+
+/// In-memory Feature Votes store used when the catalog itself is in memory.
+///
+/// Tallies stay on the catalog. Hydration must not treat this empty store as an
+/// authoritative zero vote set, and the store never opens Firestore.
+class CatalogIsolatedFeatureVotesRepository extends InMemoryFeatureVotesRepository {}
