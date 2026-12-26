@@ -50,8 +50,11 @@ const List<BemaWeeklyStudy> kBemaWeeklyStudies = [bemaEpisode184, bemaEpisode183
 /// [BemaWeeklyStudy.gatheringLabel] stays the recurring "Sundays, 7:30 PM CT"
 /// line. This names the next calendar date, and moves to the following Sunday
 /// after 7:30 PM Central.
+/// Sunday 7:30 PM Chicago wall time as [DateTime.utc] calendar fields (not a UTC instant).
+DateTime bemaNextGatheringChicagoWallClock(DateTime now) => _nextSundayEveningChicago(now.toUtc());
+
 String bemaNextGatheringLabel(DateTime now) {
-  final meeting = _nextSundayEveningChicago(now.toUtc());
+  final meeting = bemaNextGatheringChicagoWallClock(now);
   const months = <String>[
     'Jan',
     'Feb',
@@ -67,6 +70,40 @@ String bemaNextGatheringLabel(DateTime now) {
     'Dec',
   ];
   return 'Sunday, ${months[meeting.month - 1]} ${meeting.day}, 7:30 PM CT';
+}
+
+/// Next gathering start as a real UTC instant (Sunday 7:30 PM America/Chicago).
+DateTime bemaNextGatheringStartUtc(DateTime now) {
+  final meeting = _nextSundayEveningChicago(now.toUtc());
+  return _chicagoWallFieldsToUtc(meeting);
+}
+
+/// Converts Chicago wall-clock fields (stored in a [DateTime.utc] shell) to UTC.
+DateTime _chicagoWallFieldsToUtc(DateTime wallFields) {
+  var utc = DateTime.utc(
+    wallFields.year,
+    wallFields.month,
+    wallFields.day,
+    wallFields.hour,
+    wallFields.minute,
+    wallFields.second,
+  );
+  for (var i = 0; i < 5; i++) {
+    final wall = _chicagoWallClock(utc);
+    final delta = Duration(
+      microseconds: DateTime.utc(
+        wallFields.year,
+        wallFields.month,
+        wallFields.day,
+        wallFields.hour,
+        wallFields.minute,
+        wallFields.second,
+      ).difference(wall).inMicroseconds,
+    );
+    if (delta.inSeconds == 0) break;
+    utc = utc.add(delta);
+  }
+  return utc;
 }
 
 /// Wall-clock Sunday 7:30 PM in Chicago, stored as UTC calendar fields.
