@@ -25,7 +25,8 @@ const _allowed = <String, int>{
   // Opens a popup menu.
   'lib/src/features/profile/presentation/member_profile_sheet.dart': 1,
   // Save for Later: already inside AsyncActionButton.
-  'lib/src/features/reflections/presentation/reflection_card.dart': 1,
+  // Own-reflection delete: first awaits the confirmation dialog.
+  'lib/src/features/reflections/presentation/reflection_card.dart': 2,
 };
 
 void main() {
