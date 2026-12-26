@@ -1,40 +1,10 @@
-# Flutter widget/unit files run in PR CI (issue #515, extended by #796).
-# Generated from the largest passing subset on main; 25 files excluded until fixed.
-# Full-tree `flutter test` compiles but some Patrol/BDD/UI cases still fail.
+# Flutter widget/unit files run in PR CI (issue #515, extended by #796 and #1165).
+# Every test/**/*_test.dart file must appear here or in tool/ci_widget_test_quarantine.txt.
+# dart run tool/check_ci_test_manifest.dart fails CI when a file is in neither list.
 # Coverage floor applies to lines recorded in coverage/lcov.info from this run,
 # not to every Dart line in the repository.
 # Headless patrolWidgetTest files in this list contribute to that lcov report.
 # Device `patrol test` and Maestro smoke stay outside it.
-#
-# Excluded (tracked on main, failing or flaky as of widen-CI pass):
-#   test/bdd_features_test.dart
-#   test/features/auth/demo_mode_vs_real_data_test.dart
-#   test/features/auth/stage_1_auth_test.dart
-#   test/features/belong_icons_and_manifest_test.dart
-#   test/features/circle_home_navigation_test.dart
-#   test/features/feedback/mocked_feedback_voting_test.dart
-#   test/features/feedback/multi_user_concurrency_voting_test.dart
-#   test/features/navigation/belong_bottom_nav_bar_test.dart
-#   test/features/notifications/mocked_notification_bell_test.dart
-#   test/features/notifications/notification_deep_link_navigation_test.dart
-#   test/features/notifications/notification_deep_linking_test.dart
-#   test/features/organizer_remote_config_test.dart
-#   test/features/profile/avatar_upload_test.dart
-#   test/features/profile/member_profile_activity_counters_test.dart
-#   test/features/profile/member_profile_initials_test.dart
-#   test/features/profile/member_profile_widget_test.dart
-#   test/features/reflections/compact_reflection_composer_test.dart
-#   test/features/reflections/feed_sort_controls_test.dart
-#   test/features/reflections/feed_sort_tap_hardening_test.dart
-#   test/features/reflections/mocked_post_publish_test.dart
-#   test/features/reflections/post_creation_menu_test.dart
-#   test/features/reflections/save_for_later_bookmarks_test.dart
-#   test/features/uat_cross_platform_flows_test.dart
-#   test/features/whitelabel_brand_config_test.dart
-#   test/maestro_web_semantics_test.dart
-#   test/repository_test.dart
-#   test/riverpod_architecture_test.dart
-#   test/widget_test.dart
 
 test/core/appwrite/appwrite_config_test.dart
 test/tool/preprod_backup_destination_test.dart
@@ -196,21 +166,15 @@ test/features/accessibility/large_text_video_call_test.dart
 test/features/accessibility/large_text_bdd_test.dart
 test/core/config/no_serverpod_backend_test.dart
 test/tool/no_serverpod_references_test.dart
-
-# Call and guest coverage
 test/features/group_call/group_call_audio_checks_test.dart
 test/features/group_call/group_call_mic_bdd_test.dart
 test/features/group_call/preview_track_mute_test.dart
 test/features/group_call/stream_guest_seat_test.dart
-
-# Auth redirect and guest skip coverage
 test/features/auth/auth_access_policy_test.dart
 test/features/auth/auth_gate_guest_and_skip_test.dart
 test/features/auth/auth_help_and_about_sheet_test.dart
 test/features/auth/sign_in_recovery_panel_test.dart
 test/features/auth/bema_sign_in_reset_test.dart
-
-# Repository and service coverage
 test/core/appwrite/client_session_audit_retention_test.dart
 test/core/config/other_site_info_button_test.dart
 test/features/account_deletion/account_deletion_repository_test.dart
@@ -227,10 +191,7 @@ test/features/feedback/feature_votes_repository_slice_test.dart
 test/features/feedback/feature_votes_queue_hardening_test.dart
 test/features/profile/profile_storage_io_isolation_test.dart
 test/features/reflections/firestore_post_repository_fallback_test.dart
-# Large-font layout helper coverage
 test/features/feedback/screenshot_frame_test.dart
-
-# Messages and notification redirect coverage
 test/features/messages/direct_message_banner_test.dart
 test/features/messages/direct_message_directory_filtering_test.dart
 test/features/messages/member_notification_store_test.dart
@@ -242,3 +203,63 @@ test/features/notifications/present_incoming_push_test.dart
 test/features/bema_weekly/bema_spaces_chrome_test.dart
 test/features/bema_weekly/bema_demo_quickfixes_test.dart
 test/features/bema_weekly/bema_demo_red_flags_test.dart
+test/bdd_features_test.dart
+test/core/presentation/async_action_button_test.dart
+test/core/presentation/async_button_guard_test.dart
+test/core/presentation/belong_beta_label_test.dart
+test/features/admin/admin_ban_sociable_test.dart
+test/features/auth/demo_mode_vs_real_data_test.dart
+test/features/auth/sign_in_wall_title_test.dart
+test/features/auth/stage_1_auth_test.dart
+test/features/belong_icons_and_manifest_test.dart
+test/features/bema_weekly/bema_weekly_study_test.dart
+test/features/circle_home_navigation_test.dart
+test/features/feedback/mocked_feedback_voting_test.dart
+test/features/feedback/multi_user_concurrency_voting_test.dart
+test/features/group_call/group_call_join_spinner_test.dart
+test/features/group_call/group_call_mic_reunmute_test.dart
+test/features/mux/belong_qa_mux_screen_test.dart
+test/features/mux/mux_video_service_test.dart
+test/features/navigation/belong_bottom_nav_bar_test.dart
+test/features/navigation/subheader_vote_feedback_520_test.dart
+test/features/notifications/mocked_notification_bell_test.dart
+test/features/notifications/notification_deep_link_navigation_test.dart
+test/features/notifications/notification_deep_linking_test.dart
+test/features/organizer_remote_config_test.dart
+test/features/profile/avatar_upload_test.dart
+test/features/profile/belong_image_crop_page_test.dart
+test/features/profile/member_profile_activity_counters_test.dart
+test/features/profile/member_profile_initials_test.dart
+test/features/profile/member_profile_widget_test.dart
+test/features/reflections/async_buttons_single_tap_test.dart
+test/features/reflections/comment_save_errors_test.dart
+test/features/reflections/compact_reflection_composer_test.dart
+test/features/reflections/expanded_intent_tags_test.dart
+test/features/reflections/feed_sort_controls_test.dart
+test/features/reflections/feed_sort_tap_hardening_test.dart
+test/features/reflections/mocked_post_publish_test.dart
+test/features/reflections/post_creation_menu_test.dart
+test/features/reflections/reaction_details_sheet_widget_test.dart
+test/features/reflections/reaction_toggle_and_attribution_test.dart
+test/features/reflections/reflection_card_photo_fit_test.dart
+test/features/reflections/reflection_cloud_fallback_test.dart
+test/features/reflections/reflection_composer_escape_test.dart
+test/features/reflections/reflection_feed_reaction_widget_test.dart
+test/features/reflections/reflection_post_media_test.dart
+test/features/reflections/save_for_later_bookmarks_test.dart
+test/features/reflections/saved_for_later_functional_audit_test.dart
+test/features/reflections/single_send_replies_test.dart
+test/features/search/community_search_tag_match_test.dart
+test/features/sensory/monastic_dark_contrast_test.dart
+test/features/spaces/prayer_sanctuary_reentry_test.dart
+test/features/storage/storage_repository_test.dart
+test/features/uat_cross_platform_flows_test.dart
+test/features/whitelabel_brand_config_test.dart
+test/maestro_web_semantics_test.dart
+test/repository_test.dart
+test/riverpod_architecture_test.dart
+test/tool/check_ci_test_manifest_test.dart
+test/tool/deploy_dev_web_notes_test.dart
+test/tool/dev_yopmail_e2e_test.dart
+test/tool/scrub_and_seed_reflections_test.dart
+test/widget_test.dart

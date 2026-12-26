@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/calm_notifications_view.dart';
 import 'package:refuge4serverpod/src/features/navigation/presentation/belong_bottom_nav_bar.dart';
 import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/notification_navigation_target.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
-import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
-import 'package:refuge4serverpod/src/features/reflections/data/post_repository.dart';
-import 'package:refuge4serverpod/src/home_screen.dart';
 
 void main() {
   group('Notification Deep-Link Navigation Tests (#330)', () {
@@ -47,9 +42,9 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Sarah K. replied to "Quiet Waters"'), findsOneWidget);
+      expect(find.text('Sarah K. replied to your comment on "Quiet Waters"'), findsOneWidget);
 
-      await tester.tap(find.text('Sarah K. replied to "Quiet Waters"'));
+      await tester.tap(find.text('Sarah K. replied to your comment on "Quiet Waters"'));
       await tester.pumpAndSettle();
 
       expect(receivedTarget, isNotNull);

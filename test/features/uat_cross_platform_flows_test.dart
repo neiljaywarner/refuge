@@ -38,16 +38,14 @@ void main() {
       await $.pumpWidgetAndSettle(createTestApp(home: const Scaffold(body: MemberProfileDialog())));
 
       // Verify title and prompts
-      expect($('Member Profile'), findsOneWidget);
-      expect($('Marty the Organizer'), findsOneWidget);
-      expect($('ICOC Church'), findsOneWidget);
-      expect($('Faith Journey:'), findsOneWidget);
-      expect($('Saved (Baptized) in 1993'), findsOneWidget);
+      expect($('Member Profile & Sign-In'), findsOneWidget);
+      expect($('First Name'), findsWidgets);
+      expect($('Which ICOC church do you attend?'), findsOneWidget);
 
       // Close modal
-      await $(const Key('close_member_profile_sheet')).tap();
+      await $(const Key('profile_sheet_close_button')).tap();
       await $.pumpAndSettle();
-      expect($('Member Profile'), findsNothing);
+      expect($('Member Profile & Sign-In'), findsNothing);
     });
 
     patrolWidgetTest('Flow 3: Firebase Auth & Passwordless Magic Link Sheet', ($) async {
@@ -56,26 +54,34 @@ void main() {
       await $.pumpWidgetAndSettle(createTestApp(home: const Scaffold(body: BelongAuthSheet())));
 
       // Verify Auth Header
-      expect($('Sign in to Belong'), findsOneWidget);
+      expect($('Belong on the Spectrum Account'), findsOneWidget);
+      await $(const Key('auth_tab_magic_link')).tap();
+      await $.pumpAndSettle();
       expect(
-        $('Passwordless magic link sign-in for autistic individuals and allies.'),
+        $(
+          'Sign in without memorizing a password. We will email you a secure link that signs you in with one click.',
+        ),
         findsOneWidget,
       );
 
       // Verify Email Field
-      expect($(const Key('belong_auth_email_field')), findsOneWidget);
+      expect($(const Key('auth_magic_link_email_field')), findsOneWidget);
 
       // Enter email and tap Send Magic Link
-      await $(const Key('belong_auth_email_field')).enterText('alex@belongonthespectrum.com');
+      await $(const Key('auth_magic_link_email_field')).enterText('alex@belongonthespectrum.com');
       await $.pumpAndSettle();
 
-      await $(const Key('belong_auth_send_link_button')).tap();
+      await $(const Key('auth_send_magic_link_button')).tap();
       await $.pumpAndSettle();
 
       // Verify Confirmation Sent State
-      expect($('Magic Link Sent!'), findsOneWidget);
-      expect($('We sent a secure, passwordless sign-in link to:'), findsOneWidget);
-      expect($('alex@belongonthespectrum.com'), findsOneWidget);
+      expect($(const Key('auth_success_banner')), findsOneWidget);
+      expect(
+        $(
+          'A secure sign-in link has been sent to alex@belongonthespectrum.com. Please check your inbox or paste the link below.',
+        ),
+        findsOneWidget,
+      );
     });
 
     patrolWidgetTest('Flow 4: Whitelabel Brand Dynamic Reconfiguration', ($) async {

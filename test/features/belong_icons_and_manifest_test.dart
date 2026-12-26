@@ -27,7 +27,7 @@ void main() {
       );
       expect(
         File('android/app/src/main/res/values/ic_launcher_background.xml').readAsStringSync(),
-        contains('#F3EFE6'),
+        contains('#F2EEE2'),
       );
       expect(
         File('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png').existsSync(),

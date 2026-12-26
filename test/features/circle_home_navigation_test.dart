@@ -95,8 +95,14 @@ void main() {
     await $(const Key('subnav_spaces_tab')).tap();
     await $.pumpAndSettle();
 
+    await $.tester.scrollUntilVisible(
+      find.byKey(const Key('space_tile_members_directory')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await $.pumpAndSettle();
     expect($('Members Section & Directory'), findsOneWidget);
-    await $('Members Section & Directory').tap();
+    await $(const Key('space_tile_members_directory')).tap();
     await $.pumpAndSettle();
 
     expect($('Fellowship disciples & leaders'), findsOneWidget);

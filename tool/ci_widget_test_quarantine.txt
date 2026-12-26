@@ -1,0 +1,13 @@
+# Widget/unit tests that exist under test/ but are not run by PR CI.
+# Every test/**/*_test.dart file must appear either here or as an uncommented
+# path in tool/ci_widget_test_manifest.txt. dart run tool/check_ci_test_manifest.dart
+# fails when a file is missing from both lists, listed twice, or listed in both.
+#
+# Line format:
+#   path | #issue | reason
+#
+# Keep this list short. Promote a file into the manifest as soon as it passes
+# under `flutter test`. Device-only Patrol/Maestro coverage stays outside both
+# lists because those files do not live under test/.
+#
+# Issue: https://github.com/neiljaywarner/refuge/issues/1165

@@ -100,7 +100,7 @@ void main() {
         expect($(Key('author_post_card_1')).$('6 Praying'), findsOneWidget);
 
         // 6. Tap reaction to like post from profile
-        await $(Key('author_post_card_1')).$('6 Praying').tap();
+        await $(const Key('reaction_button_pray_1')).tap();
         await $.pumpAndSettle();
         expect($(Key('author_post_card_1')).$('7 Praying'), findsOneWidget);
 
