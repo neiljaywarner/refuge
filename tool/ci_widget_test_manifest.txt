@@ -188,6 +188,7 @@ test/features/feedback/belong_feedback_star_sentiment_test.dart
 test/features/feedback/local_feedback_receipt_test.dart
 test/features/feedback/resilient_feature_voting_test.dart
 test/features/feedback/feature_votes_repository_slice_test.dart
+test/features/feedback/feature_votes_queue_hardening_test.dart
 test/features/profile/profile_storage_io_isolation_test.dart
 test/features/reflections/firestore_post_repository_fallback_test.dart
 test/features/feedback/screenshot_frame_test.dart
