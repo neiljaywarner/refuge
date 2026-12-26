@@ -30,6 +30,18 @@ class const FeatureVotesReplay({
   required final List<DateTime> mutationTimes,
 });
 
+/// True when [after] changed vote count or voter membership versus [before].
+bool featureVoteMutated(FeatureVoteRecord? before, FeatureVoteRecord after) {
+  if (before == null) return after.votes != 0 || after.voterIds.isNotEmpty;
+  if (before.votes != after.votes || before.voterIds.length != after.voterIds.length) {
+    return true;
+  }
+  for (var i = 0; i < before.voterIds.length; i++) {
+    if (before.voterIds[i] != after.voterIds[i]) return true;
+  }
+  return false;
+}
+
 /// Replays [steps] and records checksums plus timestamps from mutating votes.
 Future<FeatureVotesReplay> replayFeatureVoteSequence(
   FeatureVotesRepository repo, {
@@ -45,8 +57,7 @@ Future<FeatureVotesReplay> replayFeatureVoteSequence(
       wantVoted: step.wantVoted,
     );
     final stamp = after.updatedAt;
-    final previous = before?.updatedAt;
-    if (stamp != null && (previous == null || !stamp.isAtSameMomentAs(previous))) {
+    if (featureVoteMutated(before, after) && stamp != null) {
       mutationTimes.add(stamp);
     }
     checksums.add(await repo.aggregateChecksum());

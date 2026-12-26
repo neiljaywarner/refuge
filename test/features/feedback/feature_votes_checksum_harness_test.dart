@@ -79,6 +79,41 @@ void main() {
       expect(featureVotesChecksumDigest(left), isNot(featureVotesChecksumDigest(right)));
     });
 
+    test('records a timestamp for every changed vote even when clocks repeat', () async {
+      final repeated = DateTime.utc(2026, 12, 26, 10);
+      final later = DateTime.utc(2026, 12, 26, 11);
+      final stamps = Queue<DateTime>.of([repeated, repeated, later]);
+      final repo = PowerSyncFeatureVotesRepository(clock: () => stamps.removeFirst());
+      final replay = await replayFeatureVoteSequence(
+        repo,
+        steps: const [
+          FeatureVoteStep(
+            featureId: 'planned-google-sign-in',
+            voterId: 'member-a',
+            wantVoted: true,
+          ),
+          FeatureVoteStep(
+            featureId: 'planned-google-sign-in',
+            voterId: 'member-b',
+            wantVoted: true,
+          ),
+          FeatureVoteStep(
+            featureId: 'planned-google-sign-in',
+            voterId: 'member-a',
+            wantVoted: true,
+          ),
+          FeatureVoteStep(
+            featureId: 'planned-native-store-apps',
+            voterId: 'member-c',
+            wantVoted: true,
+          ),
+        ],
+      );
+
+      expect(replay.mutationTimes, [repeated, repeated, later]);
+      expect(stamps, isEmpty);
+    });
+
     test('UTC and local timestamps of the same instant do not false-mismatch', () {
       final utc = DateTime.utc(2026, 12, 26, 17, 43);
       final local = utc.toLocal();
