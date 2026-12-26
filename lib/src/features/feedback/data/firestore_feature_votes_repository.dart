@@ -87,6 +87,10 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
     });
     final persisted = await readVote(featureId);
     if (persisted == null) {
+      // Unvoting a missing document is a no-op, matching in-memory/PowerSync.
+      if (!wantVoted) {
+        return FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
+      }
       throw StateError('feature_votes/$featureId missing after vote');
     }
     return persisted;

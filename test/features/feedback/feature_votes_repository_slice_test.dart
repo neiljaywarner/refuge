@@ -1,19 +1,34 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/firestore_feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_votes_repository.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
 
 void main() {
   group('BackendMode feature flag', () {
     test('defaults to Firestore when unset', () {
-      expect(configuredFeatureVotesBackendMode, BackendMode.firestore);
       expect(
         resolveFeatureVotesBackendMode(define: '', isProduction: false),
         BackendMode.firestore,
+      );
+      expect(
+        resolveFeatureVotesBackendMode(define: 'firestore', isProduction: false),
+        BackendMode.firestore,
+      );
+    });
+
+    test('compile-time define resolves through the same helper as runtime config', () {
+      expect(
+        configuredFeatureVotesBackendMode,
+        resolveFeatureVotesBackendMode(define: kFeatureVotesBackendDefine, isProduction: false),
       );
     });
 
@@ -132,6 +147,60 @@ void main() {
       ]);
       expect(left.matches(right), isTrue);
     });
+
+    test('matches UTC and local timestamps that represent the same instant', () {
+      final utc = DateTime.utc(2026, 12, 2, 8);
+      final local = utc.toLocal();
+      const left = FeatureVotesChecksum(totalVotes: 1, distinctVoters: 1, latestUpdatedAt: null);
+      final utcChecksum = FeatureVotesChecksum(
+        totalVotes: 1,
+        distinctVoters: 1,
+        latestUpdatedAt: utc,
+      );
+      final localChecksum = FeatureVotesChecksum(
+        totalVotes: 1,
+        distinctVoters: 1,
+        latestUpdatedAt: local,
+      );
+      expect(left.matches(const FeatureVotesChecksum(totalVotes: 1, distinctVoters: 1)), isTrue);
+      expect(utcChecksum.matches(localChecksum), isTrue);
+      expect(utcChecksum.matches(left), isFalse);
+    });
+  });
+
+  group('missing-document unvote parity', () {
+    Future<void> expectZeroUnvoteWithoutCreating(FeatureVotesRepository repo) async {
+      final result = await repo.vote(
+        featureId: 'missing-feature',
+        voterId: 'tester',
+        wantVoted: false,
+      );
+      expect(result.featureId, 'missing-feature');
+      expect(result.votes, 0);
+      expect(result.voterIds, isEmpty);
+      expect(await repo.readVote('missing-feature'), isNull);
+      expect(await repo.listVotes(), isEmpty);
+    }
+
+    test('in-memory adapter returns a zero-vote record without storing a document', () async {
+      await expectZeroUnvoteWithoutCreating(InMemoryFeatureVotesRepository());
+    });
+
+    test('PowerSync stub returns a zero-vote record without storing a document', () async {
+      await expectZeroUnvoteWithoutCreating(PowerSyncFeatureVotesRepository());
+    });
+
+    test('Firestore seed adapter returns a zero-vote record without storing a document', () async {
+      await expectZeroUnvoteWithoutCreating(FirestoreFeatureVotesRepository(seed: const []));
+    });
+
+    test('live Firestore adapter returns a zero-vote record without creating a document', () async {
+      final firestore = FakeFirebaseFirestore();
+      final repo = FirestoreFeatureVotesRepository(customFirestore: firestore);
+      await expectZeroUnvoteWithoutCreating(repo);
+      final snap = await firestore.collection('feature_votes').doc('missing-feature').get();
+      expect(snap.exists, isFalse);
+    });
   });
 
   group('adapter contract', () {
@@ -179,8 +248,22 @@ void main() {
   });
 
   group('feature votes provider', () {
-    test('defaults to the Firestore adapter', () {
+    Matcher adapterFor(BackendMode mode) => switch (mode) {
+      .firestore => isA<FirestoreFeatureVotesRepository>(),
+      .powersync => isA<PowerSyncFeatureVotesRepository>(),
+    };
+
+    test('selects the adapter that matches the active backend mode', () {
       final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final mode = container.read(backendModeProvider);
+      expect(container.read(featureVotesRepositoryProvider), adapterFor(mode));
+    });
+
+    test('explicit Firestore override selects the Firestore adapter', () {
+      final container = ProviderContainer(
+        overrides: [backendModeProvider.overrideWithValue(BackendMode.firestore)],
+      );
       addTearDown(container.dispose);
       expect(container.read(backendModeProvider), BackendMode.firestore);
       expect(
@@ -214,10 +297,148 @@ void main() {
     });
   });
 
+  group('Belong 1.0 Feature Votes UI wiring', () {
+    setUp(VoteStorageService.instance.clear);
+    tearDown(VoteStorageService.instance.clear);
+
+    Future<void> pumpSheet(WidgetTester tester, {required FeatureVotesRepository votesRepo}) async {
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            featureVotingRepositoryProvider.overrideWithValue(InMemoryFeatureVotingRepository()),
+            featureVotesRepositoryProvider.overrideWithValue(votesRepo),
+            featureVotesMemberIdProvider.overrideWithValue(() => 'tester'),
+          ],
+          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Firestore default adapter tallies render on the Belong 1.0 board', (tester) async {
+      final votesRepo = FirestoreFeatureVotesRepository(
+        seed: [
+          const FeatureVoteRecord(
+            featureId: 'planned-native-store-apps',
+            votes: 2,
+            voterIds: ['member-a', 'member-b'],
+          ),
+        ],
+      );
+      await pumpSheet(tester, votesRepo: votesRepo);
+      expect(find.text('Belong Roadmap & Feedback'), findsOneWidget);
+      expect(find.text('Vote on Features'), findsOneWidget);
+      await tester.dragUntilVisible(
+        find.byKey(const Key('vote_button_planned-native-store-apps')),
+        find.byType(ListView).first,
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-native-store-apps')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('PowerSync override tallies render with the same Belong 1.0 board', (tester) async {
+      final votesRepo = PowerSyncFeatureVotesRepository(
+        seed: [
+          const FeatureVoteRecord(
+            featureId: 'planned-native-store-apps',
+            votes: 2,
+            voterIds: ['member-a', 'member-b'],
+          ),
+        ],
+      );
+      await pumpSheet(tester, votesRepo: votesRepo);
+      expect(find.text('Belong Roadmap & Feedback'), findsOneWidget);
+      await tester.dragUntilVisible(
+        find.byKey(const Key('vote_button_planned-native-store-apps')),
+        find.byType(ListView).first,
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-native-store-apps')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('vote tap persists through the overridden FeatureVotesRepository', (tester) async {
+      final votesRepo = _RecordingFeatureVotesRepository(
+        InMemoryFeatureVotesRepository(
+          seed: [
+            const FeatureVoteRecord(
+              featureId: 'planned-google-sign-in',
+              votes: 1,
+              voterIds: ['member-a'],
+            ),
+          ],
+        ),
+      );
+      await pumpSheet(tester, votesRepo: votesRepo);
+      await tester.dragUntilVisible(
+        find.byKey(const Key('vote_button_planned-google-sign-in')),
+        find.byType(ListView).first,
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pumpAndSettle();
+      expect(votesRepo.votes, isNotEmpty);
+      expect(votesRepo.votes.last.featureId, 'planned-google-sign-in');
+      expect(votesRepo.votes.last.voterId, 'tester');
+      expect(votesRepo.votes.last.wantVoted, isTrue);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
   test('unavailable Firestore is not reported as an empty vote set', () async {
     final repo = FirestoreFeatureVotesRepository();
     await expectLater(repo.listVotes(), throwsStateError);
     await expectLater(repo.readVote('planned-native-store-apps'), throwsStateError);
     await expectLater(repo.aggregateChecksum(), throwsStateError);
   });
+}
+
+class _RecordingFeatureVotesRepository implements FeatureVotesRepository {
+  _RecordingFeatureVotesRepository(this._inner);
+
+  final FeatureVotesRepository _inner;
+  final votes = <({String featureId, String voterId, bool wantVoted})>[];
+
+  @override
+  Future<List<FeatureVoteRecord>> listVotes() => _inner.listVotes();
+
+  @override
+  Future<FeatureVoteRecord?> readVote(String featureId) => _inner.readVote(featureId);
+
+  @override
+  Future<FeatureVoteRecord> vote({
+    required String featureId,
+    required String voterId,
+    required bool wantVoted,
+  }) {
+    votes.add((featureId: featureId, voterId: voterId, wantVoted: wantVoted));
+    return _inner.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
+  }
+
+  @override
+  Future<FeatureVotesChecksum> aggregateChecksum() => _inner.aggregateChecksum();
 }

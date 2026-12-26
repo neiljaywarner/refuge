@@ -10,8 +10,11 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/presentation/system_insets.dart';
 import '../../storage/data/storage_repository.dart';
 import '../application/feedback_attachment_ref.dart';
+import '../data/feature_votes_providers.dart';
 import '../data/feature_voting_repository.dart';
+import '../data/vote_persist_failure_bus.dart';
 import '../data/vote_storage_service.dart';
+import '../domain/feature_votes_repository.dart';
 import '../domain/feedback_and_voting_models.dart';
 import '../domain/feedback_source_stamp.dart';
 import '../domain/feedback_success_copy.dart';
@@ -20,13 +23,17 @@ import '../domain/optional_feedback_contact.dart';
 import 'feedback_drawing_canvas.dart';
 
 /// State notifier managing community feature votes via the pluggable
-/// [FeatureVotingRepository] (`InMemory`, `Appwrite`, or `Firebase`).
+/// [FeatureVotingRepository] catalog and [FeatureVotesRepository] tallies.
 class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
   StreamSubscription<List<VotableFeatureItem>>? _subscription;
+  var _hydrateGeneration = 0;
+  var _disposed = false;
 
   @override
   List<VotableFeatureItem> build() {
     final repo = ref.watch(featureVotingRepositoryProvider);
+    final votesRepo = ref.watch(featureVotesRepositoryProvider);
+    _disposed = false;
     ref.read(votePersistFailureBusProvider).handler = (revertedItems, message) {
       state = revertedItems;
       ref.read(voteSaveErrorMessageProvider.notifier).state = message;
@@ -44,17 +51,86 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
                 (currentMap[remote.id]?.userVoted ?? false),
           ),
       ];
+      unawaited(_hydrateVotes(votesRepo));
     });
     ref.onDispose(() {
+      _disposed = true;
       _subscription?.cancel();
     });
+    unawaited(_hydrateVotes(votesRepo));
     return repo.loadInitialFeatures();
+  }
+
+  Future<void> _hydrateVotes(FeatureVotesRepository votesRepo) async {
+    final generation = ++_hydrateGeneration;
+    try {
+      final records = await votesRepo.listVotes();
+      if (_disposed || generation != _hydrateGeneration) return;
+      state = _mergeVoteRecords(state, records);
+    } catch (_) {
+      // Keep the Belong 1.0 catalog when the selected store is unavailable.
+    }
+  }
+
+  List<VotableFeatureItem> _mergeVoteRecords(
+    List<VotableFeatureItem> items,
+    List<FeatureVoteRecord> records,
+  ) {
+    if (records.isEmpty) return items;
+    final byId = {for (final record in records) record.featureId: record};
+    final uid = ref.read(featureVotesMemberIdProvider)()?.trim();
+    return [
+      for (final item in items)
+        switch (byId[item.id]) {
+          final remote? => item.copyWith(
+            votes: remote.votes,
+            userVoted: uid != null && uid.isNotEmpty
+                ? remote.voterIds.contains(uid)
+                : item.userVoted,
+          ),
+          _ => item,
+        },
+    ];
   }
 
   void toggleVote(String featureId) {
     ref.read(voteSaveErrorMessageProvider.notifier).state = null;
+    _hydrateGeneration++;
     final repo = ref.read(featureVotingRepositoryProvider);
+    final prior = state;
     state = repo.toggleVote(state, featureId);
+    final voted = state.where((item) => item.id == featureId);
+    if (voted.isEmpty) return;
+    unawaited(
+      _persistVoteThroughRepository(
+        featureId: featureId,
+        wantVoted: voted.first.userVoted,
+        prior: prior,
+      ),
+    );
+  }
+
+  Future<void> _persistVoteThroughRepository({
+    required String featureId,
+    required bool wantVoted,
+    required List<VotableFeatureItem> prior,
+  }) async {
+    final uid = ref.read(featureVotesMemberIdProvider)()?.trim();
+    if (uid == null || uid.isEmpty) return;
+    final votesRepo = ref.read(featureVotesRepositoryProvider);
+    try {
+      await votesRepo.vote(featureId: featureId, voterId: uid, wantVoted: wantVoted);
+      if (_disposed) return;
+      await _hydrateVotes(votesRepo);
+    } catch (_) {
+      if (_disposed) return;
+      VoteStorageService.instance.setFeatureVoted(
+        featureId,
+        prior.firstWhere((item) => item.id == featureId).userVoted,
+      );
+      state = prior;
+      ref.read(voteSaveErrorMessageProvider.notifier).state = kVoteDidNotSaveMessage;
+    }
   }
 
   void proposeFeature({required String title, required String description}) {

@@ -15,10 +15,20 @@ class const FeatureVotesChecksum({
   final DateTime? latestUpdatedAt,
 }) {
   /// True when all three aggregates match [other].
-  bool matches(FeatureVotesChecksum other) =>
-      totalVotes == other.totalVotes &&
-      distinctVoters == other.distinctVoters &&
-      latestUpdatedAt == other.latestUpdatedAt;
+  ///
+  /// Non-null [latestUpdatedAt] values compare with [DateTime.isAtSameMomentAs]
+  /// so UTC and local representations of the same instant pass parity checks.
+  /// Null matches only null.
+  bool matches(FeatureVotesChecksum other) {
+    final left = latestUpdatedAt;
+    final right = other.latestUpdatedAt;
+    final sameInstant = switch ((left, right)) {
+      (null, null) => true,
+      (final DateTime a, final DateTime b) => a.isAtSameMomentAs(b),
+      _ => false,
+    };
+    return totalVotes == other.totalVotes && distinctVoters == other.distinctVoters && sameInstant;
+  }
 }
 
 /// Builds the 3-aggregate checksum used for Firestore vs PowerSync parity.
