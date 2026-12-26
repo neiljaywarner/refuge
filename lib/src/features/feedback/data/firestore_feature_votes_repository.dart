@@ -90,6 +90,8 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
         transaction.set(ref, {'id': featureId, ..._catalogFields(featureId), ...voteFields});
       }
     });
+    // Prefer the persisted record so callers see lastVotedAt. A failed readback
+    // still returns the committed tally so the write is not reported as lost.
     try {
       final persisted = await readVote(featureId);
       if (persisted != null) return persisted;
