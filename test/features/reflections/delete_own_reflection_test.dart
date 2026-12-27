@@ -27,6 +27,15 @@ class _MockCollection extends Mock implements CollectionReference<Map<String, dy
 // ignore: subtype_of_sealed_class
 class _MockDoc extends Mock implements DocumentReference<Map<String, dynamic>> {}
 
+// ignore: subtype_of_sealed_class
+class _MockQuery extends Mock implements Query<Map<String, dynamic>> {}
+
+// ignore: subtype_of_sealed_class
+class _MockQuerySnapshot extends Mock implements QuerySnapshot<Map<String, dynamic>> {}
+
+// ignore: subtype_of_sealed_class
+class _MockDocSnapshot extends Mock implements DocumentSnapshot<Map<String, dynamic>> {}
+
 class _RestoreFailOutbox extends PendingPostOutbox {
   _RestoreFailOutbox() : super(memory: {});
 
@@ -36,6 +45,18 @@ class _RestoreFailOutbox extends PendingPostOutbox {
   Future<bool> enqueue(Post post, {String? storageKey}) async {
     if (failEnqueue) return false;
     return super.enqueue(post, storageKey: storageKey);
+  }
+}
+
+class _CancelFailDeleteStore extends PendingDeleteStore {
+  _CancelFailDeleteStore() : super(memory: {});
+
+  var failRemove = false;
+
+  @override
+  Future<bool> remove(String postId, {String? storageKey}) async {
+    if (failRemove) return false;
+    return super.remove(postId, storageKey: storageKey);
   }
 }
 
@@ -585,6 +606,214 @@ void main() {
     final visible = await repository.getPosts(spaceKey: 'prayer');
     expect(visible.where((row) => row.id == post.id), isEmpty);
     expect(await pendingDeletes.ids(), contains(post.id));
+  });
+
+  test('queued outbox writes keep the account active when enqueue was called', () async {
+    final gate = Completer<void>();
+    final outbox = PendingPostOutbox(
+      environment: 'dev',
+      preferences: () async {
+        await gate.future;
+        return SharedPreferences.getInstance();
+      },
+    );
+    outbox.adoptAccount('uid-account-a');
+    final post = Post(
+      id: 'queued-a',
+      authorName: 'Fellow Member',
+      authorId: 'uid-account-a',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Queued before the account switch.',
+      timestamp: DateTime.utc(2026, 1, 11),
+      reactions: const {},
+    );
+
+    final write = outbox.enqueue(post);
+    outbox.adoptAccount('uid-account-b');
+    gate.complete();
+    expect(await write, isTrue);
+
+    expect(await outbox.ids(), isEmpty);
+    outbox.adoptAccount('uid-account-a');
+    expect(await outbox.ids(), {post.id});
+  });
+
+  test('queued delete markers keep the account active when add was called', () async {
+    final gate = Completer<void>();
+    final pendingDeletes = PendingDeleteStore(
+      environment: 'dev',
+      preferences: () async {
+        await gate.future;
+        return SharedPreferences.getInstance();
+      },
+    );
+    pendingDeletes.adoptAccount('uid-account-a');
+
+    final write = pendingDeletes.add('deleted-a');
+    pendingDeletes.adoptAccount('uid-account-b');
+    gate.complete();
+    expect(await write, isTrue);
+
+    expect(await pendingDeletes.ids(), isEmpty);
+    pendingDeletes.adoptAccount('uid-account-a');
+    expect(await pendingDeletes.ids(), {'deleted-a'});
+  });
+
+  test('another space snapshot does not retire a pending delete', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    final query = _MockQuery();
+    final snapshot = _MockQuerySnapshot();
+    final docSnapshot = _MockDocSnapshot();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('prayer-delete')).thenReturn(doc);
+    when(() => collection.where('spaceKey', isEqualTo: 'general_chat')).thenReturn(query);
+    when(() => query.get()).thenAnswer((_) async => snapshot);
+    when(() => snapshot.docs).thenReturn(const []);
+    when(() => doc.delete())
+        .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+    when(() => doc.get()).thenAnswer((_) async => docSnapshot);
+    when(() => docSnapshot.exists).thenReturn(true);
+
+    final post = Post(
+      id: 'prayer-delete',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: '[Support]',
+      content: 'Keep this delete marker.',
+      timestamp: DateTime.utc(2026, 1, 12),
+      reactions: const {},
+    );
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: LocalPostRepository(isDevMode: false, initialPosts: [post]),
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+
+    await pendingDeletes.add(post.id);
+    await repository.getPosts(spaceKey: 'general_chat');
+    expect(await pendingDeletes.ids(), contains(post.id));
+  });
+
+  test('failed delete cancel keeps the restored publication deleted', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('cancel-fail')).thenReturn(doc);
+    when(() => doc.delete())
+        .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+
+    final post = Post(
+      id: 'cancel-fail',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Do not restore while the marker remains.',
+      timestamp: DateTime.utc(2026, 1, 13),
+      reactions: const {},
+      publishStatus: PostPublishStatus.pending,
+    );
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: [post]);
+    final outbox = PendingPostOutbox(environment: 'dev', memory: {});
+    final pendingDeletes = _CancelFailDeleteStore();
+    expect(await outbox.enqueue(post), isTrue);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      outbox: outbox,
+      pendingDeletes: pendingDeletes,
+    );
+    pendingDeletes.failRemove = true;
+
+    await expectLater(
+      repository.deletePost(postId: post.id),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          'Could not cancel the pending reflection delete.',
+        ),
+      ),
+    );
+    expect(fallback.findPost(post.id), isNull);
+    expect(await outbox.ids(), isEmpty);
+    expect(await pendingDeletes.ids(), contains(post.id));
+  });
+
+  test('stale delete retry does not hide the next account bookmark', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    final retryStarted = Completer<void>();
+    final resumeRetry = Completer<void>();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('shared-id')).thenReturn(doc);
+    when(() => doc.delete()).thenAnswer((_) async {});
+
+    final post = Post(
+      id: 'shared-id',
+      authorName: 'Fellow Member',
+      authorId: 'uid-account-a',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Account A reflection.',
+      timestamp: DateTime.utc(2026, 1, 14),
+      reactions: const {},
+      isSaved: true,
+    );
+    final other = post.copyWith(
+      authorId: 'uid-account-b',
+      authorName: 'Sarah K.',
+      content: 'Account B bookmark.',
+    );
+    final store = SavedPostsStore(environment: 'dev');
+    store.adoptAccount('uid-account-b');
+    await store.persistToggle(
+      postId: other.id,
+      isSaved: true,
+      allSavedIds: {other.id},
+      savedPosts: [other],
+      toggledPost: other,
+    );
+    final fallback = LocalPostRepository(initialPosts: [post], savedPostsStore: store);
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+    await repository.adoptAccount('uid-account-a');
+    await repository.deletePost(postId: post.id);
+    expect(await pendingDeletes.ids(), contains(post.id));
+
+    when(() => doc.delete()).thenAnswer((_) async {
+      if (!retryStarted.isCompleted) retryStarted.complete();
+      await resumeRetry.future;
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    });
+    when(() => doc.get())
+        .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+    when(() => collection.where('spaceKey', isEqualTo: 'prayer'))
+        .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+
+    final retry = repository.getPosts(spaceKey: 'prayer');
+    await retryStarted.future;
+    await repository.adoptAccount('uid-account-b');
+    resumeRetry.complete();
+    await retry;
+
+    pendingDeletes.adoptAccount('uid-account-b');
+    expect(await pendingDeletes.ids(), isEmpty);
+    expect(fallback.isPostSaved(other.id), isTrue);
   });
 
   test('concurrent outbox writes keep both pending reflections', () async {

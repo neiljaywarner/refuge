@@ -34,15 +34,21 @@ class PendingDeleteStore {
 
   String get storageKey => storageKeyFor(_accountId);
 
-  Future<bool> add(String postId, {String? storageKey}) =>
-      _serialized(() => _add(postId, storageKey ?? this.storageKey));
+  Future<bool> add(String postId, {String? storageKey}) {
+    final key = storageKey ?? this.storageKey;
+    return _serialized(() => _add(postId, key));
+  }
 
-  Future<bool> remove(String postId, {String? storageKey}) =>
-      _serialized(() => _remove(postId, storageKey ?? this.storageKey));
+  Future<bool> remove(String postId, {String? storageKey}) {
+    final key = storageKey ?? this.storageKey;
+    return _serialized(() => _remove(postId, key));
+  }
 
   /// Deleted ids, or `null` when the durable store could not be read.
-  Future<Set<String>?> idsIfAvailable({String? storageKey}) =>
-      _serialized(() => _tryRead(storageKey ?? this.storageKey));
+  Future<Set<String>?> idsIfAvailable({String? storageKey}) {
+    final key = storageKey ?? this.storageKey;
+    return _serialized(() => _tryRead(key));
+  }
 
   Future<Set<String>> ids({String? storageKey}) async =>
       await idsIfAvailable(storageKey: storageKey) ?? const {};

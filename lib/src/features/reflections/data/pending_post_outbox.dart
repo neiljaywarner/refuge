@@ -35,8 +35,10 @@ class PendingPostOutbox {
 
   String get storageKey => storageKeyFor(_accountId);
 
-  Future<bool> enqueue(Post post, {String? storageKey}) =>
-      _serialized(() => _enqueue(post, storageKey ?? this.storageKey));
+  Future<bool> enqueue(Post post, {String? storageKey}) {
+    final key = storageKey ?? this.storageKey;
+    return _serialized(() => _enqueue(post, key));
+  }
 
   Future<bool> _enqueue(Post post, String key) async {
     final current = await _tryReadAll(key);
@@ -57,8 +59,10 @@ class PendingPostOutbox {
       await readAllIfAvailable(storageKey: storageKey) ?? const [];
 
   /// Pending rows, or `null` when the durable store could not be read.
-  Future<List<Post>?> readAllIfAvailable({String? storageKey}) =>
-      _serialized(() => _tryReadAll(storageKey ?? this.storageKey));
+  Future<List<Post>?> readAllIfAvailable({String? storageKey}) {
+    final key = storageKey ?? this.storageKey;
+    return _serialized(() => _tryReadAll(key));
+  }
 
   /// Reads [key]. Returns `null` when storage is unavailable so a later write
   /// cannot replace a durable queue with an empty list.
@@ -88,8 +92,10 @@ class PendingPostOutbox {
     return {for (final post in posts) post.id};
   }
 
-  Future<bool> remove(String id, {String? storageKey}) =>
-      _serialized(() => _remove(id, storageKey ?? this.storageKey));
+  Future<bool> remove(String id, {String? storageKey}) {
+    final key = storageKey ?? this.storageKey;
+    return _serialized(() => _remove(id, key));
+  }
 
   Future<bool> _remove(String id, String key) async {
     final current = await _tryReadAll(key);
@@ -100,8 +106,10 @@ class PendingPostOutbox {
     ], key);
   }
 
-  Future<bool> removeWhere(bool Function(Post post) test, {String? storageKey}) =>
-      _serialized(() => _removeWhere(test, storageKey ?? this.storageKey));
+  Future<bool> removeWhere(bool Function(Post post) test, {String? storageKey}) {
+    final key = storageKey ?? this.storageKey;
+    return _serialized(() => _removeWhere(test, key));
+  }
 
   Future<bool> _removeWhere(bool Function(Post post) test, String key) async {
     final current = await _tryReadAll(key);
