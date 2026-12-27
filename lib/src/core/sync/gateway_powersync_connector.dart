@@ -9,6 +9,20 @@ class const GatewayAuthException(final int statusCode, final String message) imp
   String toString() => 'GatewayAuthException($statusCode): $message';
 }
 
+/// Terminal gateway refusal of a queued Feature Votes upload.
+class const GatewayUploadFailure({
+  required final int statusCode,
+  required final List<String> featureIds,
+});
+
+/// Raised after a terminal `/batch` refusal so callers can tell it from 2xx delivery.
+class const GatewayUploadRejectedException(final GatewayUploadFailure failure)
+    implements Exception {
+  @override
+  String toString() =>
+      'GatewayUploadRejectedException(${failure.statusCode}): POST /batch refused the queued vote';
+}
+
 /// Uploads queued local writes through the sync gateway.
 ///
 /// `fetchCredentials()` posts a Firebase ID token to `POST /api/auth/token`.
@@ -20,6 +34,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     required this.getIdToken,
     http.Client? httpClient,
     this.requestTimeout = const Duration(seconds: 15),
+    this.onUploadRejected,
   }) : _httpClient = httpClient ?? http.Client(),
        _ownsClient = httpClient == null;
 
@@ -34,8 +49,17 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
 
   /// Returns the signed-in Firebase ID token, or `null` when signed out.
   final Future<String?> Function() getIdToken;
+
+  /// Optional sink so the vote sheet can react to a terminal upload refusal.
+  final void Function(GatewayUploadFailure failure)? onUploadRejected;
   final http.Client _httpClient;
   final bool _ownsClient;
+
+  /// True only after the latest `/batch` upload received a 2xx response.
+  var lastUploadConfirmed = false;
+
+  /// Latest terminal refusal, or `null` after confirmed delivery or before any upload.
+  GatewayUploadFailure? lastUploadFailure;
 
   static const _conclusiveRejects = {400, 403, 409, 413, 422};
 
@@ -118,13 +142,23 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
           .timeout(requestTimeout);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
+        lastUploadConfirmed = true;
+        lastUploadFailure = null;
         await tx.complete();
         continue;
       }
       if (_conclusiveRejects.contains(response.statusCode)) {
+        final failure = GatewayUploadFailure(
+          statusCode: response.statusCode,
+          featureIds: [for (final item in crud) item['id']! as String],
+        );
+        lastUploadConfirmed = false;
+        lastUploadFailure = failure;
+        onUploadRejected?.call(failure);
         await tx.complete();
-        continue;
+        throw GatewayUploadRejectedException(failure);
       }
+      lastUploadConfirmed = false;
       if (response.statusCode == 401) invalidateCredentials();
       throw GatewayAuthException(
         response.statusCode,

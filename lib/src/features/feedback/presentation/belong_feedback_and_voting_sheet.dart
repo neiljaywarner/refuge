@@ -599,9 +599,9 @@ class BelongFeedbackAndVotingSheet extends HookConsumerWidget {
                         ],
                       ),
                     ),
-                    if (ref.watch(voteSaveErrorMessageProvider) != null) ...[
+                    if (_voteSheetErrorMessage(ref) case final voteError?) ...[
                       const SizedBox(height: 12),
-                      _VoteSaveErrorBanner(message: ref.watch(voteSaveErrorMessageProvider)!),
+                      _VoteSaveErrorBanner(message: voteError),
                     ],
                     const SizedBox(height: 12),
                     for (final item in features)
@@ -1365,6 +1365,13 @@ class _FeedbackResultBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _voteSheetErrorMessage(WidgetRef ref) {
+  final saveError = ref.watch(voteSaveErrorMessageProvider);
+  if (saveError != null) return saveError;
+  if (ref.watch(featureVotesUploadFailureProvider) != null) return kVoteDidNotSaveMessage;
+  return null;
 }
 
 /// Web Maestro drops some button labels. This node keeps [label] as the

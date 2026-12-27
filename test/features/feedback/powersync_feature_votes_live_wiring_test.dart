@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,9 @@ import 'package:refuge4serverpod/src/core/sync/gateway_powersync_connector.dart'
 import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/firestore_feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_votes_repository.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/vote_persist_failure_bus.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
 
 const _gateway = 'https://gateway.example.test';
 const _powerSyncUrl = 'https://sync.example.test';
@@ -159,6 +163,19 @@ void main() {
       expect(provided, isA<PowerSyncFeatureVotesRepository>());
       expect((provided as PowerSyncFeatureVotesRepository).usesLocalSyncStore, isTrue);
     });
+
+    test('concurrent adds for the same feature keep both member votes', () async {
+      final first = PowerSyncFeatureVotesRepository.synced(database: database);
+      final second = PowerSyncFeatureVotesRepository.synced(database: database);
+      await Future.wait([
+        first.vote(featureId: 'planned-google-sign-in', voterId: 'member-a', wantVoted: true),
+        second.vote(featureId: 'planned-google-sign-in', voterId: 'member-b', wantVoted: true),
+      ]);
+      final stored = await repo.readVote('planned-google-sign-in');
+      expect(stored, isNotNull);
+      expect(stored!.votes, 2);
+      expect(stored.voterIds, containsAll(['member-a', 'member-b']));
+    });
   });
 
   group('Gateway PowerSync connector', () {
@@ -200,13 +217,16 @@ void main() {
         getIdToken: () async => _idToken,
         httpClient: MockClient((request) async => http.Response('denied $_idToken', 401)),
       );
-      try {
-        await connector.fetchCredentials();
-        fail('expected token exchange to throw');
-      } on Object catch (error) {
-        expect(error.toString(), isNot(contains(_idToken)));
-        expect(error.toString(), isNot(contains(_syncJwt)));
-      }
+      await expectLater(
+        connector.fetchCredentials(),
+        throwsA(
+          isA<GatewayAuthException>().having(
+            (error) => error.toString(),
+            'message',
+            allOf(isNot(contains(_idToken)), isNot(contains(_syncJwt))),
+          ),
+        ),
+      );
     });
 
     test('uploadData posts queued feature_votes ops to /batch and completes', () async {
@@ -251,6 +271,72 @@ void main() {
       expect(item['id'], 'planned-google-sign-in');
       expect(item['op'], 'PUT');
       expect(await database.getNextCrudTransaction(), isNull);
+      expect(connector.lastUploadConfirmed, isTrue);
+      expect(connector.lastUploadFailure, isNull);
+    });
+
+    test('terminal 4xx batch refusal is not treated as confirmed delivery', () async {
+      final tempDir = await Directory.systemTemp.createTemp('feature-votes-reject-');
+      final database = PowerSyncDatabase(
+        schema: featureVotesSyncSchema,
+        path: '${tempDir.path}/feature_votes.db',
+      );
+      await database.initialize();
+      addTearDown(() async {
+        await database.close();
+        await tempDir.delete(recursive: true);
+      });
+
+      final repo = PowerSyncFeatureVotesRepository.synced(database: database);
+      await repo.vote(featureId: 'planned-google-sign-in', voterId: 'tester', wantVoted: true);
+
+      final connector = GatewayPowerSyncConnector(
+        gatewayBaseUrl: _gateway,
+        powerSyncUrl: _powerSyncUrl,
+        getIdToken: () async => _idToken,
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/api/auth/token')) {
+            return http.Response(jsonEncode({'token': _syncJwt}), 200);
+          }
+          return http.Response('{"error":"rejected"}', 422);
+        }),
+      );
+
+      await expectLater(
+        connector.uploadData(database),
+        throwsA(isA<GatewayUploadRejectedException>()),
+      );
+      expect(connector.lastUploadConfirmed, isFalse);
+      expect(connector.lastUploadFailure, isNotNull);
+      expect(connector.lastUploadFailure!.statusCode, 422);
+      expect(connector.lastUploadFailure!.featureIds, ['planned-google-sign-in']);
+    });
+
+    testWidgets('vote sheet shows the save error when an upload refusal is reported', (
+      tester,
+    ) async {
+      VoteStorageService.instance.clear();
+      addTearDown(VoteStorageService.instance.clear);
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            featureVotesUploadFailureProvider.overrideWith(
+              (ref) => const GatewayUploadFailure(
+                statusCode: 422,
+                featureIds: ['planned-google-sign-in'],
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
+      expect(find.text(kVoteDidNotSaveMessage), findsOneWidget);
     });
   });
 }

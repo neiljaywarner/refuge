@@ -62,30 +62,36 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
     if (inner != null) {
       return inner.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
     }
-    final existing = await readVote(featureId);
-    if (existing == null && !wantVoted) {
-      return FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
-    }
-    final current =
-        existing ?? FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
-    final tally = applyMemberVote(
-      votes: current.votes,
-      voterIds: current.voterIds,
-      uid: voterId,
-      wantVoted: wantVoted,
-    );
-    if (!tally.changed) return current;
-    final updatedAt = _clock().toUtc();
-    await _requireDatabase().execute(
-      'INSERT OR REPLACE INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
-      [featureId, tally.votes, jsonEncode(tally.voterIds), updatedAt.toIso8601String()],
-    );
-    return FeatureVoteRecord(
-      featureId: featureId,
-      votes: tally.votes,
-      voterIds: List<String>.unmodifiable(tally.voterIds),
-      updatedAt: updatedAt,
-    );
+    return _requireDatabase().writeTransaction((tx) async {
+      final row = await tx.getOptional(
+        'SELECT id, votes, voter_ids, updated_at FROM feature_votes WHERE id = ?',
+        [featureId],
+      );
+      final existing = row == null ? null : _recordFromRow(row);
+      if (existing == null && !wantVoted) {
+        return FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
+      }
+      final current =
+          existing ?? FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
+      final tally = applyMemberVote(
+        votes: current.votes,
+        voterIds: current.voterIds,
+        uid: voterId,
+        wantVoted: wantVoted,
+      );
+      if (!tally.changed) return current;
+      final updatedAt = _clock().toUtc();
+      await tx.execute(
+        'INSERT OR REPLACE INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
+        [featureId, tally.votes, jsonEncode(tally.voterIds), updatedAt.toIso8601String()],
+      );
+      return FeatureVoteRecord(
+        featureId: featureId,
+        votes: tally.votes,
+        voterIds: List<String>.unmodifiable(tally.voterIds),
+        updatedAt: updatedAt,
+      );
+    });
   }
 
   @override

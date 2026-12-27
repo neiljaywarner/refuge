@@ -3,6 +3,7 @@ import 'package:powersync/powersync.dart';
 
 import '../../../core/config/app_flavor.dart';
 import '../../../core/config/feature_votes_backend_mode.dart';
+import '../../../core/sync/gateway_powersync_connector.dart';
 import '../domain/feature_votes_repository.dart';
 import 'feature_voting_repository.dart';
 import 'firestore_feature_votes_repository.dart';
@@ -25,6 +26,12 @@ final backendModeProvider = Provider<BackendMode>(
 /// Defaults to `null` so CI and tests stay on the in-memory fallback unless a
 /// non-prod startup path or a test injects an opened database.
 final featureVotesSyncDatabaseProvider = Provider<PowerSyncDatabase?>((ref) => null);
+
+/// Latest terminal Feature Votes upload refusal. The vote sheet watches this.
+///
+/// Startup can pass `onUploadRejected` on [GatewayPowerSyncConnector] to write
+/// this provider when `/batch` returns a terminal 4xx.
+final featureVotesUploadFailureProvider = StateProvider<GatewayUploadFailure?>((ref) => null);
 
 /// Active [FeatureVotesRepository]. Firestore unless PowerSync is selected.
 ///
