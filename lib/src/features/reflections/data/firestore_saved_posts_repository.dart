@@ -45,9 +45,15 @@ class FirestoreSavedPostsRepository implements SavedPostsRepository {
   }
 
   @override
-  Future<List<SavedPostSnapshot>> readSavedSnapshots(String uid) async {
+  Future<List<SavedPostSnapshot>> readSavedSnapshots(String uid) =>
+      _readSnapshots(uid, failClosed: false);
+
+  Future<List<SavedPostSnapshot>> _readSnapshots(String uid, {required bool failClosed}) async {
     final collection = _collection(uid);
-    if (collection == null) return const [];
+    if (collection == null) {
+      if (failClosed) throw StateError('saved_posts read unavailable');
+      return const [];
+    }
     try {
       final snap = await collection.get().timeout(_savedPostsTimeout);
       return [
@@ -59,6 +65,7 @@ class FirestoreSavedPostsRepository implements SavedPostsRepository {
           ),
       ];
     } catch (_) {
+      if (failClosed) rethrow;
       return const [];
     }
   }
@@ -95,5 +102,5 @@ class FirestoreSavedPostsRepository implements SavedPostsRepository {
 
   @override
   Future<SavedPostsChecksum> aggregateChecksum(String uid) async =>
-      checksumSavedPosts(await readSavedSnapshots(uid));
+      checksumSavedPosts(await _readSnapshots(uid, failClosed: true));
 }

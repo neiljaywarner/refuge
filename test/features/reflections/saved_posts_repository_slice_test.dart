@@ -186,6 +186,47 @@ void main() {
       await repo.save(uid: 'uid-a', postId: 'post-1', data: _savedData(_bookmarkPost('post-1')));
       await repo.remove(uid: 'uid-a', postId: 'post-1');
       expect(await repo.readSavedIds(''), isEmpty);
+      await expectLater(repo.aggregateChecksum('uid-a'), throwsStateError);
+    });
+
+    test('sparse save without savedAt writes a new UTC timestamp', () async {
+      Future<void> refresh(SavedPostsRepository repo, {DateTime Function()? clock}) async {
+        final post = _bookmarkPost('post-stamp');
+        final original = DateTime.utc(2026, 12, 20, 8);
+        await repo.save(
+          uid: 'uid-a',
+          postId: post.id,
+          data: {..._savedData(post), 'savedAt': original.toIso8601String()},
+        );
+        await repo.save(uid: 'uid-a', postId: post.id, data: {'id': post.id});
+        final snapshot = (await repo.readSavedSnapshots('uid-a')).single;
+        expect(snapshot.data['content'], post.content);
+        expect(snapshot.savedAt, isNot(original));
+        expect(snapshot.savedAt?.isUtc, isTrue);
+        if (clock != null) expect(snapshot.savedAt, clock().toUtc());
+      }
+
+      DateTime memoryClock() => DateTime.utc(2026, 12, 26, 15);
+      await refresh(InMemorySavedPostsRepository(clock: memoryClock), clock: memoryClock);
+      await refresh(PowerSyncSavedPostsRepository(clock: memoryClock), clock: memoryClock);
+      await refresh(FirestoreSavedPostsRepository(customFirestore: FakeFirebaseFirestore()));
+    });
+
+    test('explicit savedAt values stay unchanged', () async {
+      Future<void> keep(SavedPostsRepository repo) async {
+        final post = _bookmarkPost('post-keep-stamp');
+        final stamped = DateTime.utc(2026, 12, 21, 9);
+        await repo.save(
+          uid: 'uid-a',
+          postId: post.id,
+          data: {..._savedData(post), 'savedAt': stamped.toIso8601String()},
+        );
+        expect((await repo.readSavedSnapshots('uid-a')).single.savedAt, stamped);
+      }
+
+      await keep(InMemorySavedPostsRepository(clock: () => DateTime.utc(2026, 12, 26, 15)));
+      await keep(PowerSyncSavedPostsRepository(clock: () => DateTime.utc(2026, 12, 26, 15)));
+      await keep(FirestoreSavedPostsRepository(customFirestore: FakeFirebaseFirestore()));
     });
   });
 
@@ -371,6 +412,32 @@ void main() {
       expect(await store.readSavedIds(), isEmpty);
       store.adoptAccount('uid-a');
       expect(await store.readSavedIds(), contains(post.id));
+    });
+
+    test('account switch mid-toggle keeps writes on the original account', () async {
+      final repo = InMemorySavedPostsRepository();
+      final store = SavedPostsStore(environment: 'dev', savedPostsRepository: repo);
+      store.adoptAccount('uid-a');
+      final post = _bookmarkPost('post-race');
+      final pending = store.persistToggle(
+        postId: post.id,
+        isSaved: true,
+        allSavedIds: {post.id},
+        savedPosts: [post],
+        toggledPost: post,
+      );
+      store.adoptAccount('uid-b');
+      await pending;
+
+      final prefs = await SharedPreferences.getInstance();
+      final scopeA = localAccountScope(environment: 'dev', accountId: 'uid-a');
+      final scopeB = localAccountScope(environment: 'dev', accountId: 'uid-b');
+      expect(prefs.getStringList(savedPostIdsKeyForScope(scopeA)), contains(post.id));
+      expect(prefs.getString(savedPostsCacheKeyForScope(scopeA)), contains(post.id));
+      expect(prefs.getStringList(savedPostIdsKeyForScope(scopeB)), isNull);
+      expect(prefs.getString(savedPostsCacheKeyForScope(scopeB)), isNull);
+      expect(await repo.readSavedIds('uid-a'), contains(post.id));
+      expect(await repo.readSavedIds('uid-b'), isEmpty);
     });
   });
 
