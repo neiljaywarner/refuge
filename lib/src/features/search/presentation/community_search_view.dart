@@ -115,6 +115,7 @@ class CommunitySearchView extends HookConsumerWidget {
                           ReflectionCard(
                             post: p,
                             isContrast: isContrast,
+                            repository: repository,
                             onAddReaction: (reactionType) =>
                                 repository.addReaction(postId: p.id, reactionType: reactionType),
                           ),

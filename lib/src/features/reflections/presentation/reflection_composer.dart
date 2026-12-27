@@ -236,33 +236,36 @@ class ReflectionComposer extends HookWidget {
                   textField: true,
                   label: 'Share an unhurried thought',
                   hint: 'Opens the reflection composer',
-                  child: TextField(
-                    key: const Key('reflection_composer_input'),
-                    controller: contentController,
-                    minLines: 1,
-                    maxLines: collapsedHintLines,
-                    onTap: () {
-                      isExpanded.value = true;
-                    },
-                    onChanged: (val) {
-                      if (val.trim().isNotEmpty && !isExpanded.value) {
+                  child: ExcludeSemantics(
+                    child: TextField(
+                      key: const Key('reflection_composer_input'),
+                      controller: contentController,
+                      minLines: 1,
+                      maxLines: collapsedHintLines,
+                      onTap: () {
                         isExpanded.value = true;
-                      }
-                    },
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: collapsedComposerHint(
-                        bema: _composerIsBema(context),
-                        spaceSlug: selectedSpace,
+                      },
+                      onChanged: (val) {
+                        if (val.trim().isNotEmpty && !isExpanded.value) {
+                          isExpanded.value = true;
+                        }
+                      },
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: collapsedComposerHint(
+                          bema: _composerIsBema(context),
+                          spaceSlug: selectedSpace,
+                        ),
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).textTheme.bodySmall?.color
+                              ?.withValues(alpha: 0.7),
+                        ),
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 6),
                       ),
-                      hintStyle: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                      style: const TextStyle(fontSize: 13),
                     ),
-                    style: const TextStyle(fontSize: 13),
                   ),
                 ),
               ),
@@ -507,21 +510,23 @@ class ReflectionComposer extends HookWidget {
                             return KeyEventResult.ignored;
                           }
                         : null,
-                    child: TextField(
-                      key: const Key('reflection_composer_input'),
-                      controller: contentController,
-                      autofocus: true,
-                      maxLines: isImagePost || attachedMeme.value != null ? 2 : 3,
-                      decoration: InputDecoration(
-                        hintText: isImagePost
-                            ? 'Add an optional caption, thought, or context for this image...'
-                            : 'Share an unhurried thought, Scripture insight, or relatable reflection...',
-                        hintStyle: const TextStyle(fontSize: 12),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12.0),
-                          borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                    child: ExcludeSemantics(
+                      child: TextField(
+                        key: const Key('reflection_composer_input'),
+                        controller: contentController,
+                        autofocus: true,
+                        maxLines: isImagePost || attachedMeme.value != null ? 2 : 3,
+                        decoration: InputDecoration(
+                          hintText: isImagePost
+                              ? 'Add an optional caption, thought, or context for this image...'
+                              : 'Share an unhurried thought, Scripture insight, or relatable reflection...',
+                          hintStyle: const TextStyle(fontSize: 12),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12.0),
+                            borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                          ),
+                          contentPadding: const EdgeInsets.all(12.0),
                         ),
-                        contentPadding: const EdgeInsets.all(12.0),
                       ),
                     ),
                   ),

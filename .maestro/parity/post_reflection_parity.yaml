@@ -46,8 +46,12 @@ tags:
             - tapOn:
                 id: "delete_own_reflection_confirm_button"
             - extendedWaitUntil:
-                notVisible: ".*Parity slice four quiet thought.*"
+                notVisible:
+                  id: "delete_own_reflection_dialog"
                 timeout: 15000
+- extendedWaitUntil:
+    notVisible: ".*Parity slice four quiet thought.*"
+    timeout: 15000
 
 - tapOn:
     id: "reflection_composer"
@@ -55,8 +59,11 @@ tags:
     id: "reflection_composer_input"
 - inputText: "Parity slice four quiet thought"
 - hideKeyboard
-- ensureVisible:
-    id: "publish_reflection_button"
+- scrollUntilVisible:
+    element:
+      id: "publish_reflection_button"
+    direction: DOWN
+    timeout: 15000
 - tapOn:
     id: "publish_reflection_button"
 - extendedWaitUntil:

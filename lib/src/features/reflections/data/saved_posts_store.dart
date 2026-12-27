@@ -214,19 +214,34 @@ class SavedPostsStore {
     final scope = localAccountScope(environment: environment, accountId: accountId);
     try {
       final prefs = await _safePrefs();
-      if (prefs == null) return;
-      final ids = {...?prefs.getStringList(savedPostIdsKeyForScope(scope)), post.id};
-      await prefs.setStringList(savedPostIdsKeyForScope(scope), ids.toList());
-      final cache = <String, dynamic>{};
-      final raw = prefs.getString(savedPostsCacheKeyForScope(scope));
-      if (raw != null && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map) {
-          cache.addAll(Map<String, dynamic>.from(decoded));
+      if (prefs != null) {
+        final ids = {...?prefs.getStringList(savedPostIdsKeyForScope(scope)), post.id};
+        await prefs.setStringList(savedPostIdsKeyForScope(scope), ids.toList());
+        final cache = <String, dynamic>{};
+        final raw = prefs.getString(savedPostsCacheKeyForScope(scope));
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) {
+            cache.addAll(Map<String, dynamic>.from(decoded));
+          }
         }
+        cache[post.id] = post.copyWith(isSaved: true).toJson();
+        await prefs.setString(savedPostsCacheKeyForScope(scope), jsonEncode(cache));
       }
-      cache[post.id] = post.copyWith(isSaved: true).toJson();
-      await prefs.setString(savedPostsCacheKeyForScope(scope), jsonEncode(cache));
+    } catch (_) {}
+
+    final uid = accountId?.trim();
+    if (uid == null || uid.isEmpty || uid == 'guest') return;
+    try {
+      await _repository.save(
+        uid: uid,
+        postId: post.id,
+        data: {
+          ...post.copyWith(isSaved: true).toJson(),
+          'id': post.id,
+          'savedAt': DateTime.now().toUtc().toIso8601String(),
+        },
+      );
     } catch (_) {}
   }
 }

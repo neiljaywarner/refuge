@@ -36,6 +36,9 @@ class ReflectionCard extends ConsumerWidget {
   /// [BemaThisWeekCard]. Search and Saved for Later leave this false.
   final bool hideDuplicateWeeklyLinks;
 
+  /// Feed repository used for delete. Defaults to [postRepositoryProvider].
+  final PostRepository? repository;
+
   const ReflectionCard({
     super.key,
     required this.post,
@@ -45,6 +48,7 @@ class ReflectionCard extends ConsumerWidget {
     this.isHighlighted = false,
     this.onNavigateToSaved,
     this.hideDuplicateWeeklyLinks = false,
+    this.repository,
   });
 
   @override
@@ -324,7 +328,10 @@ class ReflectionCard extends ConsumerWidget {
                               if (!confirmed || !context.mounted) return;
                               final messenger = ScaffoldMessenger.maybeOf(context);
                               try {
-                                await ref.read(postRepositoryProvider).deletePost(postId: post.id);
+                                final injected = repository;
+                                final PostRepository posts =
+                                    injected ?? ref.read(postRepositoryProvider);
+                                await posts.deletePost(postId: post.id);
                               } catch (_) {
                                 if (messenger == null || !messenger.mounted) return;
                                 messenger.showSnackBar(

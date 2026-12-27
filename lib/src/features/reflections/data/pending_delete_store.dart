@@ -107,8 +107,11 @@ class PendingDeleteStore {
     final prefs = await _safePrefs();
     if (prefs == null) return false;
     try {
-      return await prefs.setString(key, encoded);
+      final written = await prefs.setString(key, encoded);
+      if (!written) await _reloadAfterFailedWrite(prefs);
+      return written;
     } catch (_) {
+      await _reloadAfterFailedWrite(prefs);
       return false;
     }
   }
@@ -123,6 +126,12 @@ class PendingDeleteStore {
       }
     });
     return result.future;
+  }
+
+  Future<void> _reloadAfterFailedWrite(SharedPreferences prefs) async {
+    try {
+      await prefs.reload();
+    } catch (_) {}
   }
 
   Future<SharedPreferences?> _safePrefs() {

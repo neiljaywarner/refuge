@@ -185,6 +185,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   bool _didAdopt = false;
   int _accountGeneration = 0;
   final Set<String> _deletedPostIds = {};
+  Future<void> _deletedIdsTail = Future<void>.value();
 
   bool get isLiveConnected => _isLiveConnected;
 
@@ -238,10 +239,12 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     final generation = ++_accountGeneration;
     _outbox.adoptAccount(next);
     _pendingDeletes.adoptAccount(next);
-    _deletedPostIds.clear();
-    final ids = await _pendingDeletes.ids();
-    if (_accountGeneration != generation) return;
-    _deletedPostIds.addAll(ids);
+    await _serializeDeleted(() async {
+      _deletedPostIds.clear();
+      final ids = await _pendingDeletes.ids();
+      if (_accountGeneration != generation) return;
+      _deletedPostIds.addAll(ids);
+    });
     _fallback.dropPendingPosts();
     await _fallback.adoptAccount(next);
     if (_accountGeneration != generation) return;
@@ -251,12 +254,27 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   bool _sameAccount(String? originAccount, bool originAdopted) =>
       _didAdopt == originAdopted && _adoptedAccount == originAccount;
 
-  Future<void> _loadDeletedIds() async {
+  Future<void> _serializeDeleted(Future<void> Function() action) {
+    final result = Completer<void>();
+    _deletedIdsTail = _deletedIdsTail.then((_) async {
+      try {
+        await action();
+        result.complete();
+      } catch (error, stack) {
+        result.completeError(error, stack);
+      }
+    });
+    return result.future;
+  }
+
+  Future<void> _loadDeletedIds() {
     final generation = _accountGeneration;
-    final ids = await _pendingDeletes.idsIfAvailable();
-    if (ids == null || _accountGeneration != generation) return;
-    // Union so a prune of settled durable ids cannot drop an in-flight flush race.
-    _deletedPostIds.addAll(ids);
+    return _serializeDeleted(() async {
+      final ids = await _pendingDeletes.idsIfAvailable();
+      if (ids == null || _accountGeneration != generation) return;
+      // Union so a prune of settled durable ids cannot drop an in-flight flush race.
+      _deletedPostIds.addAll(ids);
+    });
   }
 
   List<Post> _withoutDeleted(Iterable<Post> posts) => [
@@ -266,8 +284,6 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
 
   @override
   Future<List<Post>> getPosts({required String spaceKey}) async {
-    await _loadDeletedIds();
-    await _retryPendingDeletes();
     await _flushPending();
     final fsRows = <Post>[];
     var fsAuthoritative = false;
@@ -508,8 +524,6 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     }
 
     controller.onListen = () async {
-      await _loadDeletedIds();
-      await _retryPendingDeletes();
       await _flushPending();
       if (disposed) return;
       subscriptions.add(
@@ -677,19 +691,24 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     _assertAuthorCanDelete(existing ?? pendingPost);
     final wasPending = pendingPost != null;
     final wasSaved = existing?.isSaved == true || _fallback.isPostSaved(postId);
-    final marked = await _pendingDeletes.add(postId, storageKey: originDeleteKey);
+    var marked = false;
+    await _serializeDeleted(() async {
+      marked = await _pendingDeletes.add(postId, storageKey: originDeleteKey);
+      if (marked && _sameAccount(originAccount, originAdopted)) {
+        _deletedPostIds.add(postId);
+      }
+    });
     if (!marked) {
       throw StateError('Could not persist the pending reflection delete.');
     }
-    if (_sameAccount(originAccount, originAdopted)) {
-      _deletedPostIds.add(postId);
-    }
     final removedFromOutbox = await _outbox.remove(postId, storageKey: originOutboxKey);
     if (!removedFromOutbox) {
-      if (_sameAccount(originAccount, originAdopted)) {
-        _deletedPostIds.remove(postId);
-      }
-      await _pendingDeletes.remove(postId, storageKey: originDeleteKey);
+      await _serializeDeleted(() async {
+        if (_sameAccount(originAccount, originAdopted)) {
+          _deletedPostIds.remove(postId);
+        }
+        await _pendingDeletes.remove(postId, storageKey: originDeleteKey);
+      });
       throw StateError('Could not clear the pending reflection.');
     }
     if (_sameAccount(originAccount, originAdopted)) {
@@ -737,13 +756,15 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     required String originOutboxKey,
     required String originDeleteKey,
   }) async {
-    final cancelled = await _pendingDeletes.remove(postId, storageKey: originDeleteKey);
-    if (!cancelled) {
-      throw StateError('Could not cancel the pending reflection delete.');
-    }
-    if (_sameAccount(originAccount, originAdopted)) {
-      _deletedPostIds.remove(postId);
-    }
+    await _serializeDeleted(() async {
+      final cancelled = await _pendingDeletes.remove(postId, storageKey: originDeleteKey);
+      if (!cancelled) {
+        throw StateError('Could not cancel the pending reflection delete.');
+      }
+      if (_sameAccount(originAccount, originAdopted)) {
+        _deletedPostIds.remove(postId);
+      }
+    });
     final restored = existing ?? pendingPost;
     if (restored == null) return;
     final row = wasSaved ? restored.copyWith(isSaved: true) : restored;
@@ -870,10 +891,12 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
         continue;
       }
       if (_accountGeneration != generation) return;
-      final removed = await _pendingDeletes.remove(postId, storageKey: originDeleteKey);
-      if (removed && _accountGeneration == generation) {
-        _deletedPostIds.remove(postId);
-      }
+      await _serializeDeleted(() async {
+        final removed = await _pendingDeletes.remove(postId, storageKey: originDeleteKey);
+        if (removed && _accountGeneration == generation) {
+          _deletedPostIds.remove(postId);
+        }
+      });
     }
   }
 
@@ -884,13 +907,20 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     final originOutboxKey = _outbox.storageKey;
     final originDeleteKey = _pendingDeletes.storageKey;
     await _outbox.remove(postId, storageKey: originOutboxKey);
-    if (_accountGeneration == originGeneration && !_deletedPostIds.contains(postId)) {
-      final durable = await _pendingDeletes.idsIfAvailable(storageKey: originDeleteKey);
-      if (durable == null || !durable.contains(postId)) return;
-      if (_accountGeneration == originGeneration) {
-        _deletedPostIds.add(postId);
+    var keepGoing = true;
+    await _serializeDeleted(() async {
+      if (_accountGeneration == originGeneration && !_deletedPostIds.contains(postId)) {
+        final durable = await _pendingDeletes.idsIfAvailable(storageKey: originDeleteKey);
+        if (durable == null || !durable.contains(postId)) {
+          keepGoing = false;
+          return;
+        }
+        if (_accountGeneration == originGeneration) {
+          _deletedPostIds.add(postId);
+        }
       }
-    }
+    });
+    if (!keepGoing) return;
     if (_sameAccount(originAccount, originAdopted)) {
       await _fallback.deletePost(postId: postId);
     }
@@ -900,10 +930,12 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       await fs.collection(collectionName).doc(postId).delete().timeout(const Duration(seconds: 2));
     } catch (error, stack) {
       talker.handle(error, stack, 'Firestore reflection delete retry failed');
-      await _pendingDeletes.add(postId, storageKey: originDeleteKey);
-      if (_accountGeneration == originGeneration) {
-        _deletedPostIds.add(postId);
-      }
+      await _serializeDeleted(() async {
+        await _pendingDeletes.add(postId, storageKey: originDeleteKey);
+        if (_accountGeneration == originGeneration) {
+          _deletedPostIds.add(postId);
+        }
+      });
     }
   }
 }

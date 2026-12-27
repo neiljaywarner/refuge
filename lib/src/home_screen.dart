@@ -623,6 +623,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                         return ReflectionCard(
                           post: p,
                           isContrast: isContrast,
+                          repository: activeRepository,
                           isHighlighted: highlightedPostId.value == p.id,
                           onNavigateToSaved: () => selectSpace('saved_for_later'),
                           hideDuplicateWeeklyLinks:
