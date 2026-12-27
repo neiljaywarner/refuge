@@ -419,18 +419,13 @@ void main() {
 
     testWidgets('signed-in missing remote record treats the first click as a vote', (tester) async {
       String? uid;
-      final votesRepo = _RecordingFeatureVotesRepository(
-        InMemoryFeatureVotesRepository(
-          seed: [
-            const FeatureVoteRecord(featureId: 'planned-google-sign-in', votes: 0, voterIds: []),
-          ],
-        ),
-      );
+      final votesRepo = _RecordingFeatureVotesRepository(InMemoryFeatureVotesRepository());
       await pumpSheet(tester, votesRepo: votesRepo, memberId: () => uid);
       await revealVoteButton(tester, 'planned-google-sign-in');
       await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
       await tester.pumpAndSettle();
       expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
+      expect(await votesRepo.readVote('planned-google-sign-in'), isNull);
 
       uid = 'member-a';
       await tester.tap(find.byKey(const Key('vote_button_planned-native-store-apps')));

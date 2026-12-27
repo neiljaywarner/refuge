@@ -100,19 +100,10 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     if (records != null) {
       _rememberConfirmedRecords(state, records);
       state = _mergeVoteRecords(state, records);
-      _syncSignedInVoteStorage(state);
       return;
     }
     if (_currentMemberId() == null) return;
     state = [for (final item in state) item.copyWith(userVoted: false)];
-    _syncSignedInVoteStorage(state);
-  }
-
-  void _syncSignedInVoteStorage(List<VotableFeatureItem> items) {
-    if (_currentMemberId() == null) return;
-    for (final item in items) {
-      VoteStorageService.instance.setFeatureVoted(item.id, item.userVoted);
-    }
   }
 
   Future<void> _hydrateVotes(FeatureVotesRepository votesRepo) async {
@@ -127,7 +118,6 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
       _lastVoteRecords = records;
       _rememberConfirmedRecords(state, records);
       state = _mergeVoteRecords(state, records);
-      _syncSignedInVoteStorage(state);
     } catch (_) {
       // Keep the Belong 1.0 catalog when the selected store is unavailable.
     }
@@ -192,6 +182,11 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
         !_confirmedItems.containsKey(featureId) &&
         !_preWriteFallbacks.containsKey(featureId)) {
       _preWriteFallbacks[featureId] = prior.first;
+    }
+    // Align the shared device cache with the displayed signed-in flag so a
+    // catalog toggle follows the current member instead of a stale guest bit.
+    if (voterId != null && prior.isNotEmpty) {
+      VoteStorageService.instance.setFeatureVoted(featureId, prior.first.userVoted);
     }
     state = repo.toggleVote(state, featureId);
     final voted = state.where((item) => item.id == featureId);
@@ -272,6 +267,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
         wantVoted: wantVoted,
       );
       if (_disposed) return;
+      _rememberAcceptedVote(record);
       if (_currentMemberId() != voterId) {
         _clearPendingIfCurrent(featureId, revision);
         return;
@@ -301,6 +297,19 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
       _preWriteFallbacks.remove(featureId);
       ref.read(voteSaveErrorMessageProvider.notifier).state = kVoteDidNotSaveMessage;
     }
+  }
+
+  void _rememberAcceptedVote(FeatureVoteRecord record) {
+    final cachedRecords = _lastVoteRecords;
+    if (cachedRecords == null) {
+      _lastVoteRecords = [record];
+      return;
+    }
+    _lastVoteRecords = [
+      for (final cached in cachedRecords)
+        if (cached.featureId != record.featureId) cached,
+      record,
+    ];
   }
 
   void _clearPendingIfCurrent(String featureId, int revision) {
