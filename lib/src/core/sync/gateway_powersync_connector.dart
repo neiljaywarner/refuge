@@ -75,10 +75,19 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     return Uri.parse('$trimmed$suffix');
   }
 
+  void _requireSecureGateway() {
+    final uri = Uri.parse(gatewayBaseUrl);
+    final host = uri.host.toLowerCase();
+    final loopback = host == 'localhost' || host == '127.0.0.1' || host == '::1';
+    if (uri.scheme == 'https' || (uri.scheme == 'http' && loopback)) return;
+    throw const GatewayAuthException(400, 'Gateway origin must use HTTPS');
+  }
+
   @override
   Future<PowerSyncCredentials?> fetchCredentials() async {
     final idToken = (await getIdToken())?.trim();
     if (idToken == null || idToken.isEmpty) return null;
+    _requireSecureGateway();
 
     final response = await _httpClient
         .post(
@@ -129,6 +138,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
       }
 
       lastUploadConfirmed = false;
+      _requireSecureGateway();
       final credentials = await getCredentialsCached();
       if (credentials == null || credentials.token.isEmpty) {
         throw const GatewayAuthException(401, 'Not signed in for batch upload');
@@ -150,7 +160,11 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         lastUploadConfirmed = true;
         lastUploadFailure = null;
         await tx.complete();
-        onUploadConfirmed?.call();
+        try {
+          onUploadConfirmed?.call();
+        } on Object {
+          // Delivery already completed; a notification failure must not fail the upload.
+        }
         continue;
       }
       if (_conclusiveRejects.contains(response.statusCode)) {

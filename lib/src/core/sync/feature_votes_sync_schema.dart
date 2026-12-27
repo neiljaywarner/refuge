@@ -18,10 +18,21 @@ class const RefugeSyncEndpointConfig({
   required final String powerSyncUrl,
 }) {
   /// Reads `GATEWAY_BASE_URL` and `POWERSYNC_URL`, or `null` when either is absent.
+  ///
+  /// Remote origins must use HTTPS. Loopback HTTP is allowed for local QA.
   static RefugeSyncEndpointConfig? fromEnvironment() {
     const gateway = String.fromEnvironment('GATEWAY_BASE_URL');
     const powerSync = String.fromEnvironment('POWERSYNC_URL');
     if (gateway.isEmpty || powerSync.isEmpty) return null;
+    if (!_isSecureOrigin(gateway) || !_isSecureOrigin(powerSync)) return null;
     return .new(gatewayBaseUrl: gateway, powerSyncUrl: powerSync);
+  }
+
+  static bool _isSecureOrigin(String value) {
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.host.isEmpty) return false;
+    final host = uri.host.toLowerCase();
+    final loopback = host == 'localhost' || host == '127.0.0.1' || host == '::1';
+    return uri.scheme == 'https' || (uri.scheme == 'http' && loopback);
   }
 }

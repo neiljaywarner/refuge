@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -343,8 +344,12 @@ void main() {
       expect(connector.lastUploadConfirmed, isTrue);
 
       await repo.vote(featureId: 'planned-native-store-apps', voterId: 'tester', wantVoted: true);
-      await expectLater(connector.uploadData(database), throwsA(anything));
+      await expectLater(connector.uploadData(database), throwsA(isA<TimeoutException>()));
       expect(connector.lastUploadConfirmed, isFalse);
+      final pending = await database.getNextCrudTransaction();
+      expect(pending, isNotNull);
+      expect(pending!.crud.single.table, 'feature_votes');
+      expect(pending.crud.single.id, 'planned-native-store-apps');
     });
 
     test('a throwing rejection callback still completes the refused transaction', () async {
@@ -375,7 +380,10 @@ void main() {
         }),
       );
 
-      await expectLater(connector.uploadData(database), throwsA(anything));
+      await expectLater(
+        connector.uploadData(database),
+        throwsA(isA<GatewayUploadRejectedException>()),
+      );
       expect(await database.getNextCrudTransaction(), isNull);
       expect(connector.lastUploadConfirmed, isFalse);
       expect(connector.lastUploadFailure?.statusCode, 422);
@@ -395,6 +403,7 @@ void main() {
 
       final repo = PowerSyncFeatureVotesRepository.synced(database: database);
       var confirmed = 0;
+      var refuseNext = true;
       final connector = GatewayPowerSyncConnector(
         gatewayBaseUrl: _gateway,
         powerSyncUrl: _powerSyncUrl,
@@ -404,15 +413,88 @@ void main() {
           if (request.url.path.endsWith('/api/auth/token')) {
             return http.Response(jsonEncode({'token': _syncJwt}), 200);
           }
+          if (refuseNext) {
+            refuseNext = false;
+            return http.Response('{"error":"rejected"}', 422);
+          }
           return http.Response('{"ok":true}', 200);
         }),
       );
 
       await repo.vote(featureId: 'planned-google-sign-in', voterId: 'tester', wantVoted: true);
+      await expectLater(
+        connector.uploadData(database),
+        throwsA(isA<GatewayUploadRejectedException>()),
+      );
+      expect(connector.lastUploadFailure, isNotNull);
+      expect(connector.lastUploadFailure!.statusCode, 422);
+      expect(confirmed, 0);
+
+      await repo.vote(featureId: 'planned-native-store-apps', voterId: 'tester', wantVoted: true);
       await connector.uploadData(database);
       expect(confirmed, 1);
       expect(connector.lastUploadConfirmed, isTrue);
       expect(connector.lastUploadFailure, isNull);
+    });
+
+    test('a throwing confirmation callback does not fail a completed upload', () async {
+      final tempDir = await Directory.systemTemp.createTemp('feature-votes-confirm-callback-');
+      final database = PowerSyncDatabase(
+        schema: featureVotesSyncSchema,
+        path: '${tempDir.path}/feature_votes.db',
+      );
+      await database.initialize();
+      addTearDown(() async {
+        await database.close();
+        await tempDir.delete(recursive: true);
+      });
+
+      final repo = PowerSyncFeatureVotesRepository.synced(database: database);
+      await repo.vote(featureId: 'planned-google-sign-in', voterId: 'tester', wantVoted: true);
+      await repo.vote(featureId: 'planned-native-store-apps', voterId: 'tester', wantVoted: true);
+
+      var batchCalls = 0;
+      final connector = GatewayPowerSyncConnector(
+        gatewayBaseUrl: _gateway,
+        powerSyncUrl: _powerSyncUrl,
+        getIdToken: () async => _idToken,
+        onUploadConfirmed: () => throw StateError('callback failed'),
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/api/auth/token')) {
+            return http.Response(jsonEncode({'token': _syncJwt}), 200);
+          }
+          batchCalls++;
+          return http.Response('{"ok":true}', 200);
+        }),
+      );
+
+      await connector.uploadData(database);
+      expect(batchCalls, 2);
+      expect(await database.getNextCrudTransaction(), isNull);
+      expect(connector.lastUploadConfirmed, isTrue);
+      expect(connector.lastUploadFailure, isNull);
+    });
+
+    test('plain HTTP gateway origins are refused before credentials are sent', () async {
+      final connector = GatewayPowerSyncConnector(
+        gatewayBaseUrl: 'http://gateway.example.test',
+        powerSyncUrl: _powerSyncUrl,
+        getIdToken: () async => _idToken,
+        httpClient: MockClient(
+          (request) async => fail('HTTP gateway must not receive credentials'),
+        ),
+      );
+
+      await expectLater(
+        connector.fetchCredentials(),
+        throwsA(
+          isA<GatewayAuthException>().having(
+            (error) => error.toString(),
+            'message',
+            allOf(isNot(contains(_idToken)), contains('HTTPS')),
+          ),
+        ),
+      );
     });
   });
 }
