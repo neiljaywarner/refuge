@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/feature_votes_repository.dart';
@@ -13,12 +15,14 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
   FirestoreFeatureVotesRepository({
     this.collectionPath = 'feature_votes',
     this.customFirestore,
+    this.readbackTimeout = const Duration(seconds: 2),
     List<FeatureVoteRecord>? seed,
     DateTime Function()? clock,
   }) : _memory = seed == null ? null : InMemoryFeatureVotesRepository(seed: seed, clock: clock);
 
   final String collectionPath;
   final FirebaseFirestore? customFirestore;
+  final Duration readbackTimeout;
   final InMemoryFeatureVotesRepository? _memory;
 
   FirebaseFirestore? get _firestore {
@@ -90,8 +94,10 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
         transaction.set(ref, {'id': featureId, ..._catalogFields(featureId), ...voteFields});
       }
     });
+    // Prefer the persisted record so callers see lastVotedAt. A failed readback
+    // still returns the committed tally so the write is not reported as lost.
     try {
-      final persisted = await readVote(featureId);
+      final persisted = await readVote(featureId).timeout(readbackTimeout);
       if (persisted != null) return persisted;
     } catch (_) {
       // A confirmed commit must not surface as a failed vote if readback fails.

@@ -14,6 +14,7 @@ Parent epic: [#513](https://github.com/neiljaywarner/refuge/issues/513).
 | Privacy scan | pre-push | | |
 | Firebase Hosting (dev site on `main`; production on release) | | | deploy workflow |
 | Patrol, Maestro, Firebase Test Lab | | | manual or a later workflow |
+| Read-only web/PWA smoke (`tool/run_web_pwa_smoke.sh`) | optional | non-blocking job on web/UI PRs; local `flutter build web` on `127.0.0.1` | |
 | GitHub Release and App Distribution | | | manual, or a deploy `workflow_dispatch` input for Android |
 
 Install hooks once per clone:
@@ -61,6 +62,14 @@ Under `lib/`, call `AppLogger.debug`, `AppLogger.info`, `AppLogger.warning`, or 
 `custom_lint` 0.8.1 cannot be added on this SDK. It supports analyzer 8, and Dart 3.13 loads analyzer plugins through `analysis_server_plugin`. The same checks live in `packages/belong_lints`. Run `dart analyze` from the repository root to see them. `flutter analyze` on this SDK does not report those plugin diagnostics. Restart the analysis server after pulling the plugin.
 
 CI runs `dart analyze` and fails the job when any `belong_lints` diagnostic or pyramid_lint `dispose_controllers` appears. Other analyzer errors already on `main` do not fail that step.
+
+### How do I run the read-only web/PWA smoke suite?
+
+```bash
+bash tool/run_web_pwa_smoke.sh
+```
+
+That builds Flutter web, serves `build/web` on `127.0.0.1`, and checks the public sign-in screen at 1280x800 and 390x844. Production hosting is refused. The pull-request job is non-blocking (`continue-on-error: true`) until the suite is stable. See issue #1166.
 
 ### Why did analyze fail on `prefer_use_text_editing_controller`?
 

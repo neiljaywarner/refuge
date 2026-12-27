@@ -39,6 +39,7 @@ integration_test/test_bundle.dart
 appwrite/functions/*/node_modules/
 functions/node_modules/
 tool/rules_emulator/node_modules/
+tool/web_pwa_smoke/node_modules/
 firestore-debug.log
 firebase-debug.log
 ui-debug.log

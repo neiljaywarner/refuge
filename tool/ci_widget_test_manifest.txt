@@ -145,6 +145,7 @@ test/tool/analyze_app_reviews_test.dart
 test/tool/check_line_coverage_test.dart
 test/tool/lcov_summary_test.dart
 test/tool/cli_tools_test.dart
+test/tool/web_pwa_smoke_guard_test.dart
 test/tool/firebase_test_lab_support_test.dart
 test/tool/firestore_appwrite_backup_test.dart
 test/tool/generate_belong_icons_test.dart
@@ -188,6 +189,8 @@ test/features/feedback/belong_feedback_star_sentiment_test.dart
 test/features/feedback/local_feedback_receipt_test.dart
 test/features/feedback/resilient_feature_voting_test.dart
 test/features/feedback/feature_votes_repository_slice_test.dart
+test/features/feedback/feature_votes_checksum_harness_test.dart
+test/features/feedback/feature_votes_queue_hardening_test.dart
 test/features/profile/profile_storage_io_isolation_test.dart
 test/features/reflections/firestore_post_repository_fallback_test.dart
 test/features/reflections/delete_own_reflection_test.dart
@@ -247,6 +250,7 @@ test/features/reflections/reflection_composer_escape_test.dart
 test/features/reflections/reflection_feed_reaction_widget_test.dart
 test/features/reflections/reflection_post_media_test.dart
 test/features/reflections/save_for_later_bookmarks_test.dart
+test/features/reflections/saved_posts_repository_slice_test.dart
 test/features/reflections/saved_for_later_functional_audit_test.dart
 test/features/reflections/single_send_replies_test.dart
 test/features/search/community_search_tag_match_test.dart

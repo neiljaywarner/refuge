@@ -7,7 +7,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/post.dart';
+import '../domain/saved_posts_repository.dart';
+import 'firestore_saved_posts_repository.dart';
 import 'local_account_scope.dart';
+import 'saved_posts_providers.dart';
 
 /// Legacy device-global keys. They are intentionally unread so a second
 /// account cannot inherit the first account's private bookmarks.
@@ -21,20 +24,27 @@ String savedPostIdsKeyForScope(String scope) => 'belong_saved_post_ids_v1_$scope
 String savedPostsCacheKeyForScope(String scope) => 'belong_saved_posts_cache_v1_$scope';
 
 /// Persists private "Save for Later" bookmarks locally in [SharedPreferences]
-/// and mirrors them to the signed-in member's private Firestore subcollection
-/// (`users/{uid}/saved_posts/{postId}`).
+/// and mirrors them through [SavedPostsRepository] to the signed-in member's
+/// private store (`users/{uid}/saved_posts/{postId}` on the Firestore default).
 ///
 /// Local keys include the Firebase uid and the dev/prod partition. Sign-out
 /// and account switches call [adoptAccount], which points later reads and
 /// writes at the new member's bucket.
 class SavedPostsStore {
-  SavedPostsStore({this.customFirestore, this.customUserId, this.environment = 'dev'});
+  SavedPostsStore({
+    this.customFirestore,
+    this.customUserId,
+    this.environment = 'dev',
+    this.savedPostsRepository,
+  });
 
   final FirebaseFirestore? customFirestore;
   final String? customUserId;
   final String environment;
+  final SavedPostsRepository? savedPostsRepository;
   String? _accountId;
   bool _adopted = false;
+  SavedPostsRepository? _resolvedRepository;
 
   /// Guards [SharedPreferences.getInstance] inside a dedicated zone so widget
   /// tests that do not register a `shared_preferences` mock channel never leak
@@ -57,13 +67,11 @@ class SavedPostsStore {
     return result.future;
   }
 
-  FirebaseFirestore? get _firestore {
-    if (customFirestore != null) return customFirestore;
-    try {
-      if (Firebase.apps.isNotEmpty) return FirebaseFirestore.instance;
-    } catch (_) {}
-    return null;
-  }
+  SavedPostsRepository get _repository =>
+      savedPostsRepository ??
+      (_resolvedRepository ??= customFirestore != null
+          ? FirestoreSavedPostsRepository(customFirestore: customFirestore)
+          : resolveSavedPostsRepository(environment: environment));
 
   /// Points later local reads and writes at [accountId].
   ///
@@ -101,21 +109,10 @@ class SavedPostsStore {
       }
     } catch (_) {}
 
-    final fs = _firestore;
     final uid = _uid;
-    if (fs != null && uid != null) {
+    if (uid != null) {
       try {
-        final snap = await fs
-            .collection('users')
-            .doc(uid)
-            .collection('saved_posts')
-            .get()
-            .timeout(const Duration(seconds: 2));
-        for (final doc in snap.docs) {
-          if (doc.id.trim().isNotEmpty) {
-            ids.add(doc.id);
-          }
-        }
+        ids.addAll(await _repository.readSavedIds(uid));
       } catch (_) {}
     }
     return ids;
@@ -144,19 +141,13 @@ class SavedPostsStore {
       }
     } catch (_) {}
 
-    final fs = _firestore;
     final uid = _uid;
-    if (fs != null && uid != null) {
+    if (uid != null) {
       try {
-        final snap = await fs
-            .collection('users')
-            .doc(uid)
-            .collection('saved_posts')
-            .get()
-            .timeout(const Duration(seconds: 2));
-        for (final doc in snap.docs) {
-          final data = doc.data();
-          final post = Post.fromJson({...data, 'id': data['id'] ?? doc.id}).copyWith(isSaved: true);
+        for (final snapshot in await _repository.readSavedSnapshots(uid)) {
+          final data = snapshot.data;
+          final post = Post.fromJson({...data, 'id': data['id'] ?? snapshot.postId})
+              .copyWith(isSaved: true);
           if (post.id.isNotEmpty) {
             result[post.id] = post;
           }
@@ -167,7 +158,7 @@ class SavedPostsStore {
   }
 
   /// Persists the updated set of saved post IDs and snapshots locally, and
-  /// mirrors the specific [postId] toggle to Firestore when signed in.
+  /// mirrors the specific [postId] toggle through the selected repository.
   Future<void> persistToggle({
     required String postId,
     required bool isSaved,
@@ -176,7 +167,8 @@ class SavedPostsStore {
     Post? toggledPost,
   }) async {
     // Bind writes to the account that started this mutation. AuthGate can
-    // adopt another account while SharedPreferences or Firestore is awaiting.
+    // adopt another account while SharedPreferences or the saved-posts
+    // repository is awaiting.
     final scope = _scope;
     final uid = _uid;
     try {
@@ -196,20 +188,20 @@ class SavedPostsStore {
       }
     } catch (_) {}
 
-    final fs = _firestore;
-    if (fs == null || uid == null) return;
-    final docRef = fs.collection('users').doc(uid).collection('saved_posts').doc(postId);
+    if (uid == null) return;
     try {
       if (isSaved) {
-        await docRef
-            .set({
-              if (toggledPost != null) ...toggledPost.copyWith(isSaved: true).toJson(),
-              'id': postId,
-              'savedAt': DateTime.now().toUtc().toIso8601String(),
-            }, SetOptions(merge: true))
-            .timeout(const Duration(seconds: 2));
+        await _repository.save(
+          uid: uid,
+          postId: postId,
+          data: {
+            if (toggledPost != null) ...toggledPost.copyWith(isSaved: true).toJson(),
+            'id': postId,
+            'savedAt': DateTime.now().toUtc().toIso8601String(),
+          },
+        );
       } else {
-        await docRef.delete().timeout(const Duration(seconds: 2));
+        await _repository.remove(uid: uid, postId: postId);
       }
     } catch (_) {}
   }
