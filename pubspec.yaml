@@ -51,6 +51,8 @@ dependencies:
   # Currently using lightweight package:http for Appwrite Cloud Function triggers and Nock tests.
   # Sub-issue #833 benchmarks package:dio + retrofit for interceptors and Talker retry chains.
   http: ^1.2.0
+  powersync: ^2.6.3
+  sqlite_async: ^0.14.8
   appwrite: ^28.1.0
   image_picker: ^1.2.4
   firebase_in_app_messaging: ^0.10.0

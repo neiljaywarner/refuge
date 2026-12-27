@@ -1,30 +1,125 @@
-import '../domain/feature_votes_repository.dart';
+import 'dart:convert';
 
-/// PowerSync-ready placeholder for `feature_votes`.
+import 'package:powersync/powersync.dart';
+
+import '../domain/feature_votes_repository.dart';
+import '../domain/vote_tally.dart';
+
+/// PowerSync adapter for `feature_votes`.
 ///
-/// Holds the same contract as [FirestoreFeatureVotesRepository] in memory.
-/// No sync client and no vendor package are imported in this slice.
+/// The no-argument constructor stays on the in-memory fallback so existing
+/// tests and CI need no network. [PowerSyncFeatureVotesRepository.synced]
+/// reads and writes the local PowerSync `feature_votes` table.
 class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
   PowerSyncFeatureVotesRepository({
     List<FeatureVoteRecord> seed = const [],
     DateTime Function()? clock,
-  }) : _inner = InMemoryFeatureVotesRepository(seed: seed, clock: clock);
+  }) : _inner = InMemoryFeatureVotesRepository(seed: seed, clock: clock),
+       database = null,
+       _clock = clock ?? DateTime.now;
 
-  final InMemoryFeatureVotesRepository _inner;
+  PowerSyncFeatureVotesRepository.synced({required this.database, DateTime Function()? clock})
+    : _inner = null,
+      _clock = clock ?? DateTime.now;
+
+  final InMemoryFeatureVotesRepository? _inner;
+
+  /// Injected local store. `null` keeps the in-memory fallback.
+  final PowerSyncDatabase? database;
+  final DateTime Function() _clock;
+
+  /// True when reads and votes go through the injected PowerSync database.
+  bool get usesLocalSyncStore => database != null;
 
   @override
-  Future<List<FeatureVoteRecord>> listVotes() => _inner.listVotes();
+  Future<List<FeatureVoteRecord>> listVotes() async {
+    final inner = _inner;
+    if (inner != null) return inner.listVotes();
+    final rows = await _requireDatabase().getAll(
+      'SELECT id, votes, voter_ids, updated_at FROM feature_votes',
+    );
+    return [for (final row in rows) _recordFromRow(row)];
+  }
 
   @override
-  Future<FeatureVoteRecord?> readVote(String featureId) => _inner.readVote(featureId);
+  Future<FeatureVoteRecord?> readVote(String featureId) async {
+    final inner = _inner;
+    if (inner != null) return inner.readVote(featureId);
+    final row = await _requireDatabase().getOptional(
+      'SELECT id, votes, voter_ids, updated_at FROM feature_votes WHERE id = ?',
+      [featureId],
+    );
+    return row == null ? null : _recordFromRow(row);
+  }
 
   @override
   Future<FeatureVoteRecord> vote({
     required String featureId,
     required String voterId,
     required bool wantVoted,
-  }) => _inner.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
+  }) async {
+    final inner = _inner;
+    if (inner != null) {
+      return inner.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
+    }
+    return _requireDatabase().writeTransaction((tx) async {
+      final row = await tx.getOptional(
+        'SELECT id, votes, voter_ids, updated_at FROM feature_votes WHERE id = ?',
+        [featureId],
+      );
+      final existing = row == null ? null : _recordFromRow(row);
+      if (existing == null && !wantVoted) {
+        return FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
+      }
+      final current =
+          existing ?? FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
+      final tally = applyMemberVote(
+        votes: current.votes,
+        voterIds: current.voterIds,
+        uid: voterId,
+        wantVoted: wantVoted,
+      );
+      if (!tally.changed) return current;
+      final updatedAt = _clock().toUtc();
+      await tx.execute(
+        'INSERT OR REPLACE INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
+        [featureId, tally.votes, jsonEncode(tally.voterIds), updatedAt.toIso8601String()],
+      );
+      return FeatureVoteRecord(
+        featureId: featureId,
+        votes: tally.votes,
+        voterIds: List<String>.unmodifiable(tally.voterIds),
+        updatedAt: updatedAt,
+      );
+    });
+  }
 
   @override
-  Future<FeatureVotesChecksum> aggregateChecksum() => _inner.aggregateChecksum();
+  Future<FeatureVotesChecksum> aggregateChecksum() async => checksumFeatureVotes(await listVotes());
+
+  PowerSyncDatabase _requireDatabase() =>
+      database ?? (throw StateError('PowerSync database is unavailable for feature_votes'));
+
+  FeatureVoteRecord _recordFromRow(Map<String, Object?> row) => FeatureVoteRecord(
+    featureId: row['id']! as String,
+    votes: (row['votes'] as num?)?.toInt() ?? 0,
+    voterIds: _readVoterIds(row['voter_ids']),
+    updatedAt: _readUpdatedAt(row['updated_at']),
+  );
+
+  List<String> _readVoterIds(Object? raw) {
+    if (raw is List) {
+      return [for (final entry in raw) entry.toString()];
+    }
+    if (raw is! String || raw.isEmpty) return const [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return const [];
+    return [for (final entry in decoded) entry.toString()];
+  }
+
+  DateTime? _readUpdatedAt(Object? raw) {
+    if (raw is DateTime) return raw.toUtc();
+    if (raw is String) return DateTime.tryParse(raw)?.toUtc();
+    return null;
+  }
 }

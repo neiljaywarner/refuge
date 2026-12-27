@@ -1,0 +1,197 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:powersync/powersync.dart';
+
+/// Token exchange failed. Messages never include credential values.
+class const GatewayAuthException(final int statusCode, final String message) implements Exception {
+  @override
+  String toString() => 'GatewayAuthException($statusCode): $message';
+}
+
+/// Terminal gateway refusal of a queued Feature Votes upload.
+class const GatewayUploadFailure({
+  required final int statusCode,
+  required final List<String> featureIds,
+});
+
+/// Raised after a terminal `/batch` refusal so callers can tell it from 2xx delivery.
+class const GatewayUploadRejectedException(final GatewayUploadFailure failure)
+    implements Exception {
+  @override
+  String toString() =>
+      'GatewayUploadRejectedException(${failure.statusCode}): POST /batch refused the queued vote';
+}
+
+/// Uploads queued local writes through the sync gateway.
+///
+/// `fetchCredentials()` posts a Firebase ID token to `POST /api/auth/token`.
+/// `uploadData()` drains `ps_crud` and posts `feature_votes` ops to `POST /batch`.
+class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
+  GatewayPowerSyncConnector({
+    required this.gatewayBaseUrl,
+    required this.powerSyncUrl,
+    required this.getIdToken,
+    http.Client? httpClient,
+    this.requestTimeout = const Duration(seconds: 15),
+    this.onUploadRejected,
+    this.onUploadConfirmed,
+  }) : _httpClient = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null;
+
+  /// Origin serving `POST /api/auth/token` and `POST /batch`.
+  final String gatewayBaseUrl;
+
+  /// Sync service origin returned as the PowerSync credentials endpoint.
+  final String powerSyncUrl;
+
+  /// Per-request HTTP timeout.
+  final Duration requestTimeout;
+
+  /// Returns the signed-in Firebase ID token, or `null` when signed out.
+  final Future<String?> Function() getIdToken;
+
+  /// Optional sink for a terminal upload refusal.
+  final void Function(GatewayUploadFailure failure)? onUploadRejected;
+
+  /// Optional sink for a later 2xx upload after a previous refusal.
+  final void Function()? onUploadConfirmed;
+  final http.Client _httpClient;
+  final bool _ownsClient;
+
+  /// True only after the latest `/batch` upload received a 2xx response.
+  var lastUploadConfirmed = false;
+
+  /// Latest terminal refusal, or `null` after confirmed delivery or before any upload.
+  GatewayUploadFailure? lastUploadFailure;
+
+  static const _conclusiveRejects = {400, 403, 409, 413, 422};
+
+  Uri _endpoint(String path) {
+    final trimmed = gatewayBaseUrl.endsWith('/')
+        ? gatewayBaseUrl.substring(0, gatewayBaseUrl.length - 1)
+        : gatewayBaseUrl;
+    final suffix = path.startsWith('/') ? path : '/$path';
+    return Uri.parse('$trimmed$suffix');
+  }
+
+  void _requireSecureGateway() {
+    final uri = Uri.parse(gatewayBaseUrl);
+    final host = uri.host.toLowerCase();
+    final loopback = host == 'localhost' || host == '127.0.0.1' || host == '::1';
+    if (uri.scheme == 'https' || (uri.scheme == 'http' && loopback)) return;
+    throw const GatewayAuthException(400, 'Gateway origin must use HTTPS');
+  }
+
+  @override
+  Future<PowerSyncCredentials?> fetchCredentials() async {
+    final idToken = (await getIdToken())?.trim();
+    if (idToken == null || idToken.isEmpty) return null;
+    _requireSecureGateway();
+
+    final response = await _httpClient
+        .post(
+          _endpoint('/api/auth/token'),
+          headers: const {'content-type': 'application/json', 'accept': 'application/json'},
+          body: jsonEncode({'firebaseIdToken': idToken}),
+        )
+        .timeout(requestTimeout);
+
+    if (response.statusCode != 200) {
+      throw GatewayAuthException(
+        response.statusCode,
+        'POST /api/auth/token failed with HTTP ${response.statusCode}',
+      );
+    }
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map) {
+      throw const GatewayAuthException(502, 'Unexpected token response shape');
+    }
+    final token = decoded['token'];
+    if (token is! String || token.isEmpty) {
+      throw const GatewayAuthException(502, 'Missing sync JWT in token response');
+    }
+    final user = decoded['user'];
+    final userId = user is Map ? user['id'] as String? : null;
+    return PowerSyncCredentials(
+      endpoint: powerSyncUrl,
+      token: token,
+      userId: userId,
+      expiresAt: PowerSyncCredentials.getExpiryDate(token),
+    );
+  }
+
+  @override
+  Future<void> uploadData(PowerSyncDatabase database) async {
+    while (true) {
+      final tx = await database.getNextCrudTransaction();
+      if (tx == null) break;
+      final crud = [
+        for (final entry in tx.crud)
+          if (entry.table == 'feature_votes')
+            {'op': entry.op.toJson(), 'table': entry.table, 'id': entry.id, 'opData': entry.opData},
+      ];
+      if (crud.isEmpty) {
+        await tx.complete();
+        continue;
+      }
+
+      lastUploadConfirmed = false;
+      _requireSecureGateway();
+      final credentials = await getCredentialsCached();
+      if (credentials == null || credentials.token.isEmpty) {
+        throw const GatewayAuthException(401, 'Not signed in for batch upload');
+      }
+
+      final response = await _httpClient
+          .post(
+            _endpoint('/batch'),
+            headers: {
+              'authorization': 'Bearer ${credentials.token}',
+              'content-type': 'application/json',
+              'accept': 'application/json',
+            },
+            body: jsonEncode({'crud': crud}),
+          )
+          .timeout(requestTimeout);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        lastUploadConfirmed = true;
+        lastUploadFailure = null;
+        await tx.complete();
+        try {
+          onUploadConfirmed?.call();
+        } on Object {
+          // Delivery already completed; a notification failure must not fail the upload.
+        }
+        continue;
+      }
+      if (_conclusiveRejects.contains(response.statusCode)) {
+        final failure = GatewayUploadFailure(
+          statusCode: response.statusCode,
+          featureIds: [for (final item in crud) item['id']! as String],
+        );
+        lastUploadConfirmed = false;
+        lastUploadFailure = failure;
+        await tx.complete();
+        try {
+          onUploadRejected?.call(failure);
+        } on Object {
+          // Completion already dropped the refused entry; still surface the refusal.
+        }
+        throw GatewayUploadRejectedException(failure);
+      }
+      if (response.statusCode == 401) invalidateCredentials();
+      throw GatewayAuthException(
+        response.statusCode,
+        'POST /batch failed with HTTP ${response.statusCode}',
+      );
+    }
+  }
+
+  /// Closes the owned HTTP client, if one was created internally.
+  void close() {
+    if (_ownsClient) _httpClient.close();
+  }
+}
