@@ -86,6 +86,23 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('popup, chips, and menu items expose semantics identifiers', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpSortRow(tester, onSelectSort: (_) {});
+
+    expect(find.bySemanticsIdentifier('feed_sort_popup_button'), findsOneWidget);
+    for (final option in FeedSortOption.values) {
+      expect(find.bySemanticsIdentifier('feed_sort_chip_${option.name}'), findsOneWidget);
+    }
+
+    await tester.tap(find.byKey(const Key('feed_sort_popup_button')));
+    await tester.pumpAndSettle();
+    for (final option in FeedSortOption.values) {
+      expect(find.bySemanticsIdentifier('feed_sort_menu_item_${option.name}'), findsOneWidget);
+    }
+    handle.dispose();
+  });
+
   testWidgets('isContrast true builds with the same keys', (tester) async {
     await _pumpSortRow(tester, onSelectSort: (_) {}, isContrast: true);
 
@@ -96,6 +113,59 @@ void main() {
     }
     expect(find.text('Sort: '), findsOneWidget);
   });
+
+  testWidgets('isContrast true uses black fill, white borders, and yellow popup chrome', (
+    tester,
+  ) async {
+    await _pumpSortRow(tester, onSelectSort: (_) {}, isContrast: true);
+
+    final decoration = _popupControlDecoration(tester);
+    expect(decoration.color, Colors.black);
+    expect(_borderColor(decoration), Colors.white);
+    expect(_popupIcon(tester).color, Colors.yellow);
+    expect(tester.widget<Text>(find.text('Sort: ')).style?.color, Colors.yellow);
+    expect(_popupMenuBorderColor(tester), Colors.white);
+  });
+
+  testWidgets('isContrast false uses theme primary chrome and divider popup border', (
+    tester,
+  ) async {
+    await _pumpSortRow(tester, onSelectSort: (_) {});
+
+    final theme = Theme.of(tester.element(find.byType(FeedSortRow)));
+    final decoration = _popupControlDecoration(tester);
+    expect(decoration.color, theme.colorScheme.primary.withValues(alpha: 0.08));
+    expect(_borderColor(decoration), theme.colorScheme.primary.withValues(alpha: 0.2));
+    expect(_popupIcon(tester).color, theme.colorScheme.primary);
+    expect(tester.widget<Text>(find.text('Sort: ')).style?.color, theme.colorScheme.primary);
+    expect(_popupMenuBorderColor(tester), theme.dividerColor);
+  });
+}
+
+BoxDecoration _popupControlDecoration(WidgetTester tester) {
+  final container = tester.widget<Container>(
+    find.descendant(
+      of: find.byKey(const Key('feed_sort_popup_button')),
+      matching: find.byType(Container),
+    ),
+  );
+  return container.decoration! as BoxDecoration;
+}
+
+Color _borderColor(BoxDecoration decoration) => (decoration.border! as Border).top.color;
+
+Icon _popupIcon(WidgetTester tester) => tester.widget<Icon>(
+  find.descendant(
+    of: find.byKey(const Key('feed_sort_popup_button')),
+    matching: find.byIcon(Icons.sort_rounded),
+  ),
+);
+
+Color _popupMenuBorderColor(WidgetTester tester) {
+  final button = tester.widget<PopupMenuButton<FeedSortOption>>(
+    find.byKey(const Key('feed_sort_popup_button')),
+  );
+  return (button.shape! as RoundedRectangleBorder).side.color;
 }
 
 Future<void> _pumpSortRow(
