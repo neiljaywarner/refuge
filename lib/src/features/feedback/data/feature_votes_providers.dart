@@ -1,4 +1,5 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:powersync/powersync.dart';
 
 import '../../../core/config/app_flavor.dart';
 import '../../../core/config/feature_votes_backend_mode.dart';
@@ -19,6 +20,12 @@ final backendModeProvider = Provider<BackendMode>(
   ),
 );
 
+/// Optional local PowerSync database for Feature Votes.
+///
+/// Defaults to `null` so CI and tests stay on the in-memory fallback unless a
+/// non-prod startup path or a test injects an opened database.
+final featureVotesSyncDatabaseProvider = Provider<PowerSyncDatabase?>((ref) => null);
+
 /// Active [FeatureVotesRepository]. Firestore unless PowerSync is selected.
 ///
 /// Belong 1.0 Feature Votes reads and votes go through this provider.
@@ -27,13 +34,20 @@ final backendModeProvider = Provider<BackendMode>(
 /// An in-memory catalog override keeps tallies on the catalog so tests and
 /// callers that replace only [featureVotingRepositoryProvider] never open
 /// Firestore, and hydration does not wipe those catalog tallies.
+///
+/// [BackendMode.powersync] uses the synced repository only when
+/// [featureVotesSyncDatabaseProvider] is set. Missing `GATEWAY_BASE_URL` /
+/// `POWERSYNC_URL` leaves that provider null, so CI stays offline.
 final featureVotesRepositoryProvider = Provider<FeatureVotesRepository>((ref) {
   if (ref.watch(featureVotingRepositoryProvider).target == .inMemory) {
     return CatalogIsolatedFeatureVotesRepository();
   }
   return switch (ref.watch(backendModeProvider)) {
     .firestore => FirestoreFeatureVotesRepository(),
-    .powersync => PowerSyncFeatureVotesRepository(),
+    .powersync => switch (ref.watch(featureVotesSyncDatabaseProvider)) {
+      final database? => PowerSyncFeatureVotesRepository.synced(database: database),
+      null => PowerSyncFeatureVotesRepository(),
+    },
   };
 });
 
