@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/firebase/community_analytics_service.dart';
 import '../../../core/presentation/async_action_button.dart';
@@ -539,7 +540,7 @@ String _cardToneLabel(String tag, {required bool bema}) {
   return tag.replaceAll('[', '').replaceAll(']', '').trim();
 }
 
-class _DeleteOwnReflectionButton extends ConsumerStatefulWidget {
+class _DeleteOwnReflectionButton extends HookConsumerWidget {
   const _DeleteOwnReflectionButton({
     required this.post,
     required this.isContrast,
@@ -553,58 +554,55 @@ class _DeleteOwnReflectionButton extends ConsumerStatefulWidget {
   final VoidCallback? onDeleted;
 
   @override
-  ConsumerState<_DeleteOwnReflectionButton> createState() => _DeleteOwnReflectionButtonState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final deleting = useState(false);
 
-class _DeleteOwnReflectionButtonState extends ConsumerState<_DeleteOwnReflectionButton> {
-  var _deleting = false;
-
-  Future<void> _delete() async {
-    if (_deleting) return;
-    final confirmed = await DeleteOwnReflectionDialog.show(context);
-    if (!confirmed || !mounted) return;
-    setState(() => _deleting = true);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      final injected = widget.repository;
-      final PostRepository posts = injected ?? ref.read(postRepositoryProvider);
-      await posts.deletePost(postId: widget.post.id);
-      if (!mounted) return;
-      widget.onDeleted?.call();
-    } catch (_) {
-      if (messenger == null || !messenger.mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(
-          key: Key('delete_own_reflection_failed_snackbar'),
-          content: Text('This reflection could not be deleted. Please try again.'),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _deleting = false);
+    Future<void> delete() async {
+      if (deleting.value) return;
+      final confirmed = await DeleteOwnReflectionDialog.show(context);
+      if (!confirmed || !context.mounted) return;
+      deleting.value = true;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      try {
+        final injected = repository;
+        final PostRepository posts = injected ?? ref.read(postRepositoryProvider);
+        await posts.deletePost(postId: post.id);
+        if (!context.mounted) return;
+        onDeleted?.call();
+      } catch (_) {
+        if (messenger == null || !messenger.mounted) return;
+        messenger.showSnackBar(
+          const SnackBar(
+            key: Key('delete_own_reflection_failed_snackbar'),
+            content: Text('This reflection could not be deleted. Please try again.'),
+          ),
+        );
+      } finally {
+        if (context.mounted) deleting.value = false;
+      }
     }
-  }
 
-  @override
-  Widget build(BuildContext context) => Semantics(
-    identifier: 'delete_own_reflection_button',
-    button: true,
-    enabled: !_deleting,
-    label: 'Delete my reflection: ${widget.post.content}',
-    hint: 'Asks before removing this reflection from the feed',
-    child: IconButton(
-      key: Key('delete_own_reflection_button_${widget.post.id}'),
-      tooltip: 'Delete my reflection: ${widget.post.content}',
-      style: IconButton.styleFrom(
-        minimumSize: const Size(48, 48),
-        tapTargetSize: MaterialTapTargetSize.padded,
-        padding: .zero,
+    return Semantics(
+      identifier: 'delete_own_reflection_button',
+      button: true,
+      enabled: !deleting.value,
+      label: 'Delete my reflection: ${post.content}',
+      hint: 'Asks before removing this reflection from the feed',
+      child: IconButton(
+        key: Key('delete_own_reflection_button_${post.id}'),
+        tooltip: 'Delete my reflection: ${post.content}',
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: .zero,
+        ),
+        icon: Icon(
+          Icons.delete_outline_rounded,
+          size: 18,
+          color: isContrast ? Colors.yellow : Theme.of(context).colorScheme.error,
+        ),
+        onPressed: deleting.value ? null : delete,
       ),
-      icon: Icon(
-        Icons.delete_outline_rounded,
-        size: 18,
-        color: widget.isContrast ? Colors.yellow : Theme.of(context).colorScheme.error,
-      ),
-      onPressed: _deleting ? null : _delete,
-    ),
-  );
+    );
+  }
 }
