@@ -55,6 +55,8 @@ tags:
     id: "reflection_composer_input"
 - inputText: "Parity slice four quiet thought"
 - hideKeyboard
+- ensureVisible:
+    id: "publish_reflection_button"
 - tapOn:
     id: "publish_reflection_button"
 - extendedWaitUntil:
