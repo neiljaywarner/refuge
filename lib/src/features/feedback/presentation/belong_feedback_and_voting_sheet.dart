@@ -36,6 +36,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
   final _preWriteFallbacks = <String, VotableFeatureItem>{};
   final _guestSessionWantVoted = <String, bool>{};
   final _writeChains = <String, Future<void>>{};
+  List<FeatureVoteRecord>? _lastVoteRecords;
   String? _sessionMemberId;
   var _sessionIdentityKnown = false;
 
@@ -88,6 +89,21 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     _guestSessionWantVoted.clear();
     _confirmedItems.clear();
     _preWriteFallbacks.clear();
+    _pendingRevisions.clear();
+    _pendingWantVoted.clear();
+    _pendingVotes.clear();
+    _refreshDisplayedVotesForIdentity();
+  }
+
+  void _refreshDisplayedVotesForIdentity() {
+    final records = _lastVoteRecords;
+    if (records != null) {
+      _rememberConfirmedRecords(state, records);
+      state = _mergeVoteRecords(state, records);
+      return;
+    }
+    if (_currentMemberId() == null) return;
+    state = [for (final item in state) item.copyWith(userVoted: false)];
   }
 
   Future<void> _hydrateVotes(FeatureVotesRepository votesRepo) async {
@@ -99,6 +115,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     try {
       final records = await votesRepo.listVotes();
       if (_disposed || generation != _hydrateGeneration) return;
+      _lastVoteRecords = records;
       _rememberConfirmedRecords(state, records);
       state = _mergeVoteRecords(state, records);
     } catch (_) {
@@ -140,9 +157,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
           ),
           _ => item.copyWith(
             votes: signedIn ? 0 : (_guestSessionWantVoted[item.id] == true ? 1 : 0),
-            userVoted: signedIn
-                ? item.userVoted
-                : (_guestSessionWantVoted[item.id] ?? item.userVoted),
+            userVoted: signedIn ? false : (_guestSessionWantVoted[item.id] ?? item.userVoted),
           ),
         },
     ]);
@@ -167,6 +182,11 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
         !_confirmedItems.containsKey(featureId) &&
         !_preWriteFallbacks.containsKey(featureId)) {
       _preWriteFallbacks[featureId] = prior.first;
+    }
+    // Align the shared device cache with the displayed signed-in flag so a
+    // catalog toggle follows the current member instead of a stale guest bit.
+    if (voterId != null && prior.isNotEmpty) {
+      VoteStorageService.instance.setFeatureVoted(featureId, prior.first.userVoted);
     }
     state = repo.toggleVote(state, featureId);
     final voted = state.where((item) => item.id == featureId);
@@ -247,15 +267,16 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
         wantVoted: wantVoted,
       );
       if (_disposed) return;
+      _rememberAcceptedVote(record);
+      if (_currentMemberId() != voterId) {
+        _clearPendingIfCurrent(featureId, revision);
+        return;
+      }
       final current = state.where((item) => item.id == featureId);
       final baseline = _confirmedItems[featureId] ?? (current.isNotEmpty ? current.first : null);
       if (baseline != null) {
         _confirmedItems[featureId] = baseline.copyWith(votes: record.votes, userVoted: wantVoted);
         _preWriteFallbacks.remove(featureId);
-      }
-      if (_currentMemberId() != voterId) {
-        _clearPendingIfCurrent(featureId, revision);
-        return;
       }
       _clearPendingIfCurrent(featureId, revision);
       // Hydration is confirmation work; the next queued write starts after commit.
@@ -276,6 +297,19 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
       _preWriteFallbacks.remove(featureId);
       ref.read(voteSaveErrorMessageProvider.notifier).state = kVoteDidNotSaveMessage;
     }
+  }
+
+  void _rememberAcceptedVote(FeatureVoteRecord record) {
+    final cachedRecords = _lastVoteRecords;
+    if (cachedRecords == null) {
+      _lastVoteRecords = [record];
+      return;
+    }
+    _lastVoteRecords = [
+      for (final cached in cachedRecords)
+        if (cached.featureId != record.featureId) cached,
+      record,
+    ];
   }
 
   void _clearPendingIfCurrent(String featureId, int revision) {
