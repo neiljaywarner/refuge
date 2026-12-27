@@ -326,7 +326,6 @@ class MemberProfileDialog extends HookConsumerWidget {
                         labeledChild: true,
                         child: Semantics(
                           identifier: 'profile_display_name_field',
-                          textField: true,
                           label: 'First Name',
                           hint: 'Display name shown on your reflections',
                           child: TextField(
@@ -488,7 +487,6 @@ class MemberProfileDialog extends HookConsumerWidget {
                   labeledChild: true,
                   child: Semantics(
                     identifier: 'profile_bio_field',
-                    textField: true,
                     label: brand.isBema ? 'About you' : 'Bio / Note to Fellowship',
                     hint: 'A quiet sentence about yourself',
                     child: TextField(

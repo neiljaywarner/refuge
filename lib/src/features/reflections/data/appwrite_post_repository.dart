@@ -715,18 +715,14 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     if (await _deleteMark(post.id) == _DeleteMark.present) return CloudWrite.skipped;
     final fs = firestore;
     if (fs == null) return CloudWrite.skipped;
-    try {
-      await fs
+    return _awaitCloudWrite(
+      postId: post.id,
+      startWrite: () => fs
           .collection(collectionName)
           .doc(post.id)
-          .set(firestoreReflectionData(post, authorId: post.authorId ?? _authorUid))
-          .timeout(const Duration(seconds: 2));
-      _isLiveConnected = true;
-      return CloudWrite.ok;
-    } catch (error, stack) {
-      talker.handle(error, stack, 'Firestore reflection mirror failed');
-      return CloudWrite.failed;
-    }
+          .set(firestoreReflectionData(post, authorId: post.authorId ?? _authorUid)),
+      failureLabel: 'Firestore reflection mirror failed',
+    );
   }
 
   @override
@@ -791,6 +787,11 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       if (error is _CloudDeleteFailure && error.primaryDeleted) {
         // The live store already dropped the row. Keep the marker so the
         // remaining mirror copy can be retried, and do not restore locally.
+        return;
+      }
+      if (cause is TimeoutException) {
+        // Future.timeout does not cancel the cloud delete. Keep the local
+        // deletion and marker so a late success cannot revive the reflection.
         return;
       }
       await _rollbackFailedDelete(
@@ -888,13 +889,24 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     try {
       final fs = firestore;
       if (fs != null) {
-        await fs
-            .collection(collectionName)
-            .doc(postId)
-            .delete()
-            .timeout(const Duration(seconds: 2));
-        _isLiveConnected = true;
-        primaryDeleted = true;
+        try {
+          await fs
+              .collection(collectionName)
+              .doc(postId)
+              .delete()
+              .timeout(const Duration(seconds: 2));
+          _isLiveConnected = true;
+          primaryDeleted = true;
+        } catch (error) {
+          // Rules reject delete when the document is already gone, which is
+          // the unpublished-queue case. A confirmed missing row is settled.
+          if (error is! TimeoutException && await _firestoreCopyMissing(postId)) {
+            _isLiveConnected = true;
+            primaryDeleted = true;
+          } else {
+            rethrow;
+          }
+        }
       }
       final mirror = _mirror;
       if (mirror != null) {
@@ -935,13 +947,61 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     if (await _deleteMark(post.id) == _DeleteMark.present) return CloudWrite.skipped;
     final mirror = _mirror;
     if (mirror == null) return CloudWrite.skipped;
+    return _awaitCloudWrite(
+      postId: post.id,
+      startWrite: () => mirror.upsertPost(post),
+      failureLabel: 'Appwrite reflection mirror failed',
+    );
+  }
+
+  Future<CloudWrite> _awaitCloudWrite({
+    required String postId,
+    required Future<void> Function() startWrite,
+    required String failureLabel,
+  }) async {
+    late final Future<void> write;
     try {
-      await mirror.upsertPost(post).timeout(const Duration(seconds: 2));
+      write = startWrite();
+      await write.timeout(const Duration(seconds: 2));
       _isLiveConnected = true;
       return CloudWrite.ok;
-    } catch (error, stack) {
-      talker.handle(error, stack, 'Appwrite reflection mirror failed');
+    } on TimeoutException catch (error, stack) {
+      talker.handle(error, stack, failureLabel);
+      // Keep the publish hold until the abandoned write settles, then erase a
+      // late recreate if this reflection was deleted in the meantime.
+      _holdPublishing(postId);
+      unawaited(() async {
+        try {
+          await write;
+          _isLiveConnected = true;
+          if (await _deleteMark(postId) == _DeleteMark.present) {
+            await _eraseDeletedPost(postId);
+          }
+        } catch (lateError, lateStack) {
+          talker.handle(lateError, lateStack, failureLabel);
+        } finally {
+          _releasePublishing(postId);
+        }
+      }());
       return CloudWrite.failed;
+    } catch (error, stack) {
+      talker.handle(error, stack, failureLabel);
+      return CloudWrite.failed;
+    }
+  }
+
+  Future<bool> _firestoreCopyMissing(String postId) async {
+    final fs = firestore;
+    if (fs == null) return false;
+    try {
+      final snap = await fs
+          .collection(collectionName)
+          .doc(postId)
+          .get()
+          .timeout(const Duration(seconds: 2));
+      return !snap.exists;
+    } catch (_) {
+      return false;
     }
   }
 

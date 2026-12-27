@@ -1,0 +1,7 @@
+appId: com.belongonthespectrum.refuge.dev
+# Compact home shows Vote & Feedback. Large text moves that control into the
+# closed drawer, so Open navigation menu is the signed-in home signal instead.
+---
+- extendedWaitUntil:
+    visible: ".*(Vote & Feedback|Open navigation menu).*"
+    timeout: 45000

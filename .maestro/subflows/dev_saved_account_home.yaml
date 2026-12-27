@@ -6,8 +6,14 @@ appId: com.belongonthespectrum.refuge.dev
 # checks below run, so they would skip and the final Home assert would time out on
 # the Welcome / "Save & Enter Belong" screen. Wait for a known screen first.
 - extendedWaitUntil:
-    visible: ".*(Sign in to Belong on the Spectrum|Save & Enter Belong|This space|Vote & Feedback|Notifications tab).*"
+    visible: ".*(Sign in to Belong on the Spectrum|Save & Enter Belong|This space|Vote & Feedback|Notifications tab|Open navigation menu|Not now).*"
     timeout: 60000
+
+# Google Password Manager can cover Welcome and hide every home label.
+# Dismiss it before waiting for a post-sign-in screen.
+- tapOn:
+    text: "Not now"
+    optional: true
 
 - runFlow:
     when:
@@ -21,11 +27,13 @@ appId: com.belongonthespectrum.refuge.dev
       - tapOn:
           text: "Sign in"
           below: ".*Forgotten password.*"
+      - tapOn:
+          text: "Not now"
+          optional: true
       - extendedWaitUntil:
           visible: ".*(Save & Enter Belong|This space|Vote & Feedback|Notifications tab|Open navigation menu).*"
           timeout: 60000
 
-# Google Password Manager can cover Welcome after a physical-device sign-in.
 - tapOn:
     text: "Not now"
     optional: true
@@ -40,5 +48,5 @@ appId: com.belongonthespectrum.refuge.dev
           timeout: 30000
 
 - extendedWaitUntil:
-    visible: ".*(This space|Vote & Feedback|Notifications tab).*"
+    visible: ".*(This space|Vote & Feedback|Notifications tab|Open navigation menu).*"
     timeout: 45000

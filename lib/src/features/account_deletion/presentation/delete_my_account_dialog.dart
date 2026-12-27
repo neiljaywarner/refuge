@@ -59,7 +59,6 @@ class DeleteMyAccountDialog extends HookConsumerWidget {
             const SizedBox(height: 12),
             Semantics(
               identifier: 'delete_my_account_confirm_field',
-              textField: true,
               label: 'Type DELETE to confirm',
               hint: 'Type DELETE only if you intend to turn off sign-in',
               child: TextField(

@@ -1,0 +1,32 @@
+appId: com.belongonthespectrum.refuge.dev
+# After a feed scroll or dialog, restore a hittable home chrome assertion.
+# Large text keeps feed_tab and Vote & Feedback inside the closed drawer.
+---
+- runFlow:
+    when:
+      visible:
+        id: "large_font_open_drawer_button"
+    commands:
+      - tapOn:
+          id: "large_font_open_drawer_button"
+      - extendedWaitUntil:
+          visible:
+            id: "feed_tab"
+          timeout: 10000
+      - assertVisible:
+          id: "feed_tab"
+      - tapOn:
+          id: "feed_tab"
+- runFlow:
+    when:
+      notVisible:
+        id: "large_font_open_drawer_button"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "feed_tab"
+          direction: UP
+          timeout: 15000
+      - assertVisible:
+          id: "feed_tab"
+      - assertVisible: ".*Vote & Feedback.*"

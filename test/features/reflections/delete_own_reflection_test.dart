@@ -1593,9 +1593,128 @@ void main() {
     await tester.tap(find.byKey(const Key('delete_own_reflection_button_own-unmount')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete_own_reflection_confirm_button')));
+    await tester.pump();
+    await repository.removed.future;
+    await tester.pump();
+
+    expect(find.byKey(const Key('delete_own_reflection_button_own-unmount')), findsNothing);
+    expect(find.byKey(const Key('delete_own_reflection_failed_snackbar')), findsNothing);
+
+    repository.fail.complete();
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('delete_own_reflection_failed_snackbar')), findsOneWidget);
+  });
+
+  test('a delete timeout keeps the local deletion instead of rolling back', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('timeout-own')).thenReturn(doc);
+    when(() => doc.delete()).thenThrow(TimeoutException('cloud delete still running'));
+
+    final post = Post(
+      id: 'timeout-own',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Keep this deleted after a timeout.',
+      timestamp: DateTime.utc(2026, 1, 29),
+      reactions: const {},
+    );
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: [post]);
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+
+    await repository.deletePost(postId: post.id);
+
+    expect(fallback.findPost(post.id), isNull);
+    expect(await pendingDeletes.ids(), contains(post.id));
+  });
+
+  test('a missing cloud reflection can still cancel an unpublished queue row', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    final missing = _MockDocSnapshot();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('queued-missing')).thenReturn(doc);
+    when(() => doc.delete())
+        .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
+    when(() => doc.get()).thenAnswer((_) async => missing);
+    when(() => missing.exists).thenReturn(false);
+
+    final post = Post(
+      id: 'queued-missing',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Never reached the cloud.',
+      timestamp: DateTime.utc(2026, 1, 30),
+      reactions: const {},
+      publishStatus: PostPublishStatus.pending,
+    );
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: [post]);
+    final outbox = PendingPostOutbox(environment: 'dev', memory: {});
+    expect(await outbox.enqueue(post), isTrue);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      outbox: outbox,
+      pendingDeletes: PendingDeleteStore(environment: 'dev', memory: {}),
+    );
+
+    await repository.deletePost(postId: post.id);
+
+    expect(fallback.findPost(post.id), isNull);
+    expect(await outbox.ids(), isEmpty);
+  });
+
+  test('a late mirror write cannot recreate a reflection deleted after timeout', () async {
+    final fs = FakeFirebaseFirestore();
+    final post = Post(
+      id: 'late-mirror',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Do not recreate this mirror row.',
+      timestamp: DateTime.utc(2026, 1, 31),
+      reactions: const {},
+    );
+    final mirror = _GatedUpsertMirror();
+    final fallback = LocalPostRepository(isDevMode: false);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      mirror: mirror,
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: PendingDeleteStore(environment: 'dev', memory: {}),
+    );
+
+    final publishing = repository.createPost(post);
+    await mirror.entered.future;
+    await publishing;
+    await repository.deletePost(postId: post.id);
+    expect(mirror.posts.containsKey(post.id), isFalse);
+
+    mirror.release();
+    await mirror.settled.future;
+    for (var i = 0; i < 20 && mirror.posts.containsKey(post.id); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    expect(fallback.findPost(post.id), isNull);
+    expect(mirror.posts.containsKey(post.id), isFalse);
+    expect((await fs.collection('reflections_dev').doc(post.id).get()).exists, isFalse);
   });
 }
 
@@ -1702,9 +1821,32 @@ class _MemoryMirror implements ReflectionMirror {
 class _UnmountingFailRepository extends LocalPostRepository {
   _UnmountingFailRepository({super.initialPosts});
 
+  final removed = Completer<void>();
+  final fail = Completer<void>();
+
   @override
   Future<void> deletePost({required String postId}) async {
     await super.deletePost(postId: postId);
+    if (!removed.isCompleted) removed.complete();
+    await fail.future;
     throw StateError('delete failed');
+  }
+}
+
+class _GatedUpsertMirror extends _MemoryMirror {
+  final entered = Completer<void>();
+  final settled = Completer<void>();
+  final _gate = Completer<void>();
+
+  void release() {
+    if (!_gate.isCompleted) _gate.complete();
+  }
+
+  @override
+  Future<void> upsertPost(Post post) async {
+    if (!entered.isCompleted) entered.complete();
+    await _gate.future;
+    await super.upsertPost(post);
+    if (!settled.isCompleted) settled.complete();
   }
 }

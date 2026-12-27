@@ -18,9 +18,8 @@ tags:
 - runFlow:
     file: ../subflows/dev_saved_account_home.yaml
 
-- extendedWaitUntil:
-    visible: ".*Vote & Feedback.*"
-    timeout: 45000
+- runFlow:
+    file: ../subflows/wait_for_home_chrome.yaml
 
 - tapOn:
     id: "profile_avatar_button"
@@ -59,8 +58,5 @@ tags:
 # Do not save. Cancel keeps display name, bio, and avatar unchanged.
 - tapOn:
     id: "profile_cancel_button"
-- extendedWaitUntil:
-    visible:
-      id: "feed_tab"
-    timeout: 15000
-- assertVisible: ".*Vote & Feedback.*"
+- runFlow:
+    file: ../subflows/assert_home_chrome.yaml

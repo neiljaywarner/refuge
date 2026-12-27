@@ -307,49 +307,11 @@ class ReflectionCard extends ConsumerWidget {
                         ),
                       ),
                       if (canDeleteOwnPost)
-                        Semantics(
-                          identifier: 'delete_own_reflection_button',
-                          button: true,
-                          label: 'Delete my reflection: ${post.content}',
-                          hint: 'Asks before removing this reflection from the feed',
-                          child: IconButton(
-                            key: Key('delete_own_reflection_button_${post.id}'),
-                            tooltip: 'Delete my reflection: ${post.content}',
-                            style: IconButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                              tapTargetSize: MaterialTapTargetSize.padded,
-                              padding: .zero,
-                            ),
-                            icon: Icon(
-                              Icons.delete_outline_rounded,
-                              size: 18,
-                              color: isContrast
-                                  ? Colors.yellow
-                                  : Theme.of(context).colorScheme.error,
-                            ),
-                            onPressed: () async {
-                              final confirmed = await DeleteOwnReflectionDialog.show(context);
-                              if (!confirmed || !context.mounted) return;
-                              final messenger = ScaffoldMessenger.maybeOf(context);
-                              try {
-                                final injected = repository;
-                                final PostRepository posts =
-                                    injected ?? ref.read(postRepositoryProvider);
-                                await posts.deletePost(postId: post.id);
-                                onDeleted?.call();
-                              } catch (_) {
-                                if (messenger == null || !messenger.mounted) return;
-                                messenger.showSnackBar(
-                                  const SnackBar(
-                                    key: Key('delete_own_reflection_failed_snackbar'),
-                                    content: Text(
-                                      'This reflection could not be deleted. Please try again.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
+                        _DeleteOwnReflectionButton(
+                          post: post,
+                          isContrast: isContrast,
+                          repository: repository,
+                          onDeleted: onDeleted,
                         ),
                     ],
                   );
@@ -575,4 +537,74 @@ class ReflectionCard extends ConsumerWidget {
 String _cardToneLabel(String tag, {required bool bema}) {
   if (!bema) return tag;
   return tag.replaceAll('[', '').replaceAll(']', '').trim();
+}
+
+class _DeleteOwnReflectionButton extends ConsumerStatefulWidget {
+  const _DeleteOwnReflectionButton({
+    required this.post,
+    required this.isContrast,
+    required this.repository,
+    required this.onDeleted,
+  });
+
+  final Post post;
+  final bool isContrast;
+  final PostRepository? repository;
+  final VoidCallback? onDeleted;
+
+  @override
+  ConsumerState<_DeleteOwnReflectionButton> createState() => _DeleteOwnReflectionButtonState();
+}
+
+class _DeleteOwnReflectionButtonState extends ConsumerState<_DeleteOwnReflectionButton> {
+  var _deleting = false;
+
+  Future<void> _delete() async {
+    if (_deleting) return;
+    final confirmed = await DeleteOwnReflectionDialog.show(context);
+    if (!confirmed || !mounted) return;
+    setState(() => _deleting = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final injected = widget.repository;
+      final PostRepository posts = injected ?? ref.read(postRepositoryProvider);
+      await posts.deletePost(postId: widget.post.id);
+      if (!mounted) return;
+      widget.onDeleted?.call();
+    } catch (_) {
+      if (messenger == null || !messenger.mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(
+          key: Key('delete_own_reflection_failed_snackbar'),
+          content: Text('This reflection could not be deleted. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    identifier: 'delete_own_reflection_button',
+    button: true,
+    enabled: !_deleting,
+    label: 'Delete my reflection: ${widget.post.content}',
+    hint: 'Asks before removing this reflection from the feed',
+    child: IconButton(
+      key: Key('delete_own_reflection_button_${widget.post.id}'),
+      tooltip: 'Delete my reflection: ${widget.post.content}',
+      style: IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: .zero,
+      ),
+      icon: Icon(
+        Icons.delete_outline_rounded,
+        size: 18,
+        color: widget.isContrast ? Colors.yellow : Theme.of(context).colorScheme.error,
+      ),
+      onPressed: _deleting ? null : _delete,
+    ),
+  );
 }

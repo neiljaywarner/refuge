@@ -18,23 +18,36 @@ tags:
 - runFlow:
     file: ../subflows/dev_saved_account_home.yaml
 
-- extendedWaitUntil:
-    visible: ".*Vote & Feedback.*"
-    timeout: 45000
+- runFlow:
+    file: ../subflows/wait_for_home_chrome.yaml
 
-- assertVisible:
-    id: "feed_tab"
-- assertVisible:
-    id: "reflection_composer"
+- runFlow:
+    file: ../subflows/assert_home_chrome.yaml
+- runFlow:
+    when:
+      visible:
+        id: "reflection_composer"
+    commands:
+      - assertVisible:
+          id: "reflection_composer"
+- runFlow:
+    when:
+      notVisible:
+        id: "reflection_composer"
+    commands:
+      - assertVisible:
+          id: "large_font_share_thought_button"
 
 # Remove a leftover parity reflection from an interrupted rerun.
-# Bind the tap to this card's unique delete label so another own post is kept.
+# Bind the tap to this account's unique delete label so another own post is kept.
 - repeat:
     times: 5
     commands:
       - runFlow:
           when:
-            visible: ".*Parity slice four quiet thought.*"
+            visible:
+              id: "delete_own_reflection_button"
+              text: "Delete my reflection: Parity slice four quiet thought"
           commands:
             - tapOn:
                 id: "delete_own_reflection_button"
@@ -50,11 +63,25 @@ tags:
                   id: "delete_own_reflection_dialog"
                 timeout: 15000
 - extendedWaitUntil:
-    notVisible: ".*Parity slice four quiet thought.*"
+    notVisible:
+      id: "delete_own_reflection_button"
+      text: "Delete my reflection: Parity slice four quiet thought"
     timeout: 15000
 
-- tapOn:
-    id: "reflection_composer"
+- runFlow:
+    when:
+      visible:
+        id: "large_font_share_thought_button"
+    commands:
+      - tapOn:
+          id: "large_font_share_thought_button"
+- runFlow:
+    when:
+      notVisible:
+        id: "large_font_share_thought_button"
+    commands:
+      - tapOn:
+          id: "reflection_composer"
 - tapOn:
     id: "reflection_composer_input"
 - inputText: "Parity slice four quiet thought"
@@ -96,8 +123,9 @@ tags:
 - tapOn:
     id: "delete_own_reflection_confirm_button"
 - extendedWaitUntil:
-    notVisible: ".*Parity slice four quiet thought.*"
+    notVisible:
+      id: "delete_own_reflection_button"
+      text: "Delete my reflection: Parity slice four quiet thought"
     timeout: 15000
-- assertVisible:
-    id: "feed_tab"
-- assertVisible: ".*Vote & Feedback.*"
+- runFlow:
+    file: ../subflows/assert_home_chrome.yaml
