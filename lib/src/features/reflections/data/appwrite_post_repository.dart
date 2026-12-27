@@ -201,6 +201,10 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   final Set<String> _deletedPostIds = {};
   Future<void> _deletedIdsTail = Future<void>.value();
 
+  /// Reflections a publish or flush is still working on. Their delete markers
+  /// stay until that work finishes, so an older snapshot cannot republish them.
+  final Map<String, int> _publishingIds = {};
+
   bool get isLiveConnected => _isLiveConnected;
 
   /// True when this repository will call the Appwrite reflection table.
@@ -361,6 +365,15 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   @override
   Future<Post> createPost(Post post) async {
     final authored = _withAuthor(post);
+    _holdPublishing(authored.id);
+    try {
+      return await _publishNewPost(authored);
+    } finally {
+      _releasePublishing(authored.id);
+    }
+  }
+
+  Future<Post> _publishNewPost(Post authored) async {
     final originOutboxKey = _outbox.storageKey;
     final queued = await _outbox.enqueue(
       authored.copyWith(publishStatus: PostPublishStatus.pending),
@@ -774,12 +787,17 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   }
 
   void _assertAuthorCanDelete(Post? post) {
-    final actor = _adoptedAccount ?? _authorUid;
     final authorId = post?.authorId?.trim() ?? '';
-    if (actor == null || actor.isEmpty || authorId.isEmpty) return;
-    if (authorId != actor) {
-      throw StateError('Only the author can delete this reflection.');
-    }
+    if (authorId.isEmpty) return;
+    // Local email and magic-link sessions adopt a "user-<email>" id, while the
+    // stored author is the Firebase uid. Either identity naming this member
+    // is enough; a post is refused only when it matches neither.
+    final actors = {
+      for (final id in [_adoptedAccount, _authorUid])
+        if (id != null && id.trim().isNotEmpty) id.trim(),
+    };
+    if (actors.isEmpty || actors.contains(authorId)) return;
+    throw StateError('Only the author can delete this reflection.');
   }
 
   Future<void> _rollbackFailedDelete({
@@ -882,6 +900,19 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     return post.copyWith(authorId: uid);
   }
 
+  void _holdPublishing(String postId) {
+    _publishingIds[postId] = (_publishingIds[postId] ?? 0) + 1;
+  }
+
+  void _releasePublishing(String postId) {
+    final count = _publishingIds[postId] ?? 0;
+    if (count <= 1) {
+      _publishingIds.remove(postId);
+    } else {
+      _publishingIds[postId] = count - 1;
+    }
+  }
+
   Future<void> _flushPending() async {
     final flushAccount = _outbox.accountId;
     final flushOutboxKey = _outbox.storageKey;
@@ -890,11 +921,32 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     if (queued == null) return;
     final pending = [...queued];
     final queuedIds = {for (final post in queued) post.id};
+    final held = <String>[];
+    for (final id in queuedIds) {
+      _holdPublishing(id);
+      held.add(id);
+    }
+    try {
+      await _publishQueued(pending, queuedIds, flushAccount, flushOutboxKey, held);
+    } finally {
+      held.forEach(_releasePublishing);
+    }
+  }
+
+  Future<void> _publishQueued(
+    List<Post> pending,
+    Set<String> queuedIds,
+    String? flushAccount,
+    String flushOutboxKey,
+    List<String> held,
+  ) async {
     for (final local in _fallback.pendingPosts()) {
       if (queuedIds.contains(local.id) || await _isDeleted(local.id)) continue;
       if (await _outbox.enqueue(local, storageKey: flushOutboxKey)) {
         pending.add(local);
         queuedIds.add(local.id);
+        _holdPublishing(local.id);
+        held.add(local.id);
       }
     }
     for (final post in pending) {
@@ -951,6 +1003,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     for (final postId in [..._deletedPostIds]) {
       if (_accountGeneration != generation) return;
       if (cloudIds.contains(postId) || pending.contains(postId)) continue;
+      if (_publishingIds.containsKey(postId)) continue;
       try {
         final doc = await fs
             .collection(collectionName)

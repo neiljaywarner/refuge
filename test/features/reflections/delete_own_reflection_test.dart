@@ -1227,6 +1227,63 @@ void main() {
     expect(await outbox.ids(), isEmpty);
   });
 
+  test('local-session author id can delete its own reflection', () async {
+    final post = Post(
+      id: 'local-own',
+      authorName: 'Fellow Member',
+      authorId: 'user-fellow-example-com',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'My local reflection.',
+      timestamp: DateTime.utc(2026, 1, 22),
+      reactions: const {},
+    );
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: [post]);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      fallback: fallback,
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: PendingDeleteStore(environment: 'dev', memory: {}),
+    );
+    await repository.adoptAccount('user-fellow-example-com');
+
+    await repository.deletePost(postId: post.id);
+    expect(fallback.findPost(post.id), isNull);
+  });
+
+  test('local-session account cannot delete another local author', () async {
+    final post = Post(
+      id: 'local-other',
+      authorName: 'David M.',
+      authorId: 'user-david-example-com',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Not yours.',
+      timestamp: DateTime.utc(2026, 1, 22),
+      reactions: const {},
+    );
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: [post]);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      fallback: fallback,
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: PendingDeleteStore(environment: 'dev', memory: {}),
+    );
+    await repository.adoptAccount('user-fellow-example-com');
+
+    await expectLater(
+      repository.deletePost(postId: post.id),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          'Only the author can delete this reflection.',
+        ),
+      ),
+    );
+    expect(fallback.findPost(post.id), isNotNull);
+  });
+
   testWidgets('failed delete still reports after the card unmounts', (tester) async {
     final repository = _UnmountingFailRepository(
       initialPosts: [
