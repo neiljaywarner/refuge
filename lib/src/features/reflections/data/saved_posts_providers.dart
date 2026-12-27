@@ -9,6 +9,40 @@ import 'firestore_saved_posts_repository.dart';
 import 'powersync_saved_posts_repository.dart';
 
 PowerSyncSavedPostsRepository? _sharedPowerSyncSavedPosts;
+PowerSyncSavedPostsRepository? _sharedSyncedSavedPosts;
+PowerSyncDatabase? _sharedSyncedDatabase;
+BackendMode? _boundBackendMode;
+PowerSyncDatabase? _boundDatabase;
+
+/// Records the Riverpod-selected backend so [SavedPostsStore] resolves the
+/// same repository as [savedPostsRepositoryProvider].
+void bindSavedPostsRepositorySelection({
+  required BackendMode backendMode,
+  PowerSyncDatabase? database,
+}) {
+  _boundBackendMode = backendMode;
+  _boundDatabase = database;
+}
+
+/// Clears the bound backend. Tests call this so a later store does not keep a
+/// previous container's PowerSync database.
+void resetSavedPostsRepositorySelection() {
+  _boundBackendMode = null;
+  _boundDatabase = null;
+  _sharedSyncedSavedPosts = null;
+  _sharedSyncedDatabase = null;
+}
+
+SavedPostsRepository _powerSyncRepository(PowerSyncDatabase? database) {
+  if (database == null) {
+    return _sharedPowerSyncSavedPosts ??= PowerSyncSavedPostsRepository();
+  }
+  if (!identical(_sharedSyncedDatabase, database) || _sharedSyncedSavedPosts == null) {
+    _sharedSyncedDatabase = database;
+    _sharedSyncedSavedPosts = PowerSyncSavedPostsRepository.synced(database: database);
+  }
+  return _sharedSyncedSavedPosts!;
+}
 
 /// Optional local PowerSync database for Saved Posts.
 ///
@@ -28,28 +62,32 @@ final savedPostsBackendModeProvider = Provider<BackendMode>(
 );
 
 /// Active [SavedPostsRepository]. Firestore unless PowerSync is selected.
-final savedPostsRepositoryProvider = Provider<SavedPostsRepository>(
-  (ref) => switch (ref.watch(savedPostsBackendModeProvider)) {
+final savedPostsRepositoryProvider = Provider<SavedPostsRepository>((ref) {
+  final mode = ref.watch(savedPostsBackendModeProvider);
+  final database = ref.watch(savedPostsSyncDatabaseProvider);
+  bindSavedPostsRepositorySelection(backendMode: mode, database: database);
+  return switch (mode) {
     .firestore => FirestoreSavedPostsRepository(),
-    .powersync => switch (ref.watch(savedPostsSyncDatabaseProvider)) {
-      final database? => PowerSyncSavedPostsRepository.synced(database: database),
-      null => _sharedPowerSyncSavedPosts ??= PowerSyncSavedPostsRepository(),
-    },
-  },
-);
+    .powersync => _powerSyncRepository(database),
+  };
+});
 
 /// Resolves the saved-posts adapter for callers outside Riverpod.
 ///
 /// [environment] `prod` locks Firestore. [override] wins when provided.
+/// After [savedPostsRepositoryProvider] is read, this uses the same bound
+/// backend and database so [SavedPostsStore] feed bookmarks hit SQLite.
 SavedPostsRepository resolveSavedPostsRepository({
   required String environment,
   SavedPostsRepository? override,
-}) =>
-    override ??
-    switch (resolveSavedPostsBackendMode(
-      define: kSavedPostsBackendDefine,
-      isProduction: environment == 'prod',
-    )) {
-      .firestore => FirestoreSavedPostsRepository(),
-      .powersync => _sharedPowerSyncSavedPosts ??= PowerSyncSavedPostsRepository(),
-    };
+}) {
+  if (override != null) return override;
+  if (environment == 'prod') return FirestoreSavedPostsRepository();
+  final mode =
+      _boundBackendMode ??
+      resolveSavedPostsBackendMode(define: kSavedPostsBackendDefine, isProduction: false);
+  return switch (mode) {
+    .firestore => FirestoreSavedPostsRepository(),
+    .powersync => _powerSyncRepository(_boundDatabase),
+  };
+}

@@ -13,7 +13,9 @@ import 'package:refuge4serverpod/src/core/sync/gateway_powersync_connector.dart'
 import 'package:refuge4serverpod/src/core/sync/saved_posts_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_saved_posts_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_providers.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_store.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/firestore_saved_posts_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _gateway = 'https://gateway.example.test';
 const _powerSyncUrl = 'https://sync.example.test';
@@ -82,6 +84,7 @@ void main() {
     });
 
     tearDown(() async {
+      resetSavedPostsRepositorySelection();
       await database.close();
       await tempDir.delete(recursive: true);
     });
@@ -193,6 +196,33 @@ void main() {
       final provided = container.read(savedPostsRepositoryProvider);
       expect(provided, isA<PowerSyncSavedPostsRepository>());
       expect((provided as PowerSyncSavedPostsRepository).usesLocalSyncStore, isTrue);
+    });
+
+    test('SavedPostsStore feed bookmarks write the injected PowerSync database', () async {
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer(
+        overrides: [
+          savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync),
+          savedPostsSyncDatabaseProvider.overrideWithValue(database),
+        ],
+      );
+      addTearDown(container.dispose);
+      addTearDown(resetSavedPostsRepositorySelection);
+      final provided = container.read(savedPostsRepositoryProvider);
+      expect((provided as PowerSyncSavedPostsRepository).usesLocalSyncStore, isTrue);
+
+      final store = SavedPostsStore(customUserId: 'member-a', environment: 'dev');
+      await store.persistToggle(
+        postId: 'p1',
+        isSaved: true,
+        allSavedIds: {'p1'},
+        savedPosts: const [],
+      );
+
+      expect(await repo.readSavedIds('member-a'), contains('p1'));
+      final pending = await database.getNextCrudTransaction();
+      expect(pending, isNotNull);
+      expect(pending!.crud.single.table, 'belong_saved_posts');
     });
   });
 
