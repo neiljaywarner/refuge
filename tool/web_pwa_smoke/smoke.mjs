@@ -92,9 +92,18 @@ export function iconPurposeTokens(purpose) {
     .filter(Boolean);
 }
 
+export function iconSizeTokens(sizes) {
+  if (sizes == null || String(sizes).trim() === '') {
+    return [];
+  }
+  return String(sizes)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
 export function iconMatchesRequired(icon, needed) {
-  const sizes = String(icon.sizes ?? '');
-  if (!sizes.includes(needed.sizes)) {
+  if (!iconSizeTokens(icon.sizes).includes(needed.sizes)) {
     return false;
   }
   const tokens = iconPurposeTokens(icon.purpose);
