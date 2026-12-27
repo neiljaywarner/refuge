@@ -122,6 +122,12 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     if (_store.length != before) _notify();
   }
 
+  /// Local rows that still need a cloud write.
+  List<Post> pendingPosts() => [
+    for (final post in _store)
+      if (post.publishStatus == PostPublishStatus.pending) post,
+  ];
+
   /// Inserts or replaces [post] in the in-memory feed.
   void upsertLocal(Post post) {
     final index = _store.indexWhere((existing) => existing.id == post.id);

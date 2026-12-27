@@ -19,6 +19,11 @@ class MemoryReflectionMirror implements ReflectionMirror {
   }
 
   @override
+  Future<void> deletePost({required String postId}) async {
+    posts.remove(postId);
+  }
+
+  @override
   Future<void> incrementReaction({required String postId, required String column}) async {
     reactions['$postId:$column'] = (reactions['$postId:$column'] ?? 0) + 1;
   }

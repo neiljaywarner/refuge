@@ -131,6 +131,9 @@ class _ClosedMirror implements ReflectionMirror {
   Future<void> upsertPost(Post post) => _fail();
 
   @override
+  Future<void> deletePost({required String postId}) => _fail();
+
+  @override
   Future<void> incrementReaction({required String postId, required String column}) => _fail();
 
   @override

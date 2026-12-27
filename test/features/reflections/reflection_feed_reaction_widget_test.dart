@@ -12,6 +12,9 @@ class _DownMirror implements ReflectionMirror {
   Future<void> upsertPost(Post post) async => throw StateError('appwrite down');
 
   @override
+  Future<void> deletePost({required String postId}) async => throw StateError('appwrite down');
+
+  @override
   Future<void> incrementReaction({required String postId, required String column}) async =>
       throw StateError('appwrite down');
 

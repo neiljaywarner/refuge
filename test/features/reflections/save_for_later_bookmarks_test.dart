@@ -25,6 +25,9 @@ class _FakeReflectionMirror implements ReflectionMirror {
   Future<void> upsertPost(Post post) async {}
 
   @override
+  Future<void> deletePost({required String postId}) async {}
+
+  @override
   Future<void> incrementReaction({required String postId, required String column}) async {}
 
   @override

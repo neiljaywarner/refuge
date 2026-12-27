@@ -20,6 +20,9 @@ class _FailingMirror implements ReflectionMirror {
   Future<void> upsertPost(Post post) async => throw StateError('cloud down');
 
   @override
+  Future<void> deletePost({required String postId}) async => throw StateError('cloud down');
+
+  @override
   Future<void> incrementReaction({required String postId, required String column}) async {}
 
   @override

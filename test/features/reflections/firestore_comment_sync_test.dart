@@ -25,6 +25,9 @@ class _NoopMirror implements ReflectionMirror {
   Future<void> upsertPost(Post post) async {}
 
   @override
+  Future<void> deletePost({required String postId}) async {}
+
+  @override
   Future<void> incrementReaction({required String postId, required String column}) async {}
 
   @override
@@ -116,7 +119,11 @@ void main() {
     });
 
     test('a care reaction from another member reaches the shared document', () async {
-      final ana = LocalCommentRepository(isDevMode: false, customFirestore: fs, currentUid: () => 'uid-ana');
+      final ana = LocalCommentRepository(
+        isDevMode: false,
+        customFirestore: fs,
+        currentUid: () => 'uid-ana',
+      );
       await ana.addComment(_comment('c1'));
 
       final ben = LocalCommentRepository(isDevMode: false, customFirestore: fs);
