@@ -28,7 +28,10 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
   /// True when reads and writes go through the injected PowerSync database.
   bool get usesLocalSyncStore => database != null;
 
-  static String rowId(String uid, String postId) => '$uid|$postId';
+  /// Collision-safe PowerSync row key. Encoding keeps `|` inside either
+  /// component from making `('a', 'b|c')` share an id with `('a|b', 'c')`.
+  static String rowId(String uid, String postId) =>
+      '${Uri.encodeComponent(uid)}|${Uri.encodeComponent(postId)}';
 
   @override
   Future<Set<String>> readSavedIds(String uid) async {
@@ -73,8 +76,9 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
     final id = rowId(owner, post);
     await _requireDatabase().writeTransaction((tx) async {
       final row = await tx.getOptional(
-        'SELECT post_id, data, saved_at FROM belong_saved_posts WHERE id = ?',
-        [id],
+        'SELECT post_id, data, saved_at FROM belong_saved_posts '
+        'WHERE user_id = ? AND post_id = ?',
+        [owner, post],
       );
       final existing = row == null ? const <String, dynamic>{} : _decodeData(row['data']);
       final savedAt = readSavedAt(data['savedAt']) ?? _clock().toUtc();

@@ -224,6 +224,29 @@ void main() {
       expect(pending, isNotNull);
       expect(pending!.crud.single.table, 'belong_saved_posts');
     });
+
+    test('pipe characters in uid or postId keep snapshots on separate rows', () async {
+      await repo.save(
+        uid: 'member-a',
+        postId: 'p1|p2',
+        data: {'content': 'first-member-secret', 'savedAt': '2026-12-26T10:00:00.000Z'},
+      );
+      await repo.save(
+        uid: 'member-a|p1',
+        postId: 'p2',
+        data: {'content': 'second-member', 'savedAt': '2026-12-26T10:00:00.000Z'},
+      );
+
+      final first = await repo.readSavedSnapshots('member-a');
+      expect(first, hasLength(1));
+      expect(first.single.postId, 'p1|p2');
+      expect(first.single.data['content'], 'first-member-secret');
+
+      final second = await repo.readSavedSnapshots('member-a|p1');
+      expect(second, hasLength(1));
+      expect(second.single.postId, 'p2');
+      expect(second.single.data['content'], 'second-member');
+    });
   });
 
   group('Gateway connector uploads saved posts', () {
