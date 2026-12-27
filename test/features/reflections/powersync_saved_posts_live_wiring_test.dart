@@ -349,5 +349,49 @@ void main() {
       expect(connector.lastUploadConfirmed, isTrue);
       expect(connector.lastUploadFailure, isNull);
     });
+
+    test('conclusive /batch reject keeps the queued belong_saved_posts bookmark', () async {
+      final tempDir = await Directory.systemTemp.createTemp('saved-posts-reject-');
+      final database = PowerSyncDatabase(
+        schema: refugeSyncSchema,
+        path: '${tempDir.path}/saved_posts.db',
+      );
+      await database.initialize();
+      addTearDown(() async {
+        await database.close();
+        await tempDir.delete(recursive: true);
+      });
+
+      final repo = PowerSyncSavedPostsRepository.synced(database: database);
+      await repo.save(
+        uid: 'member-a',
+        postId: 'p1',
+        data: {'content': 'hello', 'savedAt': '2026-12-26T10:00:00.000Z'},
+      );
+
+      final connector = GatewayPowerSyncConnector(
+        gatewayBaseUrl: _gateway,
+        powerSyncUrl: _powerSyncUrl,
+        getIdToken: () async => _idToken,
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/api/auth/token')) {
+            return http.Response(jsonEncode({'token': _syncJwt}), 200);
+          }
+          return http.Response('{"error":"rejected"}', 422);
+        }),
+      );
+
+      await expectLater(
+        connector.uploadData(database),
+        throwsA(isA<GatewayUploadRejectedException>()),
+      );
+      expect(connector.lastUploadConfirmed, isFalse);
+      expect(connector.lastUploadFailure, isNotNull);
+      expect(connector.lastUploadFailure!.statusCode, 422);
+      expect(await repo.readSavedIds('member-a'), {'p1'});
+      final pending = await database.getNextCrudTransaction();
+      expect(pending, isNotNull);
+      expect(pending!.crud.single.table, 'belong_saved_posts');
+    });
   });
 }
