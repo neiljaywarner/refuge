@@ -277,6 +277,14 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   bool _sameAccount(String? originAccount, bool originAdopted) =>
       _didAdopt == originAdopted && _adoptedAccount == originAccount;
 
+  bool _pendingBelongsToActiveAccount(Post post) {
+    final authorId = post.authorId;
+    if (authorId == null || authorId.isEmpty || !_didAdopt) return true;
+    if (authorId == _adoptedAccount) return true;
+    final uid = _authorUid;
+    return uid != null && authorId == uid;
+  }
+
   Future<void> _serializeDeleted(Future<void> Function() action) {
     final result = Completer<void>();
     _deletedIdsTail = _deletedIdsTail.then((_) async {
@@ -307,7 +315,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
 
   @override
   Future<List<Post>> getPosts({required String spaceKey}) async {
-    await _flushPending();
+    await _prepareFeedLoad();
     final fsRows = <Post>[];
     var fsAuthoritative = false;
     final fs = firestore;
@@ -384,6 +392,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
 
   Future<Post> _publishNewPost(Post authored) async {
     final originOutboxKey = _outbox.storageKey;
+    final originGeneration = _accountGeneration;
     final queued = await _outbox.enqueue(
       authored.copyWith(publishStatus: PostPublishStatus.pending),
       storageKey: originOutboxKey,
@@ -415,6 +424,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       await _eraseDeletedPost(saved.id);
       return saved;
     }
+    if (_accountGeneration != originGeneration) return saved;
     return _fallback.createPost(saved);
   }
 
@@ -578,7 +588,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     }
 
     controller.onListen = () async {
-      await _flushPending();
+      await _prepareFeedLoad();
       if (disposed) return;
       subscriptions.add(
         _fallback.watchPosts(spaceKey: spaceKey).listen((local) {
@@ -997,7 +1007,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       final snap = await fs
           .collection(collectionName)
           .doc(postId)
-          .get()
+          .get(_serverRead)
           .timeout(const Duration(seconds: 2));
       return !snap.exists;
     } catch (_) {
@@ -1025,11 +1035,27 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     }
   }
 
-  Future<void> _flushPending() async {
+  static const _serverRead = GetOptions(source: Source.server);
+
+  Future<void> _prepareFeedLoad() async {
+    await _loadDeletedIds();
+    unawaited(_retryPendingDeletesInBackground());
+    await _flushPending(retryDeletes: false);
+  }
+
+  Future<void> _retryPendingDeletesInBackground() async {
+    try {
+      await _retryPendingDeletes();
+    } catch (error, stack) {
+      talker.handle(error, stack, 'Pending reflection delete retry failed');
+    }
+  }
+
+  Future<void> _flushPending({bool retryDeletes = true}) async {
     final flushAccount = _outbox.accountId;
     final flushOutboxKey = _outbox.storageKey;
     final flushGeneration = _accountGeneration;
-    await _retryPendingDeletes();
+    if (retryDeletes) await _retryPendingDeletes();
     if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
     final queued = await _outbox.readAllIfAvailable(storageKey: flushOutboxKey);
     if (queued == null) return;
@@ -1060,6 +1086,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     for (final local in _fallback.pendingPosts()) {
       if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
       if (queuedIds.contains(local.id)) continue;
+      if (!_pendingBelongsToActiveAccount(local)) continue;
       final mark = await _deleteMark(local.id);
       if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
       if (mark != _DeleteMark.absent) continue;
@@ -1135,7 +1162,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
         final doc = await fs
             .collection(collectionName)
             .doc(postId)
-            .get()
+            .get(_serverRead)
             .timeout(const Duration(seconds: 2));
         if (doc.exists) continue;
       } catch (_) {

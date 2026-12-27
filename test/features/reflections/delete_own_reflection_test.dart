@@ -83,6 +83,10 @@ class _CancelFailDeleteStore extends PendingDeleteStore {
 }
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(const GetOptions(source: Source.server));
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
@@ -614,6 +618,9 @@ void main() {
 
     final visible = await repository.getPosts(spaceKey: 'prayer');
     expect(visible.where((row) => row.id == post.id), isEmpty);
+    await _waitUntil(
+      () async => !(await fs.collection('reflections_dev').doc(post.id).get()).exists,
+    );
     expect((await fs.collection('reflections_dev').doc(post.id).get()).exists, isFalse);
   });
 
@@ -736,7 +743,7 @@ void main() {
     when(() => snapshot.docs).thenReturn(const []);
     when(() => doc.delete())
         .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
-    when(() => doc.get()).thenAnswer((_) async => docSnapshot);
+    when(() => doc.get(any())).thenAnswer((_) async => docSnapshot);
     when(() => docSnapshot.exists).thenReturn(true);
 
     final post = Post(
@@ -862,7 +869,7 @@ void main() {
       await resumeRetry.future;
       throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
     });
-    when(() => doc.get())
+    when(() => doc.get(any()))
         .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
     when(() => collection.where('spaceKey', isEqualTo: 'prayer'))
         .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
@@ -966,11 +973,12 @@ void main() {
     pendingDeletes.readGate = null;
     gate.complete();
     await expectLater(deletion, throwsA(isA<FirebaseException>()));
-    final visible = await reload;
+    await reload;
 
     expect(fallback.findPost(post.id), isNotNull);
-    expect(visible.where((row) => row.id == post.id), isNotEmpty);
     expect(await pendingDeletes.ids(), isEmpty);
+    final visible = await repository.getPosts(spaceKey: 'prayer');
+    expect(visible.where((row) => row.id == post.id), isNotEmpty);
   });
 
   test('deletePost refuses another member\'s authored reflection', () async {
@@ -1044,6 +1052,9 @@ void main() {
     expect(await outbox.ids(), {post.id});
     final visible = await repository.getPosts(spaceKey: 'prayer');
     expect(visible.where((row) => row.id == post.id), isEmpty);
+    await _waitUntil(
+      () async => !(await fs.collection('reflections_dev').doc(post.id).get()).exists,
+    );
     expect((await fs.collection('reflections_dev').doc(post.id).get()).exists, isFalse);
   });
 
@@ -1135,7 +1146,7 @@ void main() {
     when(() => query.get()).thenAnswer((_) async => snapshot);
     when(() => snapshot.docs).thenReturn(const []);
     var cloudExists = false;
-    when(() => doc.get()).thenAnswer((_) async {
+    when(() => doc.get(any())).thenAnswer((_) async {
       final snap = _MockDocSnapshot();
       when(() => snap.exists).thenReturn(cloudExists);
       return snap;
@@ -1192,7 +1203,7 @@ void main() {
     when(() => query.get()).thenAnswer((_) async => snapshot);
     when(() => snapshot.docs).thenReturn(const []);
     var cloudExists = false;
-    when(() => doc.get()).thenAnswer((_) async {
+    when(() => doc.get(any())).thenAnswer((_) async {
       final snap = _MockDocSnapshot();
       when(() => snap.exists).thenReturn(cloudExists);
       return snap;
@@ -1648,7 +1659,7 @@ void main() {
     when(() => collection.doc('queued-missing')).thenReturn(doc);
     when(() => doc.delete())
         .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
-    when(() => doc.get()).thenAnswer((_) async => missing);
+    when(() => doc.get(any())).thenAnswer((_) async => missing);
     when(() => missing.exists).thenReturn(false);
 
     final post = Post(
@@ -1716,6 +1727,146 @@ void main() {
     expect(mirror.posts.containsKey(post.id), isFalse);
     expect((await fs.collection('reflections_dev').doc(post.id).get()).exists, isFalse);
   });
+
+  test('account switch during publish does not recover the post into the next account', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    final setStarted = Completer<void>();
+    final resumeSet = Completer<void>();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('switch-publish')).thenReturn(doc);
+    when(() => doc.set(any())).thenAnswer((_) async {
+      if (!setStarted.isCompleted) setStarted.complete();
+      await resumeSet.future;
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    });
+
+    final post = Post(
+      id: 'switch-publish',
+      authorName: 'Fellow Member',
+      authorId: 'uid-account-a',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Stay with the first account.',
+      timestamp: DateTime.utc(2026, 2, 1),
+      reactions: const {},
+    );
+    final fallback = LocalPostRepository(isDevMode: false);
+    final outbox = PendingPostOutbox(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      outbox: outbox,
+      pendingDeletes: PendingDeleteStore(environment: 'dev', memory: {}),
+    );
+    await repository.adoptAccount('uid-account-a');
+
+    final publishing = repository.createPost(post);
+    await setStarted.future;
+    await repository.adoptAccount('uid-account-b');
+    resumeSet.complete();
+    await publishing;
+
+    expect(fallback.findPost(post.id), isNull);
+    expect(await outbox.readAll(storageKey: outbox.storageKeyFor('uid-account-b')), isEmpty);
+    expect(
+      (await outbox.readAll(storageKey: outbox.storageKeyFor('uid-account-a')))
+          .map((row) => row.id),
+      contains(post.id),
+    );
+  });
+
+  test('feed load does not wait for a slow pending delete retry', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    final query = _MockQuery();
+    final snapshot = _MockQuerySnapshot();
+    final retryStarted = Completer<void>();
+    final resumeRetry = Completer<void>();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('slow-retry')).thenReturn(doc);
+    when(() => collection.where('spaceKey', isEqualTo: 'prayer')).thenReturn(query);
+    when(() => query.get()).thenAnswer((_) async => snapshot);
+    when(() => snapshot.docs).thenReturn(const []);
+    when(() => doc.delete()).thenAnswer((_) async {
+      if (!retryStarted.isCompleted) retryStarted.complete();
+      await resumeRetry.future;
+    });
+
+    final post = Post(
+      id: 'slow-retry',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Do not block the feed.',
+      timestamp: DateTime.utc(2026, 2, 2),
+      reactions: const {},
+    );
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    expect(await pendingDeletes.add(post.id), isTrue);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: LocalPostRepository(isDevMode: false),
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+
+    final visible = await repository.getPosts(spaceKey: 'prayer');
+    await retryStarted.future;
+    expect(visible.where((row) => row.id == post.id), isEmpty);
+    expect(resumeRetry.isCompleted, isFalse);
+    resumeRetry.complete();
+  });
+
+  test('a failed server read does not retire a delete marker', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    final query = _MockQuery();
+    final snapshot = _MockQuerySnapshot();
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('server-missing')).thenReturn(doc);
+    when(() => collection.where('spaceKey', isEqualTo: 'prayer')).thenReturn(query);
+    when(() => query.get()).thenAnswer((_) async => snapshot);
+    when(() => snapshot.docs).thenReturn(const []);
+    when(() => doc.delete())
+        .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+    when(() => doc.get(any()))
+        .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+
+    final post = Post(
+      id: 'server-missing',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Keep the marker until the server answers.',
+      timestamp: DateTime.utc(2026, 2, 3),
+      reactions: const {},
+    );
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    expect(await pendingDeletes.add(post.id), isTrue);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: LocalPostRepository(isDevMode: false),
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+
+    await repository.getPosts(spaceKey: 'prayer');
+    expect(await pendingDeletes.ids(), contains(post.id));
+  });
+}
+
+Future<void> _waitUntil(Future<bool> Function() done) async {
+  for (var i = 0; i < 40; i++) {
+    if (await done()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 25));
+  }
 }
 
 class _GuestProfile extends MemberProfileNotifier {
