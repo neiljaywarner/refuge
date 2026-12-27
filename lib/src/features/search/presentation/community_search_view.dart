@@ -51,7 +51,8 @@ class CommunitySearchView extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final queryController = useTextEditingController();
     final query = useValueListenable(queryController).text.trim().toLowerCase();
-    final allPostsSnapshot = useFuture(useMemoized(_loadAllPosts, [repository]));
+    final reloadTick = useState(0);
+    final allPostsSnapshot = useFuture(useMemoized(_loadAllPosts, [repository, reloadTick.value]));
 
     final isBema = ref.watch(communityBrandConfigProvider).isBema;
 
@@ -116,6 +117,7 @@ class CommunitySearchView extends HookConsumerWidget {
                             post: p,
                             isContrast: isContrast,
                             repository: repository,
+                            onDeleted: () => reloadTick.value++,
                             onAddReaction: (reactionType) =>
                                 repository.addReaction(postId: p.id, reactionType: reactionType),
                           ),

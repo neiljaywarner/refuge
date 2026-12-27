@@ -253,6 +253,7 @@ test/features/reflections/save_for_later_bookmarks_test.dart
 test/features/reflections/saved_posts_repository_slice_test.dart
 test/features/reflections/saved_for_later_functional_audit_test.dart
 test/features/reflections/single_send_replies_test.dart
+test/features/search/community_search_delete_refresh_test.dart
 test/features/search/community_search_tag_match_test.dart
 test/features/sensory/monastic_dark_contrast_test.dart
 test/features/spaces/prayer_sanctuary_reentry_test.dart

@@ -39,6 +39,9 @@ class ReflectionCard extends ConsumerWidget {
   /// Feed repository used for delete. Defaults to [postRepositoryProvider].
   final PostRepository? repository;
 
+  /// Called after this card's reflection is deleted successfully.
+  final VoidCallback? onDeleted;
+
   const ReflectionCard({
     super.key,
     required this.post,
@@ -49,6 +52,7 @@ class ReflectionCard extends ConsumerWidget {
     this.onNavigateToSaved,
     this.hideDuplicateWeeklyLinks = false,
     this.repository,
+    this.onDeleted,
   });
 
   @override
@@ -332,6 +336,7 @@ class ReflectionCard extends ConsumerWidget {
                                 final PostRepository posts =
                                     injected ?? ref.read(postRepositoryProvider);
                                 await posts.deletePost(postId: post.id);
+                                onDeleted?.call();
                               } catch (_) {
                                 if (messenger == null || !messenger.mounted) return;
                                 messenger.showSnackBar(

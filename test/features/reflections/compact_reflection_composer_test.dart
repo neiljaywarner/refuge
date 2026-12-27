@@ -1,8 +1,61 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/post.dart';
 import 'package:refuge4serverpod/src/features/reflections/presentation/reflection_composer.dart';
+
+Future<void> _expectNativeComposerField(WidgetTester tester, {required bool isModal}) async {
+  final handle = tester.ensureSemantics();
+  try {
+    await _expectNativeComposerFieldBody(tester, isModal: isModal);
+  } finally {
+    handle.dispose();
+  }
+}
+
+Future<void> _expectNativeComposerFieldBody(WidgetTester tester, {required bool isModal}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: ReflectionComposer(
+          selectedSpace: 'general_chat',
+          primaryColor: Colors.teal,
+          isContrast: false,
+          isModal: isModal,
+          onSubmit: ({
+            required String content,
+            required String toneTag,
+            String? specialInterestTag,
+            String? imageUrl,
+          }) async => PostPublishStatus.confirmed,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('reflection_composer_input')), 'Draft thought');
+  await tester.pumpAndSettle();
+
+  expect(find.bySemanticsIdentifier('reflection_composer_input'), findsOneWidget);
+  expect(find.byType(TextField), findsOneWidget);
+
+  SemanticsData? editable;
+  void visit(SemanticsNode node) {
+    final data = node.getSemanticsData();
+    if (data.flagsCollection.isTextField) editable = data;
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+
+  visit(tester.getSemantics(find.byType(TextField)));
+  expect(editable, isNotNull);
+  expect(editable!.value, 'Draft thought');
+  expect(editable!.hasAction(SemanticsAction.setText), isTrue);
+  expect(editable!.hasAction(SemanticsAction.setSelection), isTrue);
+}
 
 void main() {
   group('Compact Reflection Composer Widget Tests (#447)', () {
@@ -248,5 +301,13 @@ void main() {
         expect($(Key('composer_expand_button')), findsNothing);
       },
     );
+
+    testWidgets('compact composer keeps native text-field editing semantics', (tester) async {
+      await _expectNativeComposerField(tester, isModal: false);
+    });
+
+    testWidgets('modal composer keeps native text-field editing semantics', (tester) async {
+      await _expectNativeComposerField(tester, isModal: true);
+    });
   });
 }

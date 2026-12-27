@@ -199,6 +199,10 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   bool _didAdopt = false;
   int _accountGeneration = 0;
   final Set<String> _deletedPostIds = {};
+
+  /// Ids whose cloud delete already settled. Kept so an older read cannot
+  /// restore the reflection after the in-memory pending marker is retired.
+  final Set<String> _settledDeletedIds = {};
   Future<void> _deletedIdsTail = Future<void>.value();
 
   /// Reflections a publish or flush is still working on. Their delete markers
@@ -259,6 +263,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     _pendingDeletes.adoptAccount(next);
     await _serializeDeleted(() async {
       _deletedPostIds.clear();
+      _settledDeletedIds.clear();
       final ids = await _pendingDeletes.ids();
       if (_accountGeneration != generation) return;
       _deletedPostIds.addAll(ids);
@@ -297,7 +302,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
 
   List<Post> _withoutDeleted(Iterable<Post> posts) => [
     for (final post in posts)
-      if (!_deletedPostIds.contains(post.id)) post,
+      if (!_deletedPostIds.contains(post.id) && !_settledDeletedIds.contains(post.id)) post,
   ];
 
   @override
@@ -335,9 +340,9 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     final visibleMirrorRows = _withoutDeleted(mirrorRows);
     if (fsAuthoritative) {
       final pendingRows = await _outbox.readAllIfAvailable();
+      final visibleFsRows = _withoutDeleted(fsRows);
       if (pendingRows != null) {
         final pending = {for (final post in pendingRows) post.id};
-        final visibleFsRows = _withoutDeleted(fsRows);
         _fallback.retainAuthoritativeSpace(
           spaceKey: spaceKey,
           cloudIds: {for (final post in visibleFsRows) post.id},
@@ -348,6 +353,10 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
           await _outbox.remove(post.id);
         }
         await _pruneSettledDeletes({for (final post in fsRows) post.id});
+      } else {
+        // Keep successful cloud rows visible. Skip destructive reconcile,
+        // queue cleanup, and marker pruning while the outbox cannot be read.
+        _fallback.absorbCloudPosts(visibleFsRows);
       }
     } else if (visibleMirrorRows.isNotEmpty) {
       _fallback.absorbCloudPosts(visibleMirrorRows);
@@ -379,7 +388,8 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       authored.copyWith(publishStatus: PostPublishStatus.pending),
       storageKey: originOutboxKey,
     );
-    if (await _isDeleted(authored.id)) {
+    final startMark = await _deleteMark(authored.id);
+    if (startMark == _DeleteMark.present) {
       await _eraseDeletedPost(authored.id);
       return authored.copyWith(publishStatus: PostPublishStatus.pending);
     }
@@ -392,14 +402,16 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     );
     final saved = authored.copyWith(publishStatus: status);
     if (status == PostPublishStatus.failed) return saved;
-    if (await _isDeleted(saved.id)) {
+    final afterWrite = await _deleteMark(saved.id);
+    if (afterWrite == _DeleteMark.present) {
       await _eraseDeletedPost(saved.id);
       return saved;
     }
     if (firestoreWrite == CloudWrite.ok || appwriteWrite == CloudWrite.ok) {
       await _outbox.remove(saved.id, storageKey: originOutboxKey);
     }
-    if (await _isDeleted(saved.id)) {
+    final afterRemove = await _deleteMark(saved.id);
+    if (afterRemove == _DeleteMark.present) {
       await _eraseDeletedPost(saved.id);
       return saved;
     }
@@ -588,9 +600,12 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
                       .map((doc) => postFromFirestore(doc.id, doc.data(), spaceKey))
                       .toList();
                   final pendingRows = await _outbox.readAllIfAvailable();
-                  if (pendingRows == null) return;
-                  final pending = {for (final post in pendingRows) post.id};
                   final visibleRows = _withoutDeleted(cloudRows);
+                  if (pendingRows == null) {
+                    _fallback.absorbCloudPosts(visibleRows);
+                    return;
+                  }
+                  final pending = {for (final post in pendingRows) post.id};
                   _fallback.retainAuthoritativeSpace(
                     spaceKey: spaceKey,
                     cloudIds: {for (final post in visibleRows) post.id},
@@ -697,7 +712,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   Stream<List<Post>> watchSavedPosts() => _fallback.watchSavedPosts();
 
   Future<CloudWrite> _writeFirestore(Post post) async {
-    if (await _isDeleted(post.id)) return CloudWrite.skipped;
+    if (await _deleteMark(post.id) == _DeleteMark.present) return CloudWrite.skipped;
     final fs = firestore;
     if (fs == null) return CloudWrite.skipped;
     try {
@@ -758,6 +773,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       await _serializeDeleted(() async {
         if (_sameAccount(originAccount, originAdopted)) {
           _deletedPostIds.remove(postId);
+          _settledDeletedIds.remove(postId);
         }
         await _pendingDeletes.remove(postId, storageKey: originDeleteKey);
       });
@@ -770,7 +786,13 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     try {
       await _deleteCloudCopies(postId);
     } catch (error, stack) {
-      talker.handle(error, stack, 'Firestore reflection delete failed');
+      final cause = error is _CloudDeleteFailure ? error.cause : error;
+      talker.handle(cause, stack, 'Firestore reflection delete failed');
+      if (error is _CloudDeleteFailure && error.primaryDeleted) {
+        // The live store already dropped the row. Keep the marker so the
+        // remaining mirror copy can be retried, and do not restore locally.
+        return;
+      }
       await _rollbackFailedDelete(
         postId: postId,
         existing: existing,
@@ -782,7 +804,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
         originOutboxKey: originOutboxKey,
         originDeleteKey: originDeleteKey,
       );
-      rethrow;
+      Error.throwWithStackTrace(cause, stack);
     }
   }
 
@@ -818,6 +840,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       }
       if (_sameAccount(originAccount, originAdopted)) {
         _deletedPostIds.remove(postId);
+        _settledDeletedIds.remove(postId);
       }
     });
     final restored = existing ?? pendingPost;
@@ -861,26 +884,55 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   }
 
   Future<void> _deleteCloudCopies(String postId) async {
-    final fs = firestore;
-    if (fs != null) {
-      await fs.collection(collectionName).doc(postId).delete().timeout(const Duration(seconds: 2));
-      _isLiveConnected = true;
-    }
-    final mirror = _mirror;
-    if (mirror != null) {
-      await mirror.deletePost(postId: postId).timeout(const Duration(seconds: 2));
-      _isLiveConnected = true;
+    var primaryDeleted = false;
+    try {
+      final fs = firestore;
+      if (fs != null) {
+        await fs
+            .collection(collectionName)
+            .doc(postId)
+            .delete()
+            .timeout(const Duration(seconds: 2));
+        _isLiveConnected = true;
+        primaryDeleted = true;
+      }
+      final mirror = _mirror;
+      if (mirror != null) {
+        await mirror.deletePost(postId: postId).timeout(const Duration(seconds: 2));
+        _isLiveConnected = true;
+        if (fs == null) primaryDeleted = true;
+      }
+    } catch (error, stack) {
+      Error.throwWithStackTrace(_CloudDeleteFailure(primaryDeleted, error), stack);
     }
   }
 
-  Future<bool> _isDeleted(String postId) async {
-    if (_deletedPostIds.contains(postId)) return true;
-    await _loadDeletedIds();
-    return _deletedPostIds.contains(postId);
+  Future<_DeleteMark> _deleteMark(String postId) async {
+    if (_deletedPostIds.contains(postId) || _settledDeletedIds.contains(postId)) {
+      return _DeleteMark.present;
+    }
+    final generation = _accountGeneration;
+    var mark = _DeleteMark.unknown;
+    await _serializeDeleted(() async {
+      if (_accountGeneration != generation) return;
+      if (_deletedPostIds.contains(postId) || _settledDeletedIds.contains(postId)) {
+        mark = _DeleteMark.present;
+        return;
+      }
+      final ids = await _pendingDeletes.idsIfAvailable();
+      if (ids == null || _accountGeneration != generation) return;
+      if (ids.contains(postId)) {
+        _deletedPostIds.add(postId);
+        mark = _DeleteMark.present;
+        return;
+      }
+      mark = _DeleteMark.absent;
+    });
+    return mark;
   }
 
   Future<CloudWrite> _writeAppwrite(Post post) async {
-    if (await _isDeleted(post.id)) return CloudWrite.skipped;
+    if (await _deleteMark(post.id) == _DeleteMark.present) return CloudWrite.skipped;
     final mirror = _mirror;
     if (mirror == null) return CloudWrite.skipped;
     try {
@@ -916,9 +968,12 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
   Future<void> _flushPending() async {
     final flushAccount = _outbox.accountId;
     final flushOutboxKey = _outbox.storageKey;
+    final flushGeneration = _accountGeneration;
     await _retryPendingDeletes();
+    if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
     final queued = await _outbox.readAllIfAvailable(storageKey: flushOutboxKey);
     if (queued == null) return;
+    if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
     final pending = [...queued];
     final queuedIds = {for (final post in queued) post.id};
     final held = <String>[];
@@ -927,7 +982,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       held.add(id);
     }
     try {
-      await _publishQueued(pending, queuedIds, flushAccount, flushOutboxKey, held);
+      await _publishQueued(pending, queuedIds, flushAccount, flushOutboxKey, flushGeneration, held);
     } finally {
       held.forEach(_releasePublishing);
     }
@@ -938,10 +993,16 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     Set<String> queuedIds,
     String? flushAccount,
     String flushOutboxKey,
+    int flushGeneration,
     List<String> held,
   ) async {
+    if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
     for (final local in _fallback.pendingPosts()) {
-      if (queuedIds.contains(local.id) || await _isDeleted(local.id)) continue;
+      if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
+      if (queuedIds.contains(local.id)) continue;
+      final mark = await _deleteMark(local.id);
+      if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
+      if (mark != _DeleteMark.absent) continue;
       if (await _outbox.enqueue(local, storageKey: flushOutboxKey)) {
         pending.add(local);
         queuedIds.add(local.id);
@@ -950,18 +1011,22 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       }
     }
     for (final post in pending) {
-      if (_outbox.accountId != flushAccount) return;
+      if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
       final stillQueued = await _outbox.readAllIfAvailable(storageKey: flushOutboxKey);
       if (stillQueued == null) return;
       if (!stillQueued.any((row) => row.id == post.id)) continue;
-      if (await _isDeleted(post.id)) {
+      final mark = await _deleteMark(post.id);
+      if (mark == _DeleteMark.unknown) return;
+      if (mark == _DeleteMark.present) {
         await _eraseDeletedPost(post.id);
         continue;
       }
       final firestoreWrite = await _writeFirestore(post);
       final appwriteWrite = await _writeAppwrite(post);
-      if (_outbox.accountId != flushAccount) return;
-      if (await _isDeleted(post.id)) {
+      if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
+      final afterWrite = await _deleteMark(post.id);
+      if (afterWrite == _DeleteMark.unknown) return;
+      if (afterWrite == _DeleteMark.present) {
         await _eraseDeletedPost(post.id);
         continue;
       }
@@ -974,8 +1039,10 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
         await _outbox.remove(post.id, storageKey: flushOutboxKey);
       }
       if (status == PostPublishStatus.failed) continue;
-      if (_outbox.accountId != flushAccount) return;
-      if (await _isDeleted(post.id)) {
+      if (_accountGeneration != flushGeneration || _outbox.accountId != flushAccount) return;
+      final afterRemove = await _deleteMark(post.id);
+      if (afterRemove == _DeleteMark.unknown) return;
+      if (afterRemove == _DeleteMark.present) {
         await _eraseDeletedPost(post.id);
         continue;
       }
@@ -1027,6 +1094,7 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
         final removed = await _pendingDeletes.remove(postId, storageKey: originDeleteKey);
         if (removed && _accountGeneration == generation) {
           _deletedPostIds.remove(postId);
+          _settledDeletedIds.add(postId);
         }
       });
     }
@@ -1040,7 +1108,9 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     final originDeleteKey = _pendingDeletes.storageKey;
     var keepGoing = true;
     await _serializeDeleted(() async {
-      if (_accountGeneration == originGeneration && !_deletedPostIds.contains(postId)) {
+      if (_accountGeneration == originGeneration &&
+          !_deletedPostIds.contains(postId) &&
+          !_settledDeletedIds.contains(postId)) {
         final durable = await _pendingDeletes.idsIfAvailable(storageKey: originDeleteKey);
         if (durable == null || !durable.contains(postId)) {
           keepGoing = false;
@@ -1051,7 +1121,9 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
         }
       }
       if (!keepGoing) return;
-      if (_accountGeneration == originGeneration && !_deletedPostIds.contains(postId)) {
+      if (_accountGeneration == originGeneration &&
+          !_deletedPostIds.contains(postId) &&
+          !_settledDeletedIds.contains(postId)) {
         keepGoing = false;
         return;
       }
@@ -1067,6 +1139,10 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
     } catch (error, stack) {
       talker.handle(error, stack, 'Firestore reflection delete retry failed');
       await _serializeDeleted(() async {
+        final durable = await _pendingDeletes.idsIfAvailable(storageKey: originDeleteKey);
+        // Rollback may have cancelled this delete while the cloud retry was
+        // outstanding. Re-arm only when that same marker is still owned.
+        if (durable == null || !durable.contains(postId)) return;
         await _pendingDeletes.add(postId, storageKey: originDeleteKey);
         if (_accountGeneration == originGeneration) {
           _deletedPostIds.add(postId);
@@ -1074,6 +1150,18 @@ class AppwritePostRepository implements PostRepository, AccountScopedCache {
       });
     }
   }
+}
+
+enum _DeleteMark { present, absent, unknown }
+
+class _CloudDeleteFailure implements Exception {
+  _CloudDeleteFailure(this.primaryDeleted, this.cause);
+
+  final bool primaryDeleted;
+  final Object cause;
+
+  @override
+  String toString() => cause.toString();
 }
 
 /// Decides whether a reflection is confirmed, still waiting, or not durable.

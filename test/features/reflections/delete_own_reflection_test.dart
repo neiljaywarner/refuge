@@ -1127,7 +1127,6 @@ void main() {
     final doc = _MockDoc();
     final query = _MockQuery();
     final snapshot = _MockQuerySnapshot();
-    final missing = _MockDocSnapshot();
     final setStarted = Completer<void>();
     final resumeSet = Completer<void>();
     when(() => fs.collection('reflections_dev')).thenReturn(collection);
@@ -1135,13 +1134,20 @@ void main() {
     when(() => collection.where('spaceKey', isEqualTo: 'prayer')).thenReturn(query);
     when(() => query.get()).thenAnswer((_) async => snapshot);
     when(() => snapshot.docs).thenReturn(const []);
-    when(() => doc.get()).thenAnswer((_) async => missing);
-    when(() => missing.exists).thenReturn(false);
+    var cloudExists = false;
+    when(() => doc.get()).thenAnswer((_) async {
+      final snap = _MockDocSnapshot();
+      when(() => snap.exists).thenReturn(cloudExists);
+      return snap;
+    });
     when(() => doc.set(any())).thenAnswer((_) async {
       if (!setStarted.isCompleted) setStarted.complete();
       await resumeSet.future;
+      cloudExists = true;
     });
-    when(() => doc.delete()).thenAnswer((_) async {});
+    when(() => doc.delete()).thenAnswer((_) async {
+      cloudExists = false;
+    });
 
     final post = Post(
       id: 'publish-delete',
@@ -1168,6 +1174,7 @@ void main() {
     await publishing;
 
     expect(fallback.findPost(post.id), isNull);
+    expect(cloudExists, isFalse);
     verify(() => doc.delete()).called(greaterThan(0));
   });
 
@@ -1177,7 +1184,6 @@ void main() {
     final doc = _MockDoc();
     final query = _MockQuery();
     final snapshot = _MockQuerySnapshot();
-    final missing = _MockDocSnapshot();
     final setStarted = Completer<void>();
     final resumeSet = Completer<void>();
     when(() => fs.collection('reflections_dev')).thenReturn(collection);
@@ -1185,13 +1191,20 @@ void main() {
     when(() => collection.where('spaceKey', isEqualTo: 'prayer')).thenReturn(query);
     when(() => query.get()).thenAnswer((_) async => snapshot);
     when(() => snapshot.docs).thenReturn(const []);
-    when(() => doc.get()).thenAnswer((_) async => missing);
-    when(() => missing.exists).thenReturn(false);
+    var cloudExists = false;
+    when(() => doc.get()).thenAnswer((_) async {
+      final snap = _MockDocSnapshot();
+      when(() => snap.exists).thenReturn(cloudExists);
+      return snap;
+    });
     when(() => doc.set(any())).thenAnswer((_) async {
       if (!setStarted.isCompleted) setStarted.complete();
       await resumeSet.future;
+      cloudExists = true;
     });
-    when(() => doc.delete()).thenAnswer((_) async {});
+    when(() => doc.delete()).thenAnswer((_) async {
+      cloudExists = false;
+    });
 
     final post = Post(
       id: 'flush-delete',
@@ -1225,6 +1238,7 @@ void main() {
     expect(visible.where((row) => row.id == post.id), isEmpty);
     expect(fallback.findPost(post.id), isNull);
     expect(await outbox.ids(), isEmpty);
+    expect(cloudExists, isFalse);
   });
 
   test('local-session author id can delete its own reflection', () async {
@@ -1284,6 +1298,261 @@ void main() {
     expect(fallback.findPost(post.id), isNotNull);
   });
 
+  test('unavailable outbox still shows a successful cloud read', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    var available = true;
+    final outbox = PendingPostOutbox(
+      environment: 'dev',
+      preferences: () async => available ? prefs : null,
+    );
+    final fs = FakeFirebaseFirestore();
+    await fs.collection('reflections_dev').doc('cloud-visible').set({
+      'authorName': 'Fellow Member',
+      'spaceKey': 'prayer',
+      'content': 'Still visible while the queue is unreadable.',
+      'createdAt': '2026-01-23T00:00:00.000Z',
+      'toneTag': 'Gentle',
+      'reactions': <String, int>{},
+    });
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: LocalPostRepository(isDevMode: false),
+      outbox: outbox,
+      pendingDeletes: PendingDeleteStore(environment: 'dev', memory: {}),
+    );
+
+    available = false;
+    final visible = await repository.getPosts(spaceKey: 'prayer');
+    expect(visible.map((row) => row.id), contains('cloud-visible'));
+  });
+
+  test('unreadable delete store does not publish a queued reflection', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    var deletesAvailable = true;
+    final pendingDeletes = PendingDeleteStore(
+      environment: 'dev',
+      preferences: () async => deletesAvailable ? prefs : null,
+    );
+    final outbox = PendingPostOutbox(environment: 'dev', memory: {});
+    final post = Post(
+      id: 'unknown-cancel',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Do not publish while cancellation is unknown.',
+      timestamp: DateTime.utc(2026, 1, 23),
+      reactions: const {},
+      publishStatus: PostPublishStatus.pending,
+    );
+    expect(await pendingDeletes.add(post.id), isTrue);
+    expect(await outbox.enqueue(post), isTrue);
+    final fs = FakeFirebaseFirestore();
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: LocalPostRepository(isDevMode: false, initialPosts: [post]),
+      outbox: outbox,
+      pendingDeletes: pendingDeletes,
+    );
+
+    deletesAvailable = false;
+    await repository.getPosts(spaceKey: 'prayer');
+    expect((await fs.collection('reflections_dev').doc(post.id).get()).exists, isFalse);
+    expect(await outbox.ids(), {post.id});
+  });
+
+  test('account switch during local pending recovery stays on the captured outbox', () async {
+    final outbox = _OneShotGateOutbox();
+    final fallback = LocalPostRepository(isDevMode: false);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      fallback: fallback,
+      outbox: outbox,
+      pendingDeletes: PendingDeleteStore(environment: 'dev', memory: {}),
+    );
+    await repository.adoptAccount('uid-account-a');
+    outbox.arm();
+
+    final loading = repository.getPosts(spaceKey: 'prayer');
+    await outbox.entered.future;
+    await repository.adoptAccount('uid-account-b');
+    fallback.upsertLocal(
+      Post(
+        id: 'b-pending',
+        authorName: 'David M.',
+        authorId: 'uid-account-b',
+        spaceKey: 'prayer',
+        toneTag: 'Gentle',
+        content: 'Belongs to the second account.',
+        timestamp: DateTime.utc(2026, 1, 24),
+        reactions: const {},
+        publishStatus: PostPublishStatus.pending,
+      ),
+    );
+    outbox.release();
+    await loading;
+
+    expect(await outbox.readAll(storageKey: outbox.storageKeyFor('uid-account-a')), isEmpty);
+    expect(
+      (await outbox.readAll(storageKey: outbox.storageKeyFor('uid-account-b')))
+          .map((row) => row.id),
+      isNot(contains('b-pending')),
+    );
+  });
+
+  test('an older read cannot restore a reflection after its delete settles', () async {
+    final fs = FakeFirebaseFirestore();
+    final post = Post(
+      id: 'stale-read',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Do not restore after prune.',
+      timestamp: DateTime.utc(2026, 1, 25),
+      reactions: const {},
+    );
+    await fs.collection('reflections_dev').doc(post.id).set({
+      'authorName': post.authorName,
+      'spaceKey': post.spaceKey,
+      'content': post.content,
+      'createdAt': post.timestamp.toUtc().toIso8601String(),
+      'toneTag': post.toneTag,
+      'reactions': <String, int>{},
+    });
+    final mirror = _GatedListMirror()..posts[post.id] = post;
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: [post]);
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      mirror: mirror,
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: PendingDeleteStore(environment: 'dev', memory: {}),
+    );
+
+    mirror.arm();
+    final stale = repository.getPosts(spaceKey: 'prayer');
+    await mirror.entered.future;
+    await repository.deletePost(postId: post.id);
+    await repository.getPosts(spaceKey: 'prayer');
+    mirror.release();
+    final visible = await stale;
+
+    expect(visible.where((row) => row.id == post.id), isEmpty);
+    expect(fallback.findPost(post.id), isNull);
+  });
+
+  test('a failed retry does not revive a delete after rollback', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    final query = _MockQuery();
+    final snapshot = _MockQuerySnapshot();
+    final deleteStarted = Completer<void>();
+    final retryStarted = Completer<void>();
+    final resumeDelete = Completer<void>();
+    final resumeRetry = Completer<void>();
+    var deleteCalls = 0;
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('retry-rollback')).thenReturn(doc);
+    when(() => collection.where('spaceKey', isEqualTo: 'prayer')).thenReturn(query);
+    final cloudDoc = _MockQueryDoc();
+    when(() => query.get()).thenAnswer((_) async => snapshot);
+    when(() => snapshot.docs).thenReturn([cloudDoc]);
+    when(() => cloudDoc.id).thenReturn('retry-rollback');
+    when(() => cloudDoc.data()).thenReturn({
+      'authorName': 'Fellow Member',
+      'spaceKey': 'prayer',
+      'content': 'Keep the restored reflection.',
+      'createdAt': '2026-01-26T00:00:00.000Z',
+      'toneTag': 'Gentle',
+      'reactions': <String, int>{},
+    });
+    when(() => doc.delete()).thenAnswer((_) async {
+      deleteCalls++;
+      if (deleteCalls == 1) {
+        if (!deleteStarted.isCompleted) deleteStarted.complete();
+        await resumeDelete.future;
+        throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+      }
+      if (!retryStarted.isCompleted) retryStarted.complete();
+      await resumeRetry.future;
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    });
+
+    final post = Post(
+      id: 'retry-rollback',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Keep the restored reflection.',
+      timestamp: DateTime.utc(2026, 1, 26),
+      reactions: const {},
+    );
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: [post]);
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+
+    final deletion = repository.deletePost(postId: post.id);
+    await deleteStarted.future;
+    final loading = repository.getPosts(spaceKey: 'prayer');
+    await retryStarted.future;
+    resumeDelete.complete();
+    await expectLater(deletion, throwsA(isA<FirebaseException>()));
+    resumeRetry.complete();
+    await loading;
+
+    expect(await pendingDeletes.ids(), isEmpty);
+    expect(fallback.findPost(post.id)?.id, post.id);
+  });
+
+  test('a partial mirror delete keeps the marker and does not restore locally', () async {
+    final fs = FakeFirebaseFirestore();
+    final post = Post(
+      id: 'partial-mirror',
+      authorName: 'Fellow Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Firestore delete succeeded.',
+      timestamp: DateTime.utc(2026, 1, 27),
+      reactions: const {},
+    );
+    await fs.collection('reflections_dev').doc(post.id).set({
+      'authorName': post.authorName,
+      'spaceKey': post.spaceKey,
+      'content': post.content,
+      'createdAt': post.timestamp.toUtc().toIso8601String(),
+      'toneTag': post.toneTag,
+      'reactions': <String, int>{},
+    });
+    final mirror = _FailingDeleteMirror()..posts[post.id] = post;
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: [post]);
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: fallback,
+      mirror: mirror,
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+
+    await repository.deletePost(postId: post.id);
+
+    expect(fallback.findPost(post.id), isNull);
+    expect((await fs.collection('reflections_dev').doc(post.id).get()).exists, isFalse);
+    expect(await pendingDeletes.ids(), contains(post.id));
+  });
+
   testWidgets('failed delete still reports after the card unmounts', (tester) async {
     final repository = _UnmountingFailRepository(
       initialPosts: [
@@ -1341,6 +1610,60 @@ class _FailingDeleteRepository extends LocalPostRepository {
   @override
   Future<void> deletePost({required String postId}) async {
     throw StateError('delete failed');
+  }
+}
+
+class _OneShotGateOutbox extends PendingPostOutbox {
+  _OneShotGateOutbox() : super(environment: 'dev', memory: {});
+
+  final entered = Completer<void>();
+  final _gate = Completer<void>();
+  var _armed = false;
+
+  void arm() => _armed = true;
+
+  void release() {
+    if (!_gate.isCompleted) _gate.complete();
+  }
+
+  @override
+  Future<List<Post>?> readAllIfAvailable({String? storageKey}) async {
+    final rows = await super.readAllIfAvailable(storageKey: storageKey);
+    if (_armed) {
+      _armed = false;
+      if (!entered.isCompleted) entered.complete();
+      await _gate.future;
+    }
+    return rows;
+  }
+}
+
+class _GatedListMirror extends _MemoryMirror {
+  final entered = Completer<void>();
+  final _gate = Completer<void>();
+  var _armed = false;
+
+  void arm() => _armed = true;
+
+  void release() {
+    if (!_gate.isCompleted) _gate.complete();
+  }
+
+  @override
+  Future<List<Post>> listPosts({required String spaceKey}) async {
+    if (_armed) {
+      _armed = false;
+      if (!entered.isCompleted) entered.complete();
+      await _gate.future;
+    }
+    return super.listPosts(spaceKey: spaceKey);
+  }
+}
+
+class _FailingDeleteMirror extends _MemoryMirror {
+  @override
+  Future<void> deletePost({required String postId}) async {
+    throw StateError('mirror delete failed');
   }
 }
 
