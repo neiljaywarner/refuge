@@ -1,4 +1,5 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:powersync/powersync.dart';
 
 import '../../../core/config/app_flavor.dart';
 import '../../../core/config/feature_votes_backend_mode.dart';
@@ -8,6 +9,12 @@ import 'firestore_saved_posts_repository.dart';
 import 'powersync_saved_posts_repository.dart';
 
 PowerSyncSavedPostsRepository? _sharedPowerSyncSavedPosts;
+
+/// Optional local PowerSync database for Saved Posts.
+///
+/// Defaults to `null` so CI and tests stay on the in-memory fallback unless a
+/// non-prod startup path or a test injects an opened database.
+final savedPostsSyncDatabaseProvider = Provider<PowerSyncDatabase?>((ref) => null);
 
 /// Saved-posts backend flag. Defaults to [BackendMode.firestore].
 ///
@@ -24,7 +31,10 @@ final savedPostsBackendModeProvider = Provider<BackendMode>(
 final savedPostsRepositoryProvider = Provider<SavedPostsRepository>(
   (ref) => switch (ref.watch(savedPostsBackendModeProvider)) {
     .firestore => FirestoreSavedPostsRepository(),
-    .powersync => _sharedPowerSyncSavedPosts ??= PowerSyncSavedPostsRepository(),
+    .powersync => switch (ref.watch(savedPostsSyncDatabaseProvider)) {
+      final database? => PowerSyncSavedPostsRepository.synced(database: database),
+      null => _sharedPowerSyncSavedPosts ??= PowerSyncSavedPostsRepository(),
+    },
   },
 );
 
