@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -14,9 +13,6 @@ import 'package:refuge4serverpod/src/core/sync/gateway_powersync_connector.dart'
 import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/firestore_feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_votes_repository.dart';
-import 'package:refuge4serverpod/src/features/feedback/data/vote_persist_failure_bus.dart';
-import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
 
 const _gateway = 'https://gateway.example.test';
 const _powerSyncUrl = 'https://sync.example.test';
@@ -417,76 +413,6 @@ void main() {
       expect(confirmed, 1);
       expect(connector.lastUploadConfirmed, isTrue);
       expect(connector.lastUploadFailure, isNull);
-    });
-
-    testWidgets('vote sheet shows the save error when an upload refusal is reported', (
-      tester,
-    ) async {
-      VoteStorageService.instance.clear();
-      addTearDown(VoteStorageService.instance.clear);
-      tester.view.physicalSize = const Size(1000, 1800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            featureVotesUploadFailureProvider.overrideWith(
-              (ref) => const GatewayUploadFailure(
-                statusCode: 422,
-                featureIds: ['planned-google-sign-in'],
-              ),
-            ),
-          ],
-          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
-      expect(find.text(kVoteDidNotSaveMessage), findsOneWidget);
-    });
-
-    testWidgets('vote sheet hides the upload-refusal banner after recovery or a new tap', (
-      tester,
-    ) async {
-      VoteStorageService.instance.clear();
-      addTearDown(VoteStorageService.instance.clear);
-      tester.view.physicalSize = const Size(1000, 1800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      container.read(featureVotesUploadFailureProvider.notifier).state = const GatewayUploadFailure(
-        statusCode: 422,
-        featureIds: ['planned-google-sign-in'],
-      );
-      await tester.pump();
-      expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
-
-      container.read(featureVotesUploadFailureProvider.notifier).state = null;
-      await tester.pump();
-      expect(find.byKey(const Key('vote_save_error_banner')), findsNothing);
-
-      container.read(featureVotesUploadFailureProvider.notifier).state = const GatewayUploadFailure(
-        statusCode: 422,
-        featureIds: ['planned-google-sign-in'],
-      );
-      await tester.pump();
-      expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('vote_save_error_banner')), findsNothing);
     });
   });
 }

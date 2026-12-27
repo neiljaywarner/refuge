@@ -27,11 +27,12 @@ final backendModeProvider = Provider<BackendMode>(
 /// non-prod startup path or a test injects an opened database.
 final featureVotesSyncDatabaseProvider = Provider<PowerSyncDatabase?>((ref) => null);
 
-/// Latest terminal Feature Votes upload refusal. The vote sheet watches this.
+/// Latest terminal Feature Votes upload refusal.
 ///
 /// Startup can pass `onUploadRejected` on [GatewayPowerSyncConnector] to write
 /// this provider when `/batch` returns a terminal 4xx, and `onUploadConfirmed`
-/// to clear it after a later 2xx delivery.
+/// to clear it after a later 2xx delivery. Vote-sheet banner wiring stays out
+/// of this slice so no presentation file changes.
 final featureVotesUploadFailureProvider = StateProvider<GatewayUploadFailure?>((ref) => null);
 
 /// Active [FeatureVotesRepository]. Firestore unless PowerSync is selected.

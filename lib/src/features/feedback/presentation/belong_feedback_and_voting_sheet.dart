@@ -173,7 +173,6 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
 
   void toggleVote(String featureId) {
     ref.read(voteSaveErrorMessageProvider.notifier).state = null;
-    ref.read(featureVotesUploadFailureProvider.notifier).state = null;
     _hydrateGeneration++;
     _reconcileMemberIdentity();
     final repo = ref.read(featureVotingRepositoryProvider);
@@ -600,9 +599,9 @@ class BelongFeedbackAndVotingSheet extends HookConsumerWidget {
                         ],
                       ),
                     ),
-                    if (_voteSheetErrorMessage(ref) case final voteError?) ...[
+                    if (ref.watch(voteSaveErrorMessageProvider) != null) ...[
                       const SizedBox(height: 12),
-                      _VoteSaveErrorBanner(message: voteError),
+                      _VoteSaveErrorBanner(message: ref.watch(voteSaveErrorMessageProvider)!),
                     ],
                     const SizedBox(height: 12),
                     for (final item in features)
@@ -1366,13 +1365,6 @@ class _FeedbackResultBanner extends StatelessWidget {
       ),
     );
   }
-}
-
-String? _voteSheetErrorMessage(WidgetRef ref) {
-  final saveError = ref.watch(voteSaveErrorMessageProvider);
-  if (saveError != null) return saveError;
-  if (ref.watch(featureVotesUploadFailureProvider) != null) return kVoteDidNotSaveMessage;
-  return null;
 }
 
 /// Web Maestro drops some button labels. This node keeps [label] as the

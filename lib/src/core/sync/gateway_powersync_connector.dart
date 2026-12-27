@@ -51,10 +51,10 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   /// Returns the signed-in Firebase ID token, or `null` when signed out.
   final Future<String?> Function() getIdToken;
 
-  /// Optional sink so the vote sheet can react to a terminal upload refusal.
+  /// Optional sink for a terminal upload refusal.
   final void Function(GatewayUploadFailure failure)? onUploadRejected;
 
-  /// Optional sink so a later 2xx upload can clear a previous refusal banner.
+  /// Optional sink for a later 2xx upload after a previous refusal.
   final void Function()? onUploadConfirmed;
   final http.Client _httpClient;
   final bool _ownsClient;
