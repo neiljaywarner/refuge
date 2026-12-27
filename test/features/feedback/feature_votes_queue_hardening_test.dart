@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -310,8 +311,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(votesRepo.votes.map((vote) => vote.voterId), ['member-a', 'member-b']);
       final stored = await votesRepo.readVote('planned-google-sign-in');
-      expect(stored?.voterIds, contains('member-a'));
-      expect(stored?.voterIds, isNot(contains('member-b')));
+      expect(stored?.voterIds, containsAll(['member-a', 'member-b']));
     });
 
     testWidgets('guest overlay does not restore a vote after sign-in unvote and sign-out', (
@@ -330,6 +330,18 @@ void main() {
       expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
 
       uid = 'member-a';
+      await tester.tap(find.byKey(const Key('vote_button_planned-native-store-apps')));
+      await tester.pumpAndSettle();
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
       await tester.pumpAndSettle();
       expect(VoteStorageService.instance.isFeatureVoted('planned-google-sign-in'), isFalse);
@@ -348,7 +360,160 @@ void main() {
       expect(VoteStorageService.instance.isFeatureVoted('planned-google-sign-in'), isFalse);
     });
 
-    test('live Firestore vote returns the committed tally without waiting on readback', () async {
+    testWidgets('old member write success does not replace the new member rollback baseline', (
+      tester,
+    ) async {
+      var uid = 'member-a';
+      final votesRepo = _HoldableFeatureVotesRepository(
+        InMemoryFeatureVotesRepository(
+          seed: [
+            const FeatureVoteRecord(
+              featureId: 'planned-google-sign-in',
+              votes: 3,
+              voterIds: ['member-a'],
+            ),
+          ],
+        ),
+      )..holdFeatureId = 'planned-google-sign-in';
+      await pumpSheet(tester, votesRepo: votesRepo, memberId: () => uid);
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      expect(voteCount('planned-google-sign-in', '3'), findsOneWidget);
+      votesRepo.holdVotes = true;
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      expect(votesRepo.holds, hasLength(1));
+
+      uid = 'member-b';
+      await tester.tap(find.byKey(const Key('vote_button_planned-native-store-apps')));
+      await tester.pumpAndSettle();
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      expect(voteCount('planned-google-sign-in', '3'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      votesRepo.holds.first.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(votesRepo.holds, hasLength(2));
+      votesRepo.failNext = true;
+      votesRepo.holds.last.complete();
+      votesRepo.holdVotes = false;
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '3'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
+    });
+
+    testWidgets('signed-in missing remote record treats the first click as a vote', (tester) async {
+      String? uid;
+      final votesRepo = _RecordingFeatureVotesRepository(
+        InMemoryFeatureVotesRepository(
+          seed: [
+            const FeatureVoteRecord(featureId: 'planned-google-sign-in', votes: 0, voterIds: []),
+          ],
+        ),
+      );
+      await pumpSheet(tester, votesRepo: votesRepo, memberId: () => uid);
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
+
+      uid = 'member-a';
+      await tester.tap(find.byKey(const Key('vote_button_planned-native-store-apps')));
+      await tester.pumpAndSettle();
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      expect(voteCount('planned-google-sign-in', '0'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up),
+        ),
+        findsOneWidget,
+      );
+      expect(votesRepo.votes.last.wantVoted, isTrue);
+      expect(votesRepo.votes.last.voterId, 'member-a');
+    });
+
+    testWidgets('identity change clears previous member pending overlays and refreshes votes', (
+      tester,
+    ) async {
+      var uid = 'member-a';
+      final votesRepo = _HoldableFeatureVotesRepository(
+        InMemoryFeatureVotesRepository(
+          seed: [
+            const FeatureVoteRecord(
+              featureId: 'planned-google-sign-in',
+              votes: 1,
+              voterIds: ['seed-member'],
+            ),
+          ],
+        ),
+      )..holdFeatureId = 'planned-google-sign-in';
+      await pumpSheet(tester, votesRepo: votesRepo, memberId: () => uid);
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      votesRepo.holdVotes = true;
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pump();
+      expect(voteCount('planned-google-sign-in', '2'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up),
+        ),
+        findsOneWidget,
+      );
+
+      uid = 'member-b';
+      await tester.tap(find.byKey(const Key('vote_button_planned-native-store-apps')));
+      await tester.pumpAndSettle();
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+      votesRepo.holds.first.complete();
+      votesRepo.holdVotes = false;
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '1'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vote_button_planned-google-sign-in')),
+          matching: find.byIcon(Icons.thumb_up_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    test('live Firestore vote returns the persisted record after readback', () async {
       final repo = FirestoreFeatureVotesRepository(customFirestore: FakeFirebaseFirestore());
       final record = await repo.vote(
         featureId: 'planned-google-sign-in',
@@ -357,6 +522,49 @@ void main() {
       );
       expect(record.votes, 1);
       expect(record.voterIds, ['tester']);
+      expect(record.updatedAt, isNotNull);
+    });
+
+    test('live Firestore vote falls back to the committed tally when readback throws', () async {
+      final repo = _ThrowingReadbackFirestoreRepository(FakeFirebaseFirestore());
+      final record = await repo.vote(
+        featureId: 'planned-google-sign-in',
+        voterId: 'tester',
+        wantVoted: true,
+      );
+      expect(record.votes, 1);
+      expect(record.voterIds, ['tester']);
+    });
+
+    test(
+      'live Firestore vote falls back to the committed tally when readback is missing',
+      () async {
+        final repo = _NullReadbackFirestoreRepository(FakeFirebaseFirestore());
+        final record = await repo.vote(
+          featureId: 'planned-google-sign-in',
+          voterId: 'tester',
+          wantVoted: true,
+        );
+        expect(record.votes, 1);
+        expect(record.voterIds, ['tester']);
+      },
+    );
+
+    test('stalled Firestore readback times out and does not block the next vote', () async {
+      final repo = _StalledReadbackFirestoreRepository(
+        FakeFirebaseFirestore(),
+        readbackTimeout: const Duration(milliseconds: 40),
+      );
+      final first = await repo
+          .vote(featureId: 'planned-google-sign-in', voterId: 'tester', wantVoted: true)
+          .timeout(const Duration(seconds: 2));
+      expect(first.votes, 1);
+      expect(first.voterIds, ['tester']);
+      final second = await repo
+          .vote(featureId: 'planned-google-sign-in', voterId: 'tester', wantVoted: false)
+          .timeout(const Duration(seconds: 2));
+      expect(second.votes, 0);
+      expect(second.voterIds, isEmpty);
     });
 
     testWidgets('write queue releases after commit without waiting for hydration', (tester) async {
@@ -487,6 +695,8 @@ class _HoldableFeatureVotesRepository implements FeatureVotesRepository {
   final FeatureVotesRepository _inner;
   Completer<void>? holdList;
   var holdVotes = false;
+  var failNext = false;
+  String? holdFeatureId;
   final holds = <Completer<void>>[];
   final votes = <({String featureId, String voterId, bool wantVoted})>[];
 
@@ -506,15 +716,69 @@ class _HoldableFeatureVotesRepository implements FeatureVotesRepository {
     required String voterId,
     required bool wantVoted,
   }) async {
-    if (holdVotes) {
+    if (holdVotes && (holdFeatureId == null || holdFeatureId == featureId)) {
       final hold = Completer<void>();
       holds.add(hold);
       await hold.future;
     }
+    votes.add((featureId: featureId, voterId: voterId, wantVoted: wantVoted));
+    if (failNext) {
+      failNext = false;
+      throw StateError('vote failed for $featureId');
+    }
+    return _inner.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
+  }
+
+  @override
+  Future<FeatureVotesChecksum> aggregateChecksum() => _inner.aggregateChecksum();
+}
+
+class _RecordingFeatureVotesRepository implements FeatureVotesRepository {
+  _RecordingFeatureVotesRepository(this._inner);
+
+  final FeatureVotesRepository _inner;
+  final votes = <({String featureId, String voterId, bool wantVoted})>[];
+
+  @override
+  Future<List<FeatureVoteRecord>> listVotes() => _inner.listVotes();
+
+  @override
+  Future<FeatureVoteRecord?> readVote(String featureId) => _inner.readVote(featureId);
+
+  @override
+  Future<FeatureVoteRecord> vote({
+    required String featureId,
+    required String voterId,
+    required bool wantVoted,
+  }) {
     votes.add((featureId: featureId, voterId: voterId, wantVoted: wantVoted));
     return _inner.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
   }
 
   @override
   Future<FeatureVotesChecksum> aggregateChecksum() => _inner.aggregateChecksum();
+}
+
+class _ThrowingReadbackFirestoreRepository extends FirestoreFeatureVotesRepository {
+  _ThrowingReadbackFirestoreRepository(FirebaseFirestore firestore)
+    : super(customFirestore: firestore);
+
+  @override
+  Future<FeatureVoteRecord?> readVote(String featureId) async =>
+      throw StateError('readback failed for $featureId');
+}
+
+class _NullReadbackFirestoreRepository extends FirestoreFeatureVotesRepository {
+  _NullReadbackFirestoreRepository(FirebaseFirestore firestore) : super(customFirestore: firestore);
+
+  @override
+  Future<FeatureVoteRecord?> readVote(String featureId) async => null;
+}
+
+class _StalledReadbackFirestoreRepository extends FirestoreFeatureVotesRepository {
+  _StalledReadbackFirestoreRepository(FirebaseFirestore firestore, {super.readbackTimeout})
+    : super(customFirestore: firestore);
+
+  @override
+  Future<FeatureVoteRecord?> readVote(String featureId) => Completer<FeatureVoteRecord?>().future;
 }

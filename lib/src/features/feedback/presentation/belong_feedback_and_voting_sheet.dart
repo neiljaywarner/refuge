@@ -36,6 +36,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
   final _preWriteFallbacks = <String, VotableFeatureItem>{};
   final _guestSessionWantVoted = <String, bool>{};
   final _writeChains = <String, Future<void>>{};
+  List<FeatureVoteRecord>? _lastVoteRecords;
   String? _sessionMemberId;
   var _sessionIdentityKnown = false;
 
@@ -88,6 +89,30 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     _guestSessionWantVoted.clear();
     _confirmedItems.clear();
     _preWriteFallbacks.clear();
+    _pendingRevisions.clear();
+    _pendingWantVoted.clear();
+    _pendingVotes.clear();
+    _refreshDisplayedVotesForIdentity();
+  }
+
+  void _refreshDisplayedVotesForIdentity() {
+    final records = _lastVoteRecords;
+    if (records != null) {
+      _rememberConfirmedRecords(state, records);
+      state = _mergeVoteRecords(state, records);
+      _syncSignedInVoteStorage(state);
+      return;
+    }
+    if (_currentMemberId() == null) return;
+    state = [for (final item in state) item.copyWith(userVoted: false)];
+    _syncSignedInVoteStorage(state);
+  }
+
+  void _syncSignedInVoteStorage(List<VotableFeatureItem> items) {
+    if (_currentMemberId() == null) return;
+    for (final item in items) {
+      VoteStorageService.instance.setFeatureVoted(item.id, item.userVoted);
+    }
   }
 
   Future<void> _hydrateVotes(FeatureVotesRepository votesRepo) async {
@@ -99,8 +124,10 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
     try {
       final records = await votesRepo.listVotes();
       if (_disposed || generation != _hydrateGeneration) return;
+      _lastVoteRecords = records;
       _rememberConfirmedRecords(state, records);
       state = _mergeVoteRecords(state, records);
+      _syncSignedInVoteStorage(state);
     } catch (_) {
       // Keep the Belong 1.0 catalog when the selected store is unavailable.
     }
@@ -140,9 +167,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
           ),
           _ => item.copyWith(
             votes: signedIn ? 0 : (_guestSessionWantVoted[item.id] == true ? 1 : 0),
-            userVoted: signedIn
-                ? item.userVoted
-                : (_guestSessionWantVoted[item.id] ?? item.userVoted),
+            userVoted: signedIn ? false : (_guestSessionWantVoted[item.id] ?? item.userVoted),
           ),
         },
     ]);
@@ -247,15 +272,15 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
         wantVoted: wantVoted,
       );
       if (_disposed) return;
+      if (_currentMemberId() != voterId) {
+        _clearPendingIfCurrent(featureId, revision);
+        return;
+      }
       final current = state.where((item) => item.id == featureId);
       final baseline = _confirmedItems[featureId] ?? (current.isNotEmpty ? current.first : null);
       if (baseline != null) {
         _confirmedItems[featureId] = baseline.copyWith(votes: record.votes, userVoted: wantVoted);
         _preWriteFallbacks.remove(featureId);
-      }
-      if (_currentMemberId() != voterId) {
-        _clearPendingIfCurrent(featureId, revision);
-        return;
       }
       _clearPendingIfCurrent(featureId, revision);
       // Hydration is confirmation work; the next queued write starts after commit.
