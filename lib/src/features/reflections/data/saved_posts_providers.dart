@@ -24,7 +24,7 @@ final savedPostsBackendModeProvider = Provider<BackendMode>(
 final savedPostsRepositoryProvider = Provider<SavedPostsRepository>(
   (ref) => switch (ref.watch(savedPostsBackendModeProvider)) {
     .firestore => FirestoreSavedPostsRepository(),
-    .powersync => PowerSyncSavedPostsRepository(),
+    .powersync => _sharedPowerSyncSavedPosts ??= PowerSyncSavedPostsRepository(),
   },
 );
 

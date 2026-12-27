@@ -108,6 +108,12 @@ void main() {
       expect(await repo.readSavedIds(uid), {post.id});
       expect(await repo.readSavedSnapshots(uid), hasLength(1));
 
+      await repo.save(uid: uid, postId: post.id, data: {'id': post.id});
+      final merged = await repo.readSavedSnapshots(uid);
+      expect(merged, hasLength(1));
+      expect(merged.single.data['content'], post.content);
+      expect(merged.single.data['isSaved'], isTrue);
+
       await repo.remove(uid: uid, postId: post.id);
       expect(await repo.readSavedIds(uid), isEmpty);
       expect(await repo.readSavedSnapshots(uid), isEmpty);
@@ -395,6 +401,23 @@ void main() {
       );
       addTearDown(container.dispose);
       expect(container.read(savedPostsRepositoryProvider), isA<PowerSyncSavedPostsRepository>());
+    });
+
+    test('PowerSync provider containers share one in-memory store', () async {
+      final first = ProviderContainer(
+        overrides: [savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync)],
+      );
+      final second = ProviderContainer(
+        overrides: [savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync)],
+      );
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      final fromFirst = first.read(savedPostsRepositoryProvider);
+      expect(second.read(savedPostsRepositoryProvider), same(fromFirst));
+
+      final post = _bookmarkPost('post-shared');
+      await fromFirst.save(uid: 'uid-a', postId: post.id, data: _savedData(post));
+      expect(await second.read(savedPostsRepositoryProvider).readSavedIds('uid-a'), {post.id});
     });
 
     test('production flavor keeps the Firestore adapter', () {

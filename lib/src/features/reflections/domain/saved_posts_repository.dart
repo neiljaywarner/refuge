@@ -91,8 +91,11 @@ class InMemorySavedPostsRepository implements SavedPostsRepository {
     required Map<String, dynamic> data,
   }) async {
     if (uid.trim().isEmpty || postId.trim().isEmpty) return;
-    final savedAt = readSavedAt(data['savedAt']) ?? _clock().toUtc();
+    final existing = _byUid[uid]?[postId]?.data ?? const <String, dynamic>{};
+    final savedAt =
+        readSavedAt(data['savedAt']) ?? readSavedAt(existing['savedAt']) ?? _clock().toUtc();
     final stored = <String, dynamic>{
+      ...existing,
       ...data,
       'id': postId,
       'isSaved': true,
