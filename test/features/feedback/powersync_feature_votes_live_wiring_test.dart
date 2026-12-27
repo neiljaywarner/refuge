@@ -312,6 +312,113 @@ void main() {
       expect(connector.lastUploadFailure!.featureIds, ['planned-google-sign-in']);
     });
 
+    test('a later timeout does not keep the previous upload confirmation', () async {
+      final tempDir = await Directory.systemTemp.createTemp('feature-votes-timeout-');
+      final database = PowerSyncDatabase(
+        schema: featureVotesSyncSchema,
+        path: '${tempDir.path}/feature_votes.db',
+      );
+      await database.initialize();
+      addTearDown(() async {
+        await database.close();
+        await tempDir.delete(recursive: true);
+      });
+
+      final repo = PowerSyncFeatureVotesRepository.synced(database: database);
+      var batchCalls = 0;
+      final connector = GatewayPowerSyncConnector(
+        gatewayBaseUrl: _gateway,
+        powerSyncUrl: _powerSyncUrl,
+        getIdToken: () async => _idToken,
+        requestTimeout: const Duration(milliseconds: 40),
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/api/auth/token')) {
+            return http.Response(jsonEncode({'token': _syncJwt}), 200);
+          }
+          batchCalls++;
+          if (batchCalls == 1) return http.Response('{"ok":true}', 200);
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          return http.Response('{"ok":true}', 200);
+        }),
+      );
+
+      await repo.vote(featureId: 'planned-google-sign-in', voterId: 'tester', wantVoted: true);
+      await connector.uploadData(database);
+      expect(connector.lastUploadConfirmed, isTrue);
+
+      await repo.vote(featureId: 'planned-native-store-apps', voterId: 'tester', wantVoted: true);
+      await expectLater(connector.uploadData(database), throwsA(anything));
+      expect(connector.lastUploadConfirmed, isFalse);
+    });
+
+    test('a throwing rejection callback still completes the refused transaction', () async {
+      final tempDir = await Directory.systemTemp.createTemp('feature-votes-callback-');
+      final database = PowerSyncDatabase(
+        schema: featureVotesSyncSchema,
+        path: '${tempDir.path}/feature_votes.db',
+      );
+      await database.initialize();
+      addTearDown(() async {
+        await database.close();
+        await tempDir.delete(recursive: true);
+      });
+
+      final repo = PowerSyncFeatureVotesRepository.synced(database: database);
+      await repo.vote(featureId: 'planned-google-sign-in', voterId: 'tester', wantVoted: true);
+
+      final connector = GatewayPowerSyncConnector(
+        gatewayBaseUrl: _gateway,
+        powerSyncUrl: _powerSyncUrl,
+        getIdToken: () async => _idToken,
+        onUploadRejected: (_) => throw StateError('callback failed'),
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/api/auth/token')) {
+            return http.Response(jsonEncode({'token': _syncJwt}), 200);
+          }
+          return http.Response('{"error":"rejected"}', 422);
+        }),
+      );
+
+      await expectLater(connector.uploadData(database), throwsA(anything));
+      expect(await database.getNextCrudTransaction(), isNull);
+      expect(connector.lastUploadConfirmed, isFalse);
+      expect(connector.lastUploadFailure?.statusCode, 422);
+    });
+
+    test('confirmed delivery notifies recovery after a later success', () async {
+      final tempDir = await Directory.systemTemp.createTemp('feature-votes-recover-');
+      final database = PowerSyncDatabase(
+        schema: featureVotesSyncSchema,
+        path: '${tempDir.path}/feature_votes.db',
+      );
+      await database.initialize();
+      addTearDown(() async {
+        await database.close();
+        await tempDir.delete(recursive: true);
+      });
+
+      final repo = PowerSyncFeatureVotesRepository.synced(database: database);
+      var confirmed = 0;
+      final connector = GatewayPowerSyncConnector(
+        gatewayBaseUrl: _gateway,
+        powerSyncUrl: _powerSyncUrl,
+        getIdToken: () async => _idToken,
+        onUploadConfirmed: () => confirmed++,
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/api/auth/token')) {
+            return http.Response(jsonEncode({'token': _syncJwt}), 200);
+          }
+          return http.Response('{"ok":true}', 200);
+        }),
+      );
+
+      await repo.vote(featureId: 'planned-google-sign-in', voterId: 'tester', wantVoted: true);
+      await connector.uploadData(database);
+      expect(confirmed, 1);
+      expect(connector.lastUploadConfirmed, isTrue);
+      expect(connector.lastUploadFailure, isNull);
+    });
+
     testWidgets('vote sheet shows the save error when an upload refusal is reported', (
       tester,
     ) async {
@@ -337,6 +444,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
       expect(find.text(kVoteDidNotSaveMessage), findsOneWidget);
+    });
+
+    testWidgets('vote sheet hides the upload-refusal banner after recovery or a new tap', (
+      tester,
+    ) async {
+      VoteStorageService.instance.clear();
+      addTearDown(VoteStorageService.instance.clear);
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      container.read(featureVotesUploadFailureProvider.notifier).state = const GatewayUploadFailure(
+        statusCode: 422,
+        featureIds: ['planned-google-sign-in'],
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
+
+      container.read(featureVotesUploadFailureProvider.notifier).state = null;
+      await tester.pump();
+      expect(find.byKey(const Key('vote_save_error_banner')), findsNothing);
+
+      container.read(featureVotesUploadFailureProvider.notifier).state = const GatewayUploadFailure(
+        statusCode: 422,
+        featureIds: ['planned-google-sign-in'],
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('vote_save_error_banner')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('vote_save_error_banner')), findsNothing);
     });
   });
 }

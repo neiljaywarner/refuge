@@ -35,6 +35,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     http.Client? httpClient,
     this.requestTimeout = const Duration(seconds: 15),
     this.onUploadRejected,
+    this.onUploadConfirmed,
   }) : _httpClient = httpClient ?? http.Client(),
        _ownsClient = httpClient == null;
 
@@ -52,6 +53,9 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
 
   /// Optional sink so the vote sheet can react to a terminal upload refusal.
   final void Function(GatewayUploadFailure failure)? onUploadRejected;
+
+  /// Optional sink so a later 2xx upload can clear a previous refusal banner.
+  final void Function()? onUploadConfirmed;
   final http.Client _httpClient;
   final bool _ownsClient;
 
@@ -124,6 +128,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         continue;
       }
 
+      lastUploadConfirmed = false;
       final credentials = await getCredentialsCached();
       if (credentials == null || credentials.token.isEmpty) {
         throw const GatewayAuthException(401, 'Not signed in for batch upload');
@@ -145,6 +150,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         lastUploadConfirmed = true;
         lastUploadFailure = null;
         await tx.complete();
+        onUploadConfirmed?.call();
         continue;
       }
       if (_conclusiveRejects.contains(response.statusCode)) {
@@ -154,11 +160,14 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         );
         lastUploadConfirmed = false;
         lastUploadFailure = failure;
-        onUploadRejected?.call(failure);
         await tx.complete();
+        try {
+          onUploadRejected?.call(failure);
+        } on Object {
+          // Completion already dropped the refused entry; still surface the refusal.
+        }
         throw GatewayUploadRejectedException(failure);
       }
-      lastUploadConfirmed = false;
       if (response.statusCode == 401) invalidateCredentials();
       throw GatewayAuthException(
         response.statusCode,

@@ -30,7 +30,8 @@ final featureVotesSyncDatabaseProvider = Provider<PowerSyncDatabase?>((ref) => n
 /// Latest terminal Feature Votes upload refusal. The vote sheet watches this.
 ///
 /// Startup can pass `onUploadRejected` on [GatewayPowerSyncConnector] to write
-/// this provider when `/batch` returns a terminal 4xx.
+/// this provider when `/batch` returns a terminal 4xx, and `onUploadConfirmed`
+/// to clear it after a later 2xx delivery.
 final featureVotesUploadFailureProvider = StateProvider<GatewayUploadFailure?>((ref) => null);
 
 /// Active [FeatureVotesRepository]. Firestore unless PowerSync is selected.

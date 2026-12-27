@@ -173,6 +173,7 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
 
   void toggleVote(String featureId) {
     ref.read(voteSaveErrorMessageProvider.notifier).state = null;
+    ref.read(featureVotesUploadFailureProvider.notifier).state = null;
     _hydrateGeneration++;
     _reconcileMemberIdentity();
     final repo = ref.read(featureVotingRepositoryProvider);
