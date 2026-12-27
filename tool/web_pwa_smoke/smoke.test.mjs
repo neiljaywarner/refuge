@@ -174,7 +174,8 @@ describe('web/PWA smoke helpers', () => {
     assert.equal(iconMatchesRequired({ sizes: '192x1920' }, { sizes: '192x192', purpose: null }), false);
   });
 
-  it('aborts static fetches when --timeout-ms elapses, including a stalled body', { timeout: 5000 }, async () => {
+  it('aborts static fetches when --timeout-ms elapses, including a stalled body', { timeout: 8000 }, async () => {
+    const timeoutMs = 1000;
     await withSmokeServer((request, response) => {
       if (request.url === '/slow-headers') {
         return;
@@ -182,8 +183,9 @@ describe('web/PWA smoke helpers', () => {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.write('{"icons":[');
     }, async ({ origin }) => {
-      await assert.rejects(() => fetchStatus(`${origin}/slow-headers`, 50), /abort|timeout/i);
-      const fetched = await fetchStatus(`${origin}/slow-body`, 50);
+      await assert.rejects(() => fetchStatus(`${origin}/slow-headers`, timeoutMs), /abort|timeout/i);
+      const fetched = await fetchStatus(`${origin}/slow-body`, timeoutMs);
+      assert.equal(fetched.status, 200);
       await assert.rejects(() => fetched.response.json(), /abort|timeout/i);
     });
   });
