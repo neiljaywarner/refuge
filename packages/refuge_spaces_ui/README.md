@@ -1,6 +1,6 @@
 # refuge_spaces_ui
 
-Reusable community spaces directory UI extracted from Belong 1.0. The package renders grouped space rows, coming-soon and pending badges, external-link and install-guide affordances, and an optional muted-notifications tile. It has no Firebase, Appwrite, Serverpod, or PowerSync coupling.
+Reusable community spaces directory UI extracted from Belong 1.0. The package renders grouped space rows, coming-soon and pending badges, external-link and install-guide affordances, and an optional muted-notifications tile. It has no Firebase, Appwrite, or PowerSync coupling.
 
 Default copy matches the original Belong 1.0 directory so a thin app wrapper can keep the same layout, typography, spacing, badges, and behavior. Header, subtitle, and empty-state strings stay empty by default because Belong 1.0 does not show those chrome pieces.
 
