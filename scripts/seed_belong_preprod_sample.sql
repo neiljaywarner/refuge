@@ -4,6 +4,8 @@
 -- Neutral author labels only: no personal names, no real member data, no secrets.
 -- Safe to run more than once: every row uses a fixed id and upserts on conflict.
 --
+-- Feature votes and saved posts use DO NOTHING so existing rows are kept.
+--
 -- Saved posts belong to the demo account. Pass its id at run time, for example:
 --   psql -v demo_user_id="$DEMO_USER_ID" -f scripts/seed_belong_preprod_sample.sql
 -- When demo_user_id is not passed, saved posts are skipped.
@@ -15,6 +17,32 @@
 \endif
 
 BEGIN;
+
+CREATE TABLE IF NOT EXISTS sanctuary_spaces (
+  id text PRIMARY KEY,
+  slug text NOT NULL UNIQUE,
+  title text NOT NULL,
+  description text NOT NULL,
+  sort_order integer DEFAULT 0 NOT NULL,
+  created_at timestamptz DEFAULT now() NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sanctuary_reflections (
+  id text PRIMARY KEY,
+  space_id text NOT NULL REFERENCES sanctuary_spaces(id),
+  author_id text NOT NULL,
+  author_name text NOT NULL,
+  body text NOT NULL,
+  created_at timestamptz DEFAULT now() NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sanctuary_comments (
+  id text PRIMARY KEY,
+  reflection_id text NOT NULL REFERENCES sanctuary_reflections(id),
+  parent_comment_id text REFERENCES sanctuary_comments(id),
+  author_id text NOT NULL,
+  author_name text NOT NULL,
+  body text NOT NULL,
+  created_at timestamptz DEFAULT now() NOT NULL
+);
 
 INSERT INTO sanctuary_spaces (id, slug, title, description, sort_order) VALUES
   ('space-notes', 'notes', 'Notes', 'Everyday notes and gentle encouragement.', 0),
@@ -41,12 +69,7 @@ INSERT INTO sanctuary_reflections (id, space_id, author_id, author_name, body, c
   ('belong-sample-reflection-06', 'space-study', 'belong-sample-author-a', 'Community member',
    'Reading slowly through the Gospels this month. Taking one short passage at a time has been restful.',
    '2026-12-25 17:45:00+00')
-ON CONFLICT (id) DO UPDATE SET
-  space_id = EXCLUDED.space_id,
-  author_id = EXCLUDED.author_id,
-  author_name = EXCLUDED.author_name,
-  body = EXCLUDED.body,
-  created_at = EXCLUDED.created_at;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO sanctuary_comments (id, reflection_id, parent_comment_id, author_id, author_name, body, created_at) VALUES
   ('belong-sample-comment-01', 'belong-sample-reflection-01', NULL, 'belong-sample-author-b', 'Community member',
@@ -61,13 +84,7 @@ INSERT INTO sanctuary_comments (id, reflection_id, parent_comment_id, author_id,
    'Sitting somewhere dim and quiet with a warm drink.', '2026-12-24 19:40:00+00'),
   ('belong-sample-comment-06', 'belong-sample-reflection-02', NULL, 'belong-sample-author-d', 'Group facilitator',
    'Headphones are a great idea. Thank you for the reminder.', '2026-12-21 18:00:00+00')
-ON CONFLICT (id) DO UPDATE SET
-  reflection_id = EXCLUDED.reflection_id,
-  parent_comment_id = EXCLUDED.parent_comment_id,
-  author_id = EXCLUDED.author_id,
-  author_name = EXCLUDED.author_name,
-  body = EXCLUDED.body,
-  created_at = EXCLUDED.created_at;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES
   ('planned-autistic-events', 3,
@@ -79,10 +96,7 @@ INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES
   ('planned-native-store-apps', 4,
    '["belong-sample-author-a","belong-sample-author-b","belong-sample-author-c","belong-sample-author-d"]',
    '2026-12-25 12:00:00.000Z')
-ON CONFLICT (id) DO UPDATE SET
-  votes = EXCLUDED.votes,
-  voter_ids = EXCLUDED.voter_ids,
-  updated_at = EXCLUDED.updated_at;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO belong_saved_posts (id, user_id, post_id, data, saved_at)
 SELECT
@@ -108,10 +122,6 @@ FROM (VALUES
    '2026-12-26 14:05:00.000Z', 'prayer', '2026-12-23 18:00:00.000Z')
 ) AS s(n, post_id, author_name, body, saved_at, space_key, posted_at)
 WHERE :'demo_user_id' <> ''
-ON CONFLICT (id) DO UPDATE SET
-  user_id = EXCLUDED.user_id,
-  post_id = EXCLUDED.post_id,
-  data = EXCLUDED.data,
-  saved_at = EXCLUDED.saved_at;
+ON CONFLICT (id) DO NOTHING;
 
 COMMIT;

@@ -54,3 +54,22 @@ const preProdDemoAccountConfig = PreProdDemoAccountConfig(
   email: kPreProdDemoEmail,
   password: kPreProdDemoPassword,
 );
+
+/// The demo email and password are compiled into the public pre-prod web bundle
+/// (`main.dart.js`), so treat them as public credentials: the demo account must
+/// have no organizer, admin, or moderator role, its password must not be reused
+/// anywhere else, and it must be easy to rotate by rebuilding with new defines.
+///
+/// Whether [signedInEmail] is the pre-prod demo account on a build that offers it.
+/// Production is never a demo session.
+bool isPreProdDemoIdentity({
+  required AppFlavor flavor,
+  required bool optIn,
+  required String demoEmail,
+  required String? signedInEmail,
+}) {
+  if (flavor.isProduction || !optIn) return false;
+  final demo = demoEmail.trim().toLowerCase();
+  final signedIn = (signedInEmail ?? '').trim().toLowerCase();
+  return demo.isNotEmpty && signedIn == demo;
+}
