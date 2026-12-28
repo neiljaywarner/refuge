@@ -2,7 +2,7 @@
 
 Reusable phone and PWA install guide UI extracted from Belong 1.0. The package
 renders the Android open-beta steps, pending store rows, and home-screen website
-instructions. It has no Firebase, Appwrite, Serverpod, or PowerSync coupling.
+instructions. It depends only on Flutter and `url_launcher`.
 
 Default copy and links match the original Belong 1.0 install guide so a thin app
 wrapper can keep the same layout, typography, spacing, icons, and behavior.
