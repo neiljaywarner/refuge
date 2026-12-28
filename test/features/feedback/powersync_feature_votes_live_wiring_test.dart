@@ -12,8 +12,10 @@ import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart
 import 'package:refuge4serverpod/src/core/sync/feature_votes_sync_schema.dart';
 import 'package:refuge4serverpod/src/core/sync/gateway_powersync_connector.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/firestore_feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_votes_repository.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
 
 const _gateway = 'https://gateway.example.test';
 const _powerSyncUrl = 'https://sync.example.test';
@@ -159,6 +161,31 @@ void main() {
       final provided = container.read(featureVotesRepositoryProvider);
       expect(provided, isA<PowerSyncFeatureVotesRepository>());
       expect((provided as PowerSyncFeatureVotesRepository).usesLocalSyncStore, isTrue);
+    });
+
+    test('votes downloaded after the board opens appear without another vote', () async {
+      final container = ProviderContainer(
+        overrides: [
+          featureVotingRepositoryProvider.overrideWithValue(InMemoryFeatureVotingRepository()),
+          featureVotesRepositoryProvider.overrideWithValue(repo),
+          featureVotesMemberIdProvider.overrideWithValue(() => 'tester'),
+        ],
+      );
+      addTearDown(container.dispose);
+      int shownVotes() => container
+          .read(featureVotingProvider)
+          .firstWhere((item) => item.id == 'planned-google-sign-in')
+          .votes;
+      container.listen(featureVotingProvider, (_, _) {});
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(shownVotes(), 0);
+
+      await database.execute(
+        'INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
+        ['planned-google-sign-in', 7, '[]', '2026-12-27T00:00:00.000Z'],
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(shownVotes(), 7);
     });
 
     test('concurrent adds for the same feature keep both member votes', () async {

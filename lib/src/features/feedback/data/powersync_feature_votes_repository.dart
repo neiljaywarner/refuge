@@ -40,6 +40,11 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
   /// True when reads and votes go through the injected PowerSync database.
   bool get usesLocalSyncStore => database != null;
 
+  /// Emits when stored votes change, including votes downloaded by sync.
+  Stream<void> get changes =>
+      database?.onChange(const ['feature_votes'], triggerImmediately: false) ??
+      const Stream.empty();
+
   @override
   Future<List<FeatureVoteRecord>> listVotes() async {
     final inner = _inner;

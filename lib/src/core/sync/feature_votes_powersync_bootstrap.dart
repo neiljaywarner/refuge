@@ -49,17 +49,11 @@ class FeatureVotesPowerSyncHandle {
   /// Runs one auth change at a time so a slow disconnect cannot undo a later sign-in.
   Future<void> _switchTo(String? uid) async {
     try {
-      final owner = await _readOwner();
-      if (uid != null && owner != null && uid != owner) {
-        // Queued votes belong to the previous member and must not be sent as this one.
-        await database.disconnectAndClear();
-      } else {
-        await database.disconnect();
-      }
+      await database.disconnect();
       _connector?.close();
       _connector = null;
       if (uid == null) return;
-      await _writeOwner(uid);
+      await _claimQueue(uid);
       final connector = _connector = GatewayPowerSyncConnector(
         gatewayBaseUrl: endpoints.gatewayBaseUrl,
         powerSyncUrl: endpoints.powerSyncUrl,
@@ -72,12 +66,15 @@ class FeatureVotesPowerSyncHandle {
     }
   }
 
-  /// Stored in the database so the check still works after an app restart, and so
-  /// a vote can check it in the same transaction that queues the vote.
-  Future<String?> _readOwner() async =>
-      (await database.getOptional('SELECT uid FROM ${syncOwnerTable.name}'))?['uid'] as String?;
-
-  Future<void> _writeOwner(String uid) => database.writeTransaction((tx) async {
+  /// Records [uid] as the queue owner, first dropping any other member's queue.
+  ///
+  /// This is one transaction because browser tabs share the database. A second
+  /// tab then sees the new owner and keeps votes that member already queued. The
+  /// clear is the statement [PowerSyncDatabase.disconnectAndClear] runs.
+  Future<void> _claimQueue(String uid) => database.writeTransaction((tx) async {
+    final owner = (await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}'))?['uid'];
+    if (owner == uid) return;
+    if (owner != null) await tx.execute('SELECT powersync_clear(1)');
     await tx.execute('DELETE FROM ${syncOwnerTable.name}');
     await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', ['owner', uid]);
   });
