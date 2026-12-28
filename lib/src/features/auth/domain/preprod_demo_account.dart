@@ -54,6 +54,14 @@ class PreProdDemoSessionStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Replaces the token without notifying listeners.
+  ///
+  /// A renewal must not look like the demo session ended or restarted, or the
+  /// PowerSync bootstrap would disconnect and reconnect mid-refresh.
+  void replace(PreProdDemoSession session) {
+    _session = session;
+  }
+
   void clear() {
     if (_session == null) return;
     _session = null;

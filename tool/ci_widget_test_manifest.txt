@@ -276,3 +276,5 @@ test/widget_test.dart
 test/features/reflections/powersync_posts_comments_owner_test.dart
 test/scripts/seed_belong_preprod_sample_test.dart
 test/core/sync/preprod_demo_connector_test.dart
+test/core/sync/preprod_demo_expiry_test.dart
+test/features/auth/preprod_demo_firebase_guard_test.dart

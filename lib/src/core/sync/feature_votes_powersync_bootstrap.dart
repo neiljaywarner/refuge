@@ -10,6 +10,7 @@ import 'package:powersync/powersync.dart';
 import '../config/app_flavor.dart';
 import '../config/feature_votes_backend_mode.dart';
 import '../logging/app_logger.dart';
+import '../../features/auth/data/preprod_demo_token_client.dart';
 import '../../features/auth/domain/preprod_demo_account.dart';
 import 'feature_votes_sync_schema.dart';
 import 'gateway_powersync_connector.dart';
@@ -69,12 +70,35 @@ class FeatureVotesPowerSyncHandle {
         gatewayBaseUrl: endpoints.gatewayBaseUrl,
         powerSyncUrl: endpoints.powerSyncUrl,
         getIdToken: () => _getIdToken(uid),
-        demoToken: uid == 'demo-preprod-member' ? _demoToken : null,
+        demoToken: uid == kPreProdDemoUserId ? _demoToken : null,
+        renewDemoToken: uid == kPreProdDemoUserId ? _renewDemoSession : null,
+        onDemoSessionExpired: uid == kPreProdDemoUserId ? preProdDemoSessionStore.clear : null,
         httpClient: _httpClient,
       );
       await database.connect(connector: connector);
     } catch (error, stack) {
       AppLogger.warning('⚠️ [PowerSync] Auth change not applied: $error', error, stack);
+    }
+  }
+
+  /// Renews the in-memory demo session from `POST /api/auth/demo-token`.
+  ///
+  /// Returns the new token, or `null` when the gateway refuses or is unreachable.
+  /// Does not notify listeners, so a renewal does not reconnect PowerSync.
+  Future<String?> _renewDemoSession() async {
+    if (!preProdDemoSessionStore.isActive) return null;
+    final client = PreProdDemoTokenClient(
+      gatewayBaseUrl: endpoints.gatewayBaseUrl,
+      httpClient: _httpClient,
+    );
+    try {
+      final session = await client.fetchSession();
+      preProdDemoSessionStore.replace(session);
+      return session.token;
+    } on Exception {
+      return null;
+    } finally {
+      if (_httpClient == null) client.close();
     }
   }
 

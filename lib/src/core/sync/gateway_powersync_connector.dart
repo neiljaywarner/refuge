@@ -38,6 +38,9 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     required this.powerSyncUrl,
     required this.getIdToken,
     this.demoToken,
+    this.renewDemoToken,
+    this.onDemoSessionExpired,
+    this.demoClock,
     http.Client? httpClient,
     this.requestTimeout = const Duration(seconds: 15),
     this.onUploadRejected,
@@ -60,6 +63,18 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   /// Returns a gateway-minted demo JWT used as-is, skipping the Firebase
   /// `POST /api/auth/token` exchange. `null` outside a pre-prod demo session.
   final String? Function()? demoToken;
+
+  /// Asks `POST /api/auth/demo-token` for a fresh demo JWT. `null` when renewal fails.
+  final Future<String?> Function()? renewDemoToken;
+
+  /// Called when an expired demo JWT cannot be renewed, so the session can be cleared.
+  final void Function()? onDemoSessionExpired;
+
+  /// Clock used to decide whether a demo JWT is expired or inside the refresh skew.
+  final DateTime Function()? demoClock;
+
+  /// Renew a demo JWT this long before `exp`, so PowerSync does not reuse an expired token.
+  static const demoRefreshSkew = Duration(seconds: 60);
 
   /// Optional sink for a terminal upload refusal.
   final void Function(GatewayUploadFailure failure)? onUploadRejected;
@@ -104,11 +119,13 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     final demo = demoToken?.call()?.trim();
     if (demo != null && demo.isNotEmpty) {
       _requireSecureGateway();
+      final resolved = await _resolveDemoToken(demo);
+      if (resolved == null) return null;
       return PowerSyncCredentials(
         endpoint: powerSyncUrl,
-        token: demo,
+        token: resolved,
         userId: 'demo-preprod-member',
-        expiresAt: PowerSyncCredentials.getExpiryDate(demo),
+        expiresAt: PowerSyncCredentials.getExpiryDate(resolved),
       );
     }
     final idToken = (await getIdToken())?.trim();
@@ -146,6 +163,37 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
       userId: userId,
       expiresAt: PowerSyncCredentials.getExpiryDate(token),
     );
+  }
+
+  /// Returns a demo JWT that is still valid, renewing it before expiry.
+  ///
+  /// An expired JWT is never returned: PowerSync would reject it and call
+  /// [fetchCredentials] again, which previously handed back the same token.
+  Future<String?> _resolveDemoToken(String demo) async {
+    final expiresAt = PowerSyncCredentials.getExpiryDate(demo);
+    if (expiresAt == null) return demo;
+    final now = (demoClock ?? DateTime.now)().toUtc();
+    final refreshAt = expiresAt.toUtc().subtract(demoRefreshSkew);
+    if (now.isBefore(refreshAt)) return demo;
+
+    final renewed = await _renewDemoToken();
+    if (renewed != null && renewed.isNotEmpty) {
+      final renewedExpiry = PowerSyncCredentials.getExpiryDate(renewed);
+      if (renewedExpiry == null || renewedExpiry.toUtc().isAfter(now)) return renewed;
+    }
+    if (now.isBefore(expiresAt.toUtc())) return demo;
+    onDemoSessionExpired?.call();
+    return null;
+  }
+
+  Future<String?> _renewDemoToken() async {
+    final renew = renewDemoToken;
+    if (renew == null) return null;
+    try {
+      return (await renew())?.trim();
+    } on Exception {
+      return null;
+    }
   }
 
   @override
