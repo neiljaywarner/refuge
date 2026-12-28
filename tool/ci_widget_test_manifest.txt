@@ -215,6 +215,7 @@ test/core/presentation/belong_beta_label_test.dart
 test/features/admin/admin_ban_sociable_test.dart
 test/features/auth/demo_mode_vs_real_data_test.dart
 test/features/auth/sign_in_wall_title_test.dart
+test/features/auth/preprod_demo_account_test.dart
 test/features/auth/stage_1_auth_test.dart
 test/features/belong_icons_and_manifest_test.dart
 test/features/bema_weekly/bema_weekly_study_test.dart
