@@ -11,6 +11,7 @@ import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart
 import 'package:refuge4serverpod/src/core/config/saved_posts_backend_mode.dart';
 import 'package:refuge4serverpod/src/core/sync/gateway_powersync_connector.dart';
 import 'package:refuge4serverpod/src/core/sync/saved_posts_sync_schema.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_saved_posts_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_providers.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_store.dart';
@@ -73,7 +74,7 @@ void main() {
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('saved-posts-sync-');
       database = PowerSyncDatabase(
-        schema: refugeSyncSchema,
+        schema: refugeSyncSchemaFor(savedPostsUploadsEnabled: true),
         path: '${tempDir.path}/saved_posts.db',
       );
       await database.initialize();
@@ -187,42 +188,37 @@ void main() {
 
     test('provider uses the synced repository when a database is injected', () async {
       final container = ProviderContainer(
-        overrides: [
-          savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync),
-          savedPostsSyncDatabaseProvider.overrideWithValue(database),
-        ],
+        overrides: [savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync)],
       );
       addTearDown(container.dispose);
+      bindSavedPostsDatabase(database);
       final provided = container.read(savedPostsRepositoryProvider);
       expect(provided, isA<PowerSyncSavedPostsRepository>());
       expect((provided as PowerSyncSavedPostsRepository).usesLocalSyncStore, isTrue);
     });
 
-    test('SavedPostsStore feed bookmarks write the injected PowerSync database', () async {
+    test('feed bookmarks reach SQLite with no provider read first', () async {
       SharedPreferences.setMockInitialValues({});
-      final container = ProviderContainer(
-        overrides: [
-          savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync),
-          savedPostsSyncDatabaseProvider.overrideWithValue(database),
-        ],
-      );
-      addTearDown(container.dispose);
-      addTearDown(resetSavedPostsRepositorySelection);
-      final provided = container.read(savedPostsRepositoryProvider);
-      expect((provided as PowerSyncSavedPostsRepository).usesLocalSyncStore, isTrue);
+      bindSavedPostsDatabase(database, backendMode: BackendMode.powersync);
 
       final store = SavedPostsStore(customUserId: 'member-a', environment: 'dev');
-      await store.persistToggle(
-        postId: 'p1',
-        isSaved: true,
-        allSavedIds: {'p1'},
-        savedPosts: const [],
-      );
+      final feed = LocalPostRepository(savedPostsStore: store);
+      final post = (await feed.getPosts(spaceKey: 'prayer')).first;
+      await feed.toggleSavePost(postId: post.id);
 
-      expect(await repo.readSavedIds('member-a'), contains('p1'));
+      expect(await repo.readSavedIds('member-a'), contains(post.id));
       final pending = await database.getNextCrudTransaction();
-      expect(pending, isNotNull);
       expect(pending!.crud.single.table, 'belong_saved_posts');
+    });
+
+    test('post IDs that differ only by whitespace stay separate', () async {
+      const savedAt = '2026-12-26T10:00:00.000Z';
+      await repo.save(uid: 'member-a', postId: 'p1', data: {'savedAt': savedAt});
+      await repo.save(uid: 'member-a', postId: ' p1 ', data: {'savedAt': savedAt});
+      expect(await repo.readSavedIds('member-a'), {'p1', ' p1 '});
+
+      await repo.remove(uid: 'member-a', postId: ' p1 ');
+      expect(await repo.readSavedIds('member-a'), {'p1'});
     });
 
     test('pipe characters in uid or postId keep snapshots on separate rows', () async {
@@ -303,7 +299,7 @@ void main() {
     test('uploadData posts queued belong_saved_posts ops to /batch and completes', () async {
       final tempDir = await Directory.systemTemp.createTemp('saved-posts-upload-');
       final database = PowerSyncDatabase(
-        schema: refugeSyncSchema,
+        schema: refugeSyncSchemaFor(savedPostsUploadsEnabled: true),
         path: '${tempDir.path}/saved_posts.db',
       );
       await database.initialize();
@@ -350,10 +346,10 @@ void main() {
       expect(connector.lastUploadFailure, isNull);
     });
 
-    test('conclusive /batch reject keeps the queued belong_saved_posts bookmark', () async {
-      final tempDir = await Directory.systemTemp.createTemp('saved-posts-reject-');
+    test('without server support a bookmark stays local and votes still upload', () async {
+      final tempDir = await Directory.systemTemp.createTemp('saved-posts-local-only-');
       final database = PowerSyncDatabase(
-        schema: refugeSyncSchema,
+        schema: refugeSyncSchemaFor(),
         path: '${tempDir.path}/saved_posts.db',
       );
       await database.initialize();
@@ -368,7 +364,12 @@ void main() {
         postId: 'p1',
         data: {'content': 'hello', 'savedAt': '2026-12-26T10:00:00.000Z'},
       );
+      await database.execute(
+        'INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
+        ['feature-a', 1, '["member-a"]', '2026-12-26T10:00:00.000Z'],
+      );
 
+      final uploadedTables = <String>[];
       final connector = GatewayPowerSyncConnector(
         gatewayBaseUrl: _gateway,
         powerSyncUrl: _powerSyncUrl,
@@ -377,21 +378,22 @@ void main() {
           if (request.url.path.endsWith('/api/auth/token')) {
             return http.Response(jsonEncode({'token': _syncJwt}), 200);
           }
-          return http.Response('{"error":"rejected"}', 422);
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final tables = [
+            for (final item in body['crud'] as List<dynamic>)
+              (item as Map<String, dynamic>)['table'] as String,
+          ];
+          uploadedTables.addAll(tables);
+          final supported = tables.every((table) => table == 'feature_votes');
+          return http.Response('{}', supported ? 200 : 422);
         }),
       );
 
-      await expectLater(
-        connector.uploadData(database),
-        throwsA(isA<GatewayUploadRejectedException>()),
-      );
-      expect(connector.lastUploadConfirmed, isFalse);
-      expect(connector.lastUploadFailure, isNotNull);
-      expect(connector.lastUploadFailure!.statusCode, 422);
+      await connector.uploadData(database);
+
+      expect(uploadedTables, ['feature_votes']);
+      expect(await database.getNextCrudTransaction(), isNull);
       expect(await repo.readSavedIds('member-a'), {'p1'});
-      final pending = await database.getNextCrudTransaction();
-      expect(pending, isNotNull);
-      expect(pending!.crud.single.table, 'belong_saved_posts');
     });
   });
 }

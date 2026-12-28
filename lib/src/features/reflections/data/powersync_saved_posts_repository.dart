@@ -71,28 +71,27 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
     final inner = _inner;
     if (inner != null) return inner.save(uid: uid, postId: postId, data: data);
     final owner = uid.trim();
-    final post = postId.trim();
-    if (owner.isEmpty || post.isEmpty) return;
-    final id = rowId(owner, post);
+    if (owner.isEmpty || postId.trim().isEmpty) return;
+    final id = rowId(owner, postId);
     await _requireDatabase().writeTransaction((tx) async {
       final row = await tx.getOptional(
         'SELECT post_id, data, saved_at FROM belong_saved_posts '
         'WHERE user_id = ? AND post_id = ?',
-        [owner, post],
+        [owner, postId],
       );
       final existing = row == null ? const <String, dynamic>{} : _decodeData(row['data']);
       final savedAt = readSavedAt(data['savedAt']) ?? _clock().toUtc();
       final stored = <String, dynamic>{
         ...existing,
         ...data,
-        'id': post,
+        'id': postId,
         'isSaved': true,
         'savedAt': savedAt.toIso8601String(),
       };
       await tx.execute(
         'INSERT OR REPLACE INTO belong_saved_posts (id, user_id, post_id, data, saved_at) '
         'VALUES (?, ?, ?, ?, ?)',
-        [id, owner, post, jsonEncode(stored), savedAt.toIso8601String()],
+        [id, owner, postId, jsonEncode(stored), savedAt.toIso8601String()],
       );
     });
   }
@@ -102,11 +101,10 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
     final inner = _inner;
     if (inner != null) return inner.remove(uid: uid, postId: postId);
     final owner = uid.trim();
-    final post = postId.trim();
-    if (owner.isEmpty || post.isEmpty) return;
+    if (owner.isEmpty || postId.trim().isEmpty) return;
     await _requireDatabase().execute(
       'DELETE FROM belong_saved_posts WHERE user_id = ? AND post_id = ?',
-      [owner, post],
+      [owner, postId],
     );
   }
 

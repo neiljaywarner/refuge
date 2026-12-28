@@ -27,9 +27,9 @@ class const GatewayUploadRejectedException(final GatewayUploadFailure failure)
 ///
 /// `fetchCredentials()` posts a Firebase ID token to `POST /api/auth/token`.
 /// `uploadData()` drains `ps_crud` and posts `feature_votes` and `belong_saved_posts`
-/// ops to `POST /batch`. A conclusive reject of a `belong_saved_posts` batch is
-/// surfaced and leaves the queued bookmark in place, because the gateway
-/// allowlist for that table is a later server slice. Local SQLite keeps the row.
+/// ops to `POST /batch`. A conclusive reject is surfaced and
+/// completes the transaction so it cannot block later uploads. Bookmarks only
+/// reach this queue once `refugeSyncSchemaFor` marks the server as ready.
 class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   GatewayPowerSyncConnector({
     required this.gatewayBaseUrl,
@@ -180,8 +180,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         );
         lastUploadConfirmed = false;
         lastUploadFailure = failure;
-        final keepSavedPostsQueued = crud.any((item) => item['table'] == 'belong_saved_posts');
-        if (!keepSavedPostsQueued) await tx.complete();
+        await tx.complete();
         try {
           onUploadRejected?.call(failure);
         } on Object {
