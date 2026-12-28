@@ -39,8 +39,8 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
 
   @override
   Future<Comment> addComment(Comment comment) async {
-    final saved = await super.addComment(comment);
     final uid = (_currentUid() ?? '').trim();
+    final saved = await super.addComment(comment);
     if (uid.isEmpty || saved.id.trim().isEmpty) return saved;
     await database.execute(
       'INSERT OR REPLACE INTO belong_comments '
@@ -111,7 +111,8 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
   List<Comment> _merge(List<Comment> remote, List<Comment> local) {
     final byId = <String, Comment>{for (final comment in remote) comment.id: comment};
     for (final comment in local) {
-      byId[comment.id] = comment;
+      // Fallback owns reaction updates for comments it already has.
+      byId.putIfAbsent(comment.id, () => comment);
     }
     return byId.values.toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
   }
@@ -125,5 +126,24 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     } on FormatException {
       return null;
     }
+  }
+
+  @override
+  Future<int> deleteByAuthor({required String authorName, String? authorId}) async {
+    final uid = authorId?.trim() ?? '';
+    if (uid.isNotEmpty) {
+      await database.execute('DELETE FROM belong_comments WHERE author_id = ?', [uid]);
+    }
+    final name = authorName.trim().toLowerCase();
+    if (name.isNotEmpty) {
+      final rows = await database.getAll('SELECT id, data FROM belong_comments');
+      for (final row in rows) {
+        final comment = _commentFromData(row['data']);
+        if (comment != null && comment.authorName.trim().toLowerCase() == name) {
+          await database.execute('DELETE FROM belong_comments WHERE id = ?', [row['id']]);
+        }
+      }
+    }
+    return super.deleteByAuthor(authorName: authorName, authorId: authorId);
   }
 }

@@ -37,6 +37,9 @@ class ReflectionsPostRepository implements PostRepository, AccountScopedCache {
        _marks = CareReactionMarks(environment: reflectionEnvironment(isDevMode: isDevMode));
 
   final LocalPostRepository _fallback;
+
+  /// Makes a PowerSync-only post visible to the bookmark store without a cloud write.
+  void absorbLocalSnapshot(Post post) => _fallback.absorbCloudPosts([post]);
   final FirebaseFirestore? customFirestore;
   final PendingPostOutbox _outbox;
   final CareReactionMarks _marks;

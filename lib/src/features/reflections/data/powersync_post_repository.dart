@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:powersync/powersync.dart';
 
 import '../domain/post.dart';
+import 'local_post_repository.dart';
 import 'post_repository.dart';
 import 'reflections_post_repository.dart';
 
@@ -48,7 +49,8 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     final authored = uid.isEmpty ? post : post.copyWith(authorId: uid);
     final saved = await fallback.createPost(authored);
     if (uid.isEmpty || saved.id.trim().isEmpty) return saved;
-    final stored = saved.copyWith(publishStatus: .confirmed);
+    // Keep the fallback publication status. SQLite durability is not cloud delivery.
+    final stored = saved;
     await database.execute(
       'INSERT OR REPLACE INTO belong_posts (id, author_id, space_key, data, created_at) '
       'VALUES (?, ?, ?, ?, ?)',
@@ -68,6 +70,16 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     final uid = authorId?.trim() ?? '';
     if (uid.isNotEmpty) {
       await database.execute('DELETE FROM belong_posts WHERE author_id = ?', [uid]);
+    }
+    final name = authorName.trim().toLowerCase();
+    if (name.isNotEmpty) {
+      final rows = await database.getAll('SELECT id, data FROM belong_posts');
+      for (final row in rows) {
+        final post = _postFromData(row['data']);
+        if (post != null && post.authorName.trim().toLowerCase() == name) {
+          await database.execute('DELETE FROM belong_posts WHERE id = ?', [row['id']]);
+        }
+      }
     }
     return fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
   }
@@ -122,7 +134,9 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
       );
     };
     controller.onCancel = () async {
-      for (final subscription in subscriptions) {
+      final owned = List<StreamSubscription<dynamic>>.of(subscriptions);
+      subscriptions.clear();
+      for (final subscription in owned) {
         await subscription.cancel();
       }
     };
@@ -142,7 +156,23 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
       fallback.watchPostsByAuthor(authorName: authorName);
 
   @override
-  Future<void> toggleSavePost({required String postId}) => fallback.toggleSavePost(postId: postId);
+  Future<void> toggleSavePost({required String postId}) async {
+    final localFallback = fallback;
+    if (localFallback is ReflectionsPostRepository) {
+      final row = await database.getOptional('SELECT data FROM belong_posts WHERE id = ?', [
+        postId,
+      ]);
+      final local = row == null ? null : _postFromData(row['data']);
+      if (local != null) localFallback.absorbLocalSnapshot(local);
+    } else if (localFallback is LocalPostRepository) {
+      final row = await database.getOptional('SELECT data FROM belong_posts WHERE id = ?', [
+        postId,
+      ]);
+      final local = row == null ? null : _postFromData(row['data']);
+      if (local != null) localFallback.absorbCloudPosts([local]);
+    }
+    await fallback.toggleSavePost(postId: postId);
+  }
 
   @override
   Future<List<Post>> getSavedPosts() => fallback.getSavedPosts();
@@ -160,7 +190,8 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   List<Post> _merge(List<Post> remote, List<Post> local) {
     final byId = <String, Post>{for (final post in remote) post.id: post};
     for (final post in local) {
-      byId[post.id] = post;
+      // Fallback owns reactions and bookmarks for posts it already has.
+      byId.putIfAbsent(post.id, () => post);
     }
     final merged = byId.values.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return merged;
