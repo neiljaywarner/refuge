@@ -12,6 +12,7 @@ import '../../storage/data/storage_repository.dart';
 import '../application/feedback_attachment_ref.dart';
 import '../data/feature_votes_providers.dart';
 import '../data/feature_voting_repository.dart';
+import '../data/powersync_feature_votes_repository.dart';
 import '../data/vote_persist_failure_bus.dart';
 import '../data/vote_storage_service.dart';
 import '../domain/feature_votes_repository.dart';
@@ -64,9 +65,13 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
       ]);
       unawaited(_hydrateVotes(votesRepo));
     });
+    final voteChanges = votesRepo is PowerSyncFeatureVotesRepository
+        ? votesRepo.changes.listen((_) => unawaited(_hydrateVotes(votesRepo)))
+        : null;
     ref.onDispose(() {
       _disposed = true;
       _subscription?.cancel();
+      voteChanges?.cancel();
     });
     unawaited(_hydrateVotes(votesRepo));
     return repo.loadInitialFeatures();

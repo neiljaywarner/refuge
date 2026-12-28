@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:powersync/powersync.dart';
 
+import '../../../core/sync/feature_votes_sync_schema.dart';
 import '../domain/feature_votes_repository.dart';
 import '../domain/vote_tally.dart';
 
@@ -16,20 +17,33 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
     DateTime Function()? clock,
   }) : _inner = InMemoryFeatureVotesRepository(seed: seed, clock: clock),
        database = null,
+       requireSyncOwner = false,
        _clock = clock ?? DateTime.now;
 
-  PowerSyncFeatureVotesRepository.synced({required this.database, DateTime Function()? clock})
-    : _inner = null,
-      _clock = clock ?? DateTime.now;
+  PowerSyncFeatureVotesRepository.synced({
+    required this.database,
+    this.requireSyncOwner = false,
+    DateTime Function()? clock,
+  }) : _inner = null,
+       _clock = clock ?? DateTime.now;
 
   final InMemoryFeatureVotesRepository? _inner;
 
   /// Injected local store. `null` keeps the in-memory fallback.
   final PowerSyncDatabase? database;
+
+  /// Refuses a vote unless the voter owns the upload queue. A vote taken during
+  /// an account change would otherwise be cleared, or sent as the next member.
+  final bool requireSyncOwner;
   final DateTime Function() _clock;
 
   /// True when reads and votes go through the injected PowerSync database.
   bool get usesLocalSyncStore => database != null;
+
+  /// Emits when stored votes change, including votes downloaded by sync.
+  Stream<void> get changes =>
+      database?.onChange(const ['feature_votes'], triggerImmediately: false) ??
+      const Stream.empty();
 
   @override
   Future<List<FeatureVoteRecord>> listVotes() async {
@@ -63,6 +77,12 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
       return inner.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
     }
     return _requireDatabase().writeTransaction((tx) async {
+      if (requireSyncOwner) {
+        final owner = await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}');
+        if (owner?['uid'] != voterId) {
+          throw StateError('The vote was not saved because the account is still changing');
+        }
+      }
       final row = await tx.getOptional(
         'SELECT id, votes, voter_ids, updated_at FROM feature_votes WHERE id = ?',
         [featureId],

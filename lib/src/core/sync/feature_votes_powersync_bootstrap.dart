@@ -1,0 +1,212 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:powersync/powersync.dart';
+
+import '../config/app_flavor.dart';
+import '../config/feature_votes_backend_mode.dart';
+import '../logging/app_logger.dart';
+import 'feature_votes_sync_schema.dart';
+import 'gateway_powersync_connector.dart';
+
+/// Factory for opening a [PowerSyncDatabase]. Overridden in unit tests.
+typedef PowerSyncDatabaseOpener = PowerSyncDatabase Function({
+  required Schema schema,
+  required String path,
+});
+
+/// Live non-prod PowerSync runtime handle created during app startup.
+///
+/// Each signed-in member gets their own connector. A connector caches its sync
+/// JWT, so reusing one would upload the next member's votes as the previous member.
+class FeatureVotesPowerSyncHandle {
+  FeatureVotesPowerSyncHandle._({
+    required this.database,
+    required this.endpoints,
+    required this._getIdToken,
+    this._httpClient,
+  });
+
+  /// Opened local PowerSync SQLite database.
+  final PowerSyncDatabase database;
+
+  /// Resolved gateway and sync origins.
+  final RefugeSyncEndpointConfig endpoints;
+
+  final Future<String?> Function(String uid) _getIdToken;
+  final http.Client? _httpClient;
+  StreamSubscription<String?>? _authSubscription;
+  Future<void> _pending = Future.value();
+  GatewayPowerSyncConnector? _connector;
+
+  void _listen(Stream<String?> authUids) =>
+      _authSubscription = authUids.listen((uid) => _pending = _pending.then((_) => _switchTo(uid)));
+
+  /// Runs one auth change at a time so a slow disconnect cannot undo a later sign-in.
+  Future<void> _switchTo(String? uid) async {
+    try {
+      await database.disconnect();
+      _connector?.close();
+      _connector = null;
+      if (uid == null) return;
+      await _claimQueue(uid);
+      final connector = _connector = GatewayPowerSyncConnector(
+        gatewayBaseUrl: endpoints.gatewayBaseUrl,
+        powerSyncUrl: endpoints.powerSyncUrl,
+        getIdToken: () => _getIdToken(uid),
+        httpClient: _httpClient,
+      );
+      await database.connect(connector: connector);
+    } catch (error, stack) {
+      AppLogger.warning('⚠️ [PowerSync] Auth change not applied: $error', error, stack);
+    }
+  }
+
+  /// Records [uid] as the queue owner, first dropping any other member's queue.
+  ///
+  /// This is one transaction because browser tabs share the database. A second
+  /// tab then sees the new owner and keeps votes that member already queued. The
+  /// clear is the statement [PowerSyncDatabase.disconnectAndClear] runs.
+  Future<void> _claimQueue(String uid) => database.writeTransaction((tx) async {
+    final owner = (await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}'))?['uid'];
+    if (owner == uid) return;
+    if (owner != null) await tx.execute('SELECT powersync_clear(1)');
+    await tx.execute('DELETE FROM ${syncOwnerTable.name}');
+    await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', ['owner', uid]);
+  });
+
+  /// Cancels auth listeners and closes the local database and HTTP client.
+  Future<void> dispose() async {
+    await _authSubscription?.cancel();
+    await _pending;
+    await database.disconnect();
+    await database.close();
+    _connector?.close();
+  }
+}
+
+/// Resolves the gateway and PowerSync origins for non-prod startup.
+///
+/// Production always returns `null` so live Belong v1 stays untouched.
+/// Explicit `GATEWAY_BASE_URL` / `POWERSYNC_URL` defines win when both are
+/// provided. On web, empty defines fall back to [webOrigin] when it uses HTTPS
+/// or loopback HTTP so same-origin pre-prod hosts work out of the box.
+RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
+  required AppFlavor flavor,
+  String gatewayBaseUrlDefine = const String.fromEnvironment('GATEWAY_BASE_URL'),
+  String powerSyncUrlDefine = const String.fromEnvironment('POWERSYNC_URL'),
+  Uri? webOrigin,
+}) {
+  if (flavor.isProduction) return null;
+
+  final gateway = gatewayBaseUrlDefine.trim();
+  final powerSync = powerSyncUrlDefine.trim();
+  if (gateway.isNotEmpty || powerSync.isNotEmpty) {
+    if (gateway.isEmpty || powerSync.isEmpty) return null;
+    if (!_isSecureOrigin(gateway) || !_isSecureOrigin(powerSync)) return null;
+    return RefugeSyncEndpointConfig(gatewayBaseUrl: gateway, powerSyncUrl: powerSync);
+  }
+
+  final origin = webOrigin ?? (kIsWeb ? Uri.base : null);
+  if (origin == null || !_isSecureOriginUri(origin)) return null;
+  final resolved = origin.origin;
+  return RefugeSyncEndpointConfig(gatewayBaseUrl: resolved, powerSyncUrl: resolved);
+}
+
+/// Opens and connects the non-prod Feature Votes [PowerSyncDatabase].
+///
+/// Returns `null` when [flavor] is production, [backendMode] is Firestore,
+/// or no secure sync origin is available. Failures are logged and return `null`
+/// so startup degrades cleanly instead of blocking the app shell.
+///
+/// [authUids] emits the signed-in user ID, or `null` when signed out.
+Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
+  required AppFlavor flavor,
+  required BackendMode backendMode,
+  RefugeSyncEndpointConfig? endpointConfig,
+  Future<String?> Function(String uid)? getIdToken,
+  Stream<String?>? authUids,
+  PowerSyncDatabaseOpener? openDatabase,
+  FutureOr<String>? databasePath,
+  http.Client? httpClient,
+  Future<void> Function(PowerSyncDatabase database)? initializeDatabase,
+  Duration initializeTimeout = const Duration(seconds: 10),
+}) async {
+  if (flavor.isProduction || backendMode != .powersync) return null;
+  final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
+  if (endpoints == null) return null;
+
+  PowerSyncDatabase? opened;
+  var gaveUp = false;
+  Future<PowerSyncDatabase> open() async {
+    final path = await (databasePath ?? _defaultDatabasePath());
+    if (gaveUp) throw StateError('Database path arrived after the startup deadline');
+    final database = opened = (openDatabase ?? _defaultOpenDatabase)(
+      schema: _bootstrapSchema,
+      path: path,
+    );
+    await (initializeDatabase != null ? initializeDatabase(database) : database.initialize());
+    return database;
+  }
+
+  try {
+    final database = await open().timeout(initializeTimeout);
+
+    final handle = FeatureVotesPowerSyncHandle._(
+      database: database,
+      endpoints: endpoints,
+      getIdToken: getIdToken ?? _defaultGetIdToken,
+      httpClient: httpClient,
+    );
+    final uids = authUids ?? _defaultAuthUids();
+    if (uids != null) handle._listen(uids);
+
+    AppLogger.info(
+      '⚡ [PowerSync] Feature Votes DB initialized '
+      '(gateway=${endpoints.gatewayBaseUrl}, sync=${endpoints.powerSyncUrl})',
+    );
+    return handle;
+  } catch (error, stack) {
+    AppLogger.warning('⚠️ [PowerSync] Feature Votes bootstrap failed: $error', error, stack);
+    gaveUp = true;
+    // A stalled initialize can stall close too, so startup must not wait for it.
+    unawaited(opened?.close().catchError((_) {}));
+    return null;
+  }
+}
+
+const _databaseName = 'belong_feature_votes.db';
+
+final _bootstrapSchema = Schema([...featureVotesSyncSchema.tables, syncOwnerTable]);
+
+/// Browsers store databases by name. Native apps need a writable directory.
+Future<String> _defaultDatabasePath() async =>
+    kIsWeb ? _databaseName : '${(await getApplicationSupportDirectory()).path}/$_databaseName';
+
+PowerSyncDatabase _defaultOpenDatabase({required Schema schema, required String path}) =>
+    PowerSyncDatabase(schema: schema, path: path);
+
+Future<String?> _defaultGetIdToken(String uid) async {
+  final user = FirebaseAuth.instance.currentUser;
+  return user != null && user.uid == uid ? user.getIdToken() : null;
+}
+
+Stream<String?>? _defaultAuthUids() => Firebase.apps.isEmpty
+    ? null
+    : FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
+
+bool _isSecureOrigin(String value) {
+  final uri = Uri.tryParse(value);
+  return uri != null && _isSecureOriginUri(uri);
+}
+
+bool _isSecureOriginUri(Uri uri) {
+  if (uri.host.isEmpty) return false;
+  final host = uri.host.toLowerCase();
+  final loopback = host == 'localhost' || host == '127.0.0.1' || host == '::1';
+  return uri.scheme == 'https' || (uri.scheme == 'http' && loopback);
+}
