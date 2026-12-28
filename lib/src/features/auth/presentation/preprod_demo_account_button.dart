@@ -45,7 +45,7 @@ class PreProdDemoAccountButton extends HookWidget {
       failed.value = false;
       try {
         await signIn(config.email.trim(), config.password);
-      } catch (_) {
+      } on Exception catch (_) {
         if (context.mounted) failed.value = true;
       } finally {
         if (context.mounted) busy.value = false;
@@ -65,7 +65,7 @@ class PreProdDemoAccountButton extends HookWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Opens a sample account with practice content. Nothing here is real member data.',
+            'Signs in to a disposable pre-prod test account for trying the pre-prod site.',
             textAlign: TextAlign.center,
           ),
           if (failed.value)
