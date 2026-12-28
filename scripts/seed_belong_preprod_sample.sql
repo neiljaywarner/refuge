@@ -70,13 +70,13 @@ ON CONFLICT (id) DO UPDATE SET
   created_at = EXCLUDED.created_at;
 
 INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES
-  ('belong-sample-feature-quiet-digest', 3,
+  ('planned-autistic-events', 3,
    '["belong-sample-author-a","belong-sample-author-b","belong-sample-author-c"]',
    '2026-12-25 12:00:00.000Z'),
-  ('belong-sample-feature-large-text', 2,
+  ('planned-google-sign-in', 2,
    '["belong-sample-author-b","belong-sample-author-d"]',
    '2026-12-25 12:00:00.000Z'),
-  ('belong-sample-feature-calm-notifications', 4,
+  ('planned-native-store-apps', 4,
    '["belong-sample-author-a","belong-sample-author-b","belong-sample-author-c","belong-sample-author-d"]',
    '2026-12-25 12:00:00.000Z')
 ON CONFLICT (id) DO UPDATE SET
@@ -93,6 +93,8 @@ SELECT
     'id', s.post_id,
     'authorName', s.author_name,
     'content', s.body,
+    'spaceKey', s.space_key,
+    'timestamp', s.posted_at,
     'isSaved', true,
     'savedAt', s.saved_at
   )::text,
@@ -100,11 +102,11 @@ SELECT
 FROM (VALUES
   ('01', 'belong-sample-reflection-05', 'Community member',
    'Psalm 23 talks about quiet waters. What helps you find a quiet moment during a hectic day?',
-   '2026-12-26 14:00:00.000Z'),
+   '2026-12-26 14:00:00.000Z', 'study', '2026-12-24 15:00:00.000Z'),
   ('02', 'belong-sample-reflection-04', 'Group facilitator',
    'Praying for everyone who finds the holidays loud and unpredictable. You are welcome here exactly as you are.',
-   '2026-12-26 14:05:00.000Z')
-) AS s(n, post_id, author_name, body, saved_at)
+   '2026-12-26 14:05:00.000Z', 'prayer', '2026-12-23 18:00:00.000Z')
+) AS s(n, post_id, author_name, body, saved_at, space_key, posted_at)
 WHERE :'demo_user_id' <> ''
 ON CONFLICT (id) DO UPDATE SET
   user_id = EXCLUDED.user_id,

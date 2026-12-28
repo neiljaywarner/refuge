@@ -58,7 +58,7 @@ class PreProdSampleContentPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final flavor = ref.watch(appFlavorProvider);
     if (flavor.isProduction) return const SizedBox.shrink();
-    final samples = ref.watch(preProdSampleReflectionsProvider).value ?? const [];
+    final samples = ref.watch(preProdSampleReflectionsProvider).valueOrNull ?? const [];
     if (samples.isEmpty) return const SizedBox.shrink();
     return PreProdSampleContentList(samples: samples);
   }

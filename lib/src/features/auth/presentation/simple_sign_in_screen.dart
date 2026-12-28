@@ -115,7 +115,6 @@ class SimpleSignInScreen extends ConsumerWidget {
                             ? () => showBemaPasswordResetDialog(context, canSendReset: false)
                             : null,
                       ),
-                      PreProdDemoAccountButton(flavor: flavor),
                     ],
                   ),
                 ),
