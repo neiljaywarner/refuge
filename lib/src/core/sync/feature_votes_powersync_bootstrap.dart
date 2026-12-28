@@ -12,6 +12,7 @@ import '../config/feature_votes_backend_mode.dart';
 import '../logging/app_logger.dart';
 import 'feature_votes_sync_schema.dart';
 import 'gateway_powersync_connector.dart';
+import 'saved_posts_sync_schema.dart';
 
 /// Factory for opening a [PowerSyncDatabase]. Overridden in unit tests.
 typedef PowerSyncDatabaseOpener = PowerSyncDatabase Function({
@@ -70,11 +71,12 @@ class FeatureVotesPowerSyncHandle {
   ///
   /// This is one transaction because browser tabs share the database. A second
   /// tab then sees the new owner and keeps votes that member already queued. The
-  /// clear is the statement [PowerSyncDatabase.disconnectAndClear] runs.
+  /// clear is the statement [PowerSyncDatabase.disconnectAndClear] runs, except that
+  /// 0 keeps device-only tables. Bookmarks live there, stored per member.
   Future<void> _claimQueue(String uid) => database.writeTransaction((tx) async {
     final owner = (await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}'))?['uid'];
     if (owner == uid) return;
-    if (owner != null) await tx.execute('SELECT powersync_clear(1)');
+    if (owner != null) await tx.execute('SELECT powersync_clear(0)');
     await tx.execute('DELETE FROM ${syncOwnerTable.name}');
     await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', ['owner', uid]);
   });
@@ -181,7 +183,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
 
 const _databaseName = 'belong_feature_votes.db';
 
-final _bootstrapSchema = Schema([...featureVotesSyncSchema.tables, syncOwnerTable]);
+final _bootstrapSchema = Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]);
 
 /// Browsers store databases by name. Native apps need a writable directory.
 Future<String> _defaultDatabasePath() async =>
