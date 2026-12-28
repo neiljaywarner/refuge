@@ -143,13 +143,14 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     define: kFeatureVotesBackendDefine,
     isProduction: flavor.isProduction,
   );
-  final featureVotesSync = await bootstrapFeatureVotesPowerSync(
-    flavor: flavor,
-    backendMode: featureVotesBackendMode,
-  );
   final savedPostsBackendMode = resolveSavedPostsBackendMode(
     define: kSavedPostsBackendDefine,
     isProduction: flavor.isProduction,
+  );
+  final featureVotesSync = await bootstrapFeatureVotesPowerSync(
+    flavor: flavor,
+    backendMode: featureVotesBackendMode,
+    savedPostsBackendMode: savedPostsBackendMode,
   );
   // PostRepositoryFactory.create below reads bookmarks, so bind first.
   if (featureVotesSync != null && savedPostsBackendMode == .powersync) {
@@ -165,7 +166,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
         appFlavorProvider.overrideWithValue(flavor),
         communityAnalyticsServiceProvider.overrideWithValue(analytics),
         errorReporterServiceProvider.overrideWithValue(errorReporter),
-        if (featureVotesSync != null)
+        if (featureVotesSync != null && featureVotesBackendMode == .powersync)
           featureVotesSyncDatabaseProvider.overrideWithValue(featureVotesSync.database),
       ],
     ),

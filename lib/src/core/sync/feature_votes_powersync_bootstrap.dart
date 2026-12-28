@@ -44,6 +44,7 @@ class FeatureVotesPowerSyncHandle {
   StreamSubscription<String?>? _authSubscription;
   Future<void> _pending = Future.value();
   GatewayPowerSyncConnector? _connector;
+  final _uploadFailures = StreamController<GatewayUploadFailure?>.broadcast();
 
   void _listen(Stream<String?> authUids) =>
       _authSubscription = authUids.listen((uid) => _pending = _pending.then((_) => _switchTo(uid)));
@@ -61,6 +62,9 @@ class FeatureVotesPowerSyncHandle {
         powerSyncUrl: endpoints.powerSyncUrl,
         getIdToken: () => _getIdToken(uid),
         httpClient: _httpClient,
+        onUploadRejected: (failure) => _recordUploadFailure(failure),
+        onUploadConfirmed: () => _recordUploadFailure(null),
+        expectedOwnerUid: uid,
       );
       await database.connect(connector: connector);
     } catch (error, stack) {
@@ -89,6 +93,14 @@ class FeatureVotesPowerSyncHandle {
     await database.disconnect();
     await database.close();
     _connector?.close();
+    await _uploadFailures.close();
+  }
+
+  Stream<GatewayUploadFailure?> get uploadFailures => _uploadFailures.stream;
+
+  void _recordUploadFailure(GatewayUploadFailure? failure) {
+    if (!_uploadFailures.isClosed) _uploadFailures.add(failure);
+    _publishUploadFailure(failure);
   }
 }
 
@@ -130,6 +142,7 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
 Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   required AppFlavor flavor,
   required BackendMode backendMode,
+  BackendMode savedPostsBackendMode = .firestore,
   RefugeSyncEndpointConfig? endpointConfig,
   Future<String?> Function(String uid)? getIdToken,
   Stream<String?>? authUids,
@@ -139,7 +152,8 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   Future<void> Function(PowerSyncDatabase database)? initializeDatabase,
   Duration initializeTimeout = const Duration(seconds: 10),
 }) async {
-  if (flavor.isProduction || backendMode != .powersync) return null;
+  if (flavor.isProduction || (backendMode != .powersync && savedPostsBackendMode != .powersync))
+    return null;
   final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
   if (endpoints == null) return null;
 
@@ -180,6 +194,21 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
     unawaited(opened?.close().catchError((_) {}));
     return null;
   }
+}
+
+/// Latest terminal Feature Votes upload outcome reported by the live connector.
+///
+/// A [GatewayUploadFailure] is a terminal `/batch` refusal; `null` is a later
+/// confirmed 2xx delivery. [featureVotesUploadFailureChanges] lets the vote
+/// failure provider follow it, because startup runs before any provider exists.
+GatewayUploadFailure? latestFeatureVotesUploadFailure;
+
+/// Broadcasts [latestFeatureVotesUploadFailure] whenever it changes.
+final featureVotesUploadFailureChanges = StreamController<GatewayUploadFailure?>.broadcast();
+
+void _publishUploadFailure(GatewayUploadFailure? failure) {
+  latestFeatureVotesUploadFailure = failure;
+  featureVotesUploadFailureChanges.add(failure);
 }
 
 const _databaseName = 'belong_feature_votes.db';

@@ -3,6 +3,7 @@ import 'package:powersync/powersync.dart';
 
 import '../../../core/config/app_flavor.dart';
 import '../../../core/config/feature_votes_backend_mode.dart';
+import '../../../core/sync/feature_votes_powersync_bootstrap.dart';
 import '../../../core/sync/gateway_powersync_connector.dart';
 import '../domain/feature_votes_repository.dart';
 import 'feature_voting_repository.dart';
@@ -33,7 +34,22 @@ final featureVotesSyncDatabaseProvider = Provider<PowerSyncDatabase?>((ref) => n
 /// this provider when `/batch` returns a terminal 4xx, and `onUploadConfirmed`
 /// to clear it after a later 2xx delivery. Vote-sheet banner wiring stays out
 /// of this slice so no presentation file changes.
-final featureVotesUploadFailureProvider = StateProvider<GatewayUploadFailure?>((ref) => null);
+final featureVotesUploadFailureProvider =
+    NotifierProvider<FeatureVotesUploadFailureNotifier, GatewayUploadFailure?>(
+      FeatureVotesUploadFailureNotifier.new,
+    );
+
+/// Follows the live connector's terminal upload outcomes from startup.
+class FeatureVotesUploadFailureNotifier extends Notifier<GatewayUploadFailure?> {
+  @override
+  GatewayUploadFailure? build() {
+    final subscription = featureVotesUploadFailureChanges.stream.listen(
+      (failure) => state = failure,
+    );
+    ref.onDispose(subscription.cancel);
+    return latestFeatureVotesUploadFailure;
+  }
+}
 
 /// Active [FeatureVotesRepository]. Firestore unless PowerSync is selected.
 ///

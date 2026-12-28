@@ -7,7 +7,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:powersync/powersync.dart';
-import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/core/sync/feature_votes_powersync_bootstrap.dart';
 import 'package:refuge4serverpod/src/core/sync/feature_votes_sync_schema.dart';
 import 'package:refuge4serverpod/src/core/sync/gateway_powersync_connector.dart';
@@ -30,60 +29,63 @@ Future<void> _until(FutureOr<bool> Function() done) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('neiljaywarner/refuge#1218 Major: terminal upload rejections reach the vote failure state', () {
-    test('a 422 refusal from the live connector is recorded and a later 2xx clears it', () async {
-      final tempDir = Directory.systemTemp.createTempSync('belong_ps_reject_');
-      addTearDown(() => tempDir.deleteSync(recursive: true));
-      final authUids = StreamController<String?>.broadcast();
-      addTearDown(authUids.close);
-      var batchStatus = 422;
+  group(
+    'neiljaywarner/refuge#1218 Major: terminal upload rejections reach the vote failure state',
+    () {
+      test('a 422 refusal from the live connector is recorded and a later 2xx clears it', () async {
+        final tempDir = Directory.systemTemp.createTempSync('belong_ps_reject_');
+        addTearDown(() => tempDir.deleteSync(recursive: true));
+        final authUids = StreamController<String?>.broadcast();
+        addTearDown(authUids.close);
+        var batchStatus = 422;
 
-      final handle = (await bootstrapFeatureVotesPowerSync(
-        flavor: .dev,
-        backendMode: .powersync,
-        endpointConfig: _endpoints,
-        getIdToken: (uid) async => 'id-$uid',
-        authUids: authUids.stream,
-        databasePath: '${tempDir.path}/reject.db',
-        httpClient: MockClient((request) async {
-          if (request.url.path == '/api/auth/token') {
-            return http.Response(jsonEncode({'token': 'jwt-test'}), 200);
-          }
-          return http.Response('{}', batchStatus);
-        }),
-      ))!;
-      addTearDown(() => handle.dispose());
+        final handle = (await bootstrapFeatureVotesPowerSync(
+          flavor: .dev,
+          backendMode: .powersync,
+          endpointConfig: _endpoints,
+          getIdToken: (uid) async => 'id-$uid',
+          authUids: authUids.stream,
+          databasePath: '${tempDir.path}/reject.db',
+          httpClient: MockClient((request) async {
+            if (request.url.path == '/api/auth/token') {
+              return http.Response(jsonEncode({'token': 'jwt-test'}), 200);
+            }
+            return http.Response('{}', batchStatus);
+          }),
+        ))!;
+        addTearDown(() => handle.dispose());
 
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final subscription = handle.uploadFailures.listen(
-        container.read(featureVotesUploadFailureProvider.notifier).record,
-      );
-      addTearDown(subscription.cancel);
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final subscription = handle.uploadFailures.listen(
+          (failure) => container.read(featureVotesUploadFailureProvider.notifier).state = failure,
+        );
+        addTearDown(subscription.cancel);
 
-      authUids.add('member-a');
-      await _until(() async {
-        final owner = await handle.database.getOptional('SELECT uid FROM sync_owner');
-        return owner?['uid'] == 'member-a';
+        authUids.add('member-a');
+        await _until(() async {
+          final owner = await handle.database.getOptional('SELECT uid FROM sync_owner');
+          return owner?['uid'] == 'member-a';
+        });
+        await handle.database.execute(
+          'INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
+          ['rejected-feature', 1, '["member-a"]', '2026-12-28T00:00:00.000Z'],
+        );
+
+        await _until(() => container.read(featureVotesUploadFailureProvider) != null);
+        final failure = container.read(featureVotesUploadFailureProvider)!;
+        expect(failure.statusCode, 422);
+        expect(failure.featureIds, ['rejected-feature']);
+
+        batchStatus = 200;
+        await handle.database.execute(
+          'INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
+          ['accepted-feature', 1, '["member-a"]', '2026-12-28T00:00:00.000Z'],
+        );
+        await _until(() => container.read(featureVotesUploadFailureProvider) == null);
       });
-      await handle.database.execute(
-        'INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
-        ['rejected-feature', 1, '["member-a"]', '2026-12-28T00:00:00.000Z'],
-      );
-
-      await _until(() => container.read(featureVotesUploadFailureProvider) != null);
-      final failure = container.read(featureVotesUploadFailureProvider)!;
-      expect(failure.statusCode, 422);
-      expect(failure.featureIds, ['rejected-feature']);
-
-      batchStatus = 200;
-      await handle.database.execute(
-        'INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
-        ['accepted-feature', 1, '["member-a"]', '2026-12-28T00:00:00.000Z'],
-      );
-      await _until(() => container.read(featureVotesUploadFailureProvider) == null);
-    });
-  });
+    },
+  );
 
   group('neiljaywarner/refuge#1218 Major question: fresh replica tally', () {
     late Directory tempDir;
@@ -96,7 +98,10 @@ void main() {
         path: '${tempDir.path}/fresh.db',
       );
       await database.initialize();
-      await database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-a']);
+      await database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', [
+        'owner',
+        'member-a',
+      ]);
     });
 
     tearDown(() async {
@@ -163,7 +168,10 @@ void main() {
       addTearDown(connector.close);
 
       // Another tab switched the shared database to member B and queued B's vote.
-      await database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-b']);
+      await database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', [
+        'owner',
+        'member-b',
+      ]);
       await database.execute(
         'INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
         ['vote-from-b', 1, '["member-b"]', '2026-12-28T00:00:00.000Z'],
@@ -175,7 +183,10 @@ void main() {
 
       // Once this connector's member owns the queue again, the upload proceeds.
       await database.execute('DELETE FROM sync_owner');
-      await database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-a']);
+      await database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', [
+        'owner',
+        'member-a',
+      ]);
       await connector.uploadData(database);
       expect(batchCalls, 1);
       expect(await database.getNextCrudTransaction(), isNull);

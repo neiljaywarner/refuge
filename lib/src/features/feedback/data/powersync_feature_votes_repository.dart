@@ -18,12 +18,14 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
   }) : _inner = InMemoryFeatureVotesRepository(seed: seed, clock: clock),
        database = null,
        requireSyncOwner = false,
+       hasCompletedFirstSync = null,
        _clock = clock ?? DateTime.now;
 
   PowerSyncFeatureVotesRepository.synced({
     required this.database,
     this.requireSyncOwner = false,
     DateTime Function()? clock,
+    this.hasCompletedFirstSync,
   }) : _inner = null,
        _clock = clock ?? DateTime.now;
 
@@ -36,6 +38,7 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
   /// an account change would otherwise be cleared, or sent as the next member.
   final bool requireSyncOwner;
   final DateTime Function() _clock;
+  final bool Function()? hasCompletedFirstSync;
 
   /// True when reads and votes go through the injected PowerSync database.
   bool get usesLocalSyncStore => database != null;
@@ -78,6 +81,11 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
     }
     return _requireDatabase().writeTransaction((tx) async {
       if (requireSyncOwner) {
+        final firstSyncDone =
+            hasCompletedFirstSync ?? () => database?.currentStatus.hasSynced == true;
+        if (!firstSyncDone()) {
+          throw StateError('The vote was not saved because votes have not finished downloading');
+        }
         final owner = await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}');
         if (owner?['uid'] != voterId) {
           throw StateError('The vote was not saved because the account is still changing');

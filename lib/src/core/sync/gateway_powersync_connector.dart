@@ -41,6 +41,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     this.requestTimeout = const Duration(seconds: 15),
     this.onUploadRejected,
     this.onUploadConfirmed,
+    this.expectedOwnerUid,
   }) : _httpClient = httpClient ?? http.Client(),
        _ownsClient = httpClient == null;
 
@@ -63,6 +64,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   final void Function()? onUploadConfirmed;
   final http.Client _httpClient;
   final bool _ownsClient;
+  final String? expectedOwnerUid;
 
   /// True only after the latest `/batch` upload received a 2xx response.
   var lastUploadConfirmed = false;
@@ -148,6 +150,13 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
       final credentials = await getCredentialsCached();
       if (credentials == null || credentials.token.isEmpty) {
         throw const GatewayAuthException(401, 'Not signed in for batch upload');
+      }
+
+      if (expectedOwnerUid != null) {
+        final owner = (await database.getOptional('SELECT uid FROM sync_owner'))?['uid'];
+        if (owner != expectedOwnerUid) {
+          throw const GatewayAuthException(409, 'Upload queue belongs to another member');
+        }
       }
 
       final response = await _httpClient
