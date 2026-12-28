@@ -50,7 +50,9 @@ SensoryFontScale _sensoryFontScale(about_ui.AboutFontScale scale) => switch (sca
 };
 
 about_ui.AboutDialogCopy _copyFor(CommunityBrandConfig brand) {
-  if (!brand.isBema) return const about_ui.AboutDialogCopy();
+  if (!brand.isBema) {
+    return about_ui.AboutDialogCopy(communityName: brand.fullName);
+  }
   return about_ui.AboutDialogCopy.compact(
     communityName: brand.fullName,
     actionLabel: aboutActionLabel(brand),
