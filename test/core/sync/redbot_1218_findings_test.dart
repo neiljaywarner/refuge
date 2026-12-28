@@ -57,10 +57,8 @@ void main() {
 
         final container = ProviderContainer();
         addTearDown(container.dispose);
-        final subscription = handle.uploadFailures.listen(
-          (failure) => container.read(featureVotesUploadFailureProvider.notifier).state = failure,
-        );
-        addTearDown(subscription.cancel);
+        // Subscribe through the production provider before the first upload.
+        container.listen(featureVotesUploadFailureProvider, (_, _) {});
 
         authUids.add('member-a');
         await _until(() async {
@@ -240,6 +238,117 @@ void main() {
       );
       expect(handle, isNull);
       expect(opened, isFalse);
+    });
+  });
+
+  group('neiljaywarner/refuge#1223 Major: two tabs signed in as different members', () {
+    test('the tab that owns the shared queue uploads it while the other tab stays open', () async {
+      final tempDir = Directory.systemTemp.createTempSync('belong_ps_two_tabs_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      final path = '${tempDir.path}/two-tabs.db';
+      final uploads = <({String? authorization, String body})>[];
+
+      MockClient client() => MockClient((request) async {
+        if (request.url.path == '/api/auth/token') {
+          final idToken = (jsonDecode(request.body) as Map)['firebaseIdToken'];
+          return http.Response(jsonEncode({'token': 'jwt-$idToken'}), 200);
+        }
+        uploads.add((authorization: request.headers['authorization'], body: request.body));
+        return http.Response('{}', 200);
+      });
+
+      Future<FeatureVotesPowerSyncHandle> openTab(Stream<String?> authUids) async =>
+          (await bootstrapFeatureVotesPowerSync(
+            flavor: .dev,
+            backendMode: .powersync,
+            endpointConfig: _endpoints,
+            getIdToken: (uid) async => 'id-$uid',
+            authUids: authUids,
+            databasePath: path,
+            httpClient: client(),
+          ))!;
+
+      Future<String?> ownerOf(PowerSyncDatabase database) async =>
+          (await database.getOptional('SELECT uid FROM sync_owner'))?['uid'] as String?;
+
+      // Tab A connected first, so on web the shared sync worker uploads through tab A's connector.
+      final tabAAuth = StreamController<String?>.broadcast();
+      addTearDown(tabAAuth.close);
+      final tabA = await openTab(tabAAuth.stream);
+      addTearDown(tabA.dispose);
+      tabAAuth.add('member-a');
+      await _until(() async => await ownerOf(tabA.database) == 'member-a');
+
+      // Tab B signs in as member B while tab A stays signed in as member A.
+      final tabBAuth = StreamController<String?>.broadcast();
+      addTearDown(tabBAuth.close);
+      final tabB = await openTab(tabBAuth.stream);
+      addTearDown(tabB.dispose);
+      tabBAuth.add('member-b');
+      await _until(() async => await ownerOf(tabB.database) == 'member-b');
+      // Stand in for the web shared sync worker, which uploads only through the tab that
+      // connected first (tab A). Tab B stays open and signed in as member B.
+      await tabB.database.disconnect();
+
+      final repo = PowerSyncFeatureVotesRepository.synced(
+        database: tabB.database,
+        requireSyncOwner: true,
+        hasCompletedFirstSync: () => true,
+      );
+      await repo.vote(featureId: 'vote-from-b', voterId: 'member-b', wantVoted: true);
+      expect(await tabB.database.getNextCrudTransaction(), isNotNull);
+
+      await _until(() async => await tabB.database.getNextCrudTransaction() == null);
+      expect(uploads, isNotEmpty);
+      for (final upload in uploads) {
+        expect(upload.authorization, 'Bearer jwt-id-member-b');
+        expect(upload.body, contains('vote-from-b'));
+      }
+      expect(await ownerOf(tabA.database), 'member-b');
+    });
+  });
+
+  group('neiljaywarner/refuge#1223 Minor: stored upload outcome follows the active member', () {
+    test('a member change clears the previous member\'s stored rejection', () async {
+      final tempDir = Directory.systemTemp.createTempSync('belong_ps_reset_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      final authUids = StreamController<String?>.broadcast();
+      addTearDown(authUids.close);
+      addTearDown(() => latestFeatureVotesUploadFailure = null);
+
+      final handle = (await bootstrapFeatureVotesPowerSync(
+        flavor: .dev,
+        backendMode: .powersync,
+        endpointConfig: _endpoints,
+        getIdToken: (uid) async => 'id-$uid',
+        authUids: authUids.stream,
+        databasePath: '${tempDir.path}/reset.db',
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/api/auth/token') {
+            return http.Response(jsonEncode({'token': 'jwt-test'}), 200);
+          }
+          return http.Response('{}', 422);
+        }),
+      ))!;
+      addTearDown(() => handle.dispose());
+
+      Future<String?> owner() async =>
+          (await handle.database.getOptional('SELECT uid FROM sync_owner'))?['uid'] as String?;
+
+      authUids.add('member-a');
+      await _until(() async => await owner() == 'member-a');
+      await handle.database.execute(
+        'INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
+        ['rejected-feature', 1, '["member-a"]', '2026-12-28T00:00:00.000Z'],
+      );
+      await _until(() => latestFeatureVotesUploadFailure != null);
+
+      authUids.add('member-b');
+      await _until(() async => await owner() == 'member-b');
+      expect(latestFeatureVotesUploadFailure, isNull);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(featureVotesUploadFailureProvider), isNull);
     });
   });
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:powersync/powersync.dart';
@@ -130,8 +131,75 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     );
   }
 
+  static final _lockHolder =
+      '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 32)}';
+  static var _lockCounter = 0;
+
+  /// Claims the cross-tab upload lock stored in the shared database.
+  ///
+  /// Browser tabs share one database, and on web the shared sync worker uploads
+  /// through whichever tab connected first. The tab that owns the queue may
+  /// upload it directly, so every upload path takes this lock first.
+  static Future<String?> _claimUploadLock(PowerSyncDatabase database) async {
+    await database.execute(
+      'CREATE TABLE IF NOT EXISTS sync_upload_lock '
+      '(id INTEGER PRIMARY KEY NOT NULL, holder TEXT, expires_at INTEGER NOT NULL DEFAULT 0)',
+    );
+    final holder = '$_lockHolder-${_lockCounter++}';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await database.execute(
+      'INSERT OR IGNORE INTO sync_upload_lock (id, holder, expires_at) VALUES (1, NULL, 0)',
+    );
+    await database.execute(
+      'UPDATE sync_upload_lock SET holder = ?, expires_at = ? '
+      'WHERE id = 1 AND (holder IS NULL OR expires_at < ?)',
+      [holder, now + _uploadLockLease.inMilliseconds, now],
+    );
+    final row = await database.getOptional('SELECT holder FROM sync_upload_lock WHERE id = 1');
+    return row?['holder'] == holder ? holder : null;
+  }
+
+  static Future<void> _releaseUploadLock(PowerSyncDatabase database, String holder) =>
+      database.execute(
+        'UPDATE sync_upload_lock SET holder = NULL, expires_at = 0 WHERE id = 1 AND holder = ?',
+        [holder],
+      );
+
+  static const _uploadLockLease = Duration(minutes: 2);
+
+  /// Uploads queued writes that belong to [expectedOwnerUid] when another tab's
+  /// connector is the one the shared sync worker calls.
+  ///
+  /// Does nothing while another member owns the queue, so it never uploads or
+  /// discards rows queued by that member.
+  Future<void> uploadOwnedQueue(PowerSyncDatabase database) async {
+    if (expectedOwnerUid != null) {
+      final owner = (await database.getOptional('SELECT uid FROM sync_owner'))?['uid'];
+      if (owner != expectedOwnerUid) return;
+    }
+    if (await database.getNextCrudTransaction() == null) return;
+    await uploadData(database);
+  }
+
   @override
   Future<void> uploadData(PowerSyncDatabase database) async {
+    String? holder;
+    for (var attempt = 0; holder == null; attempt++) {
+      holder = await _claimUploadLock(database);
+      if (holder != null) break;
+      if (attempt >= 400) {
+        throw const GatewayAuthException(409, 'Another tab is uploading the queue');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    try {
+      await _uploadTransactions(database);
+    } finally {
+      await _releaseUploadLock(database, holder);
+    }
+  }
+
+  Future<void> _uploadTransactions(PowerSyncDatabase database) async {
     while (true) {
       final tx = await database.getNextCrudTransaction();
       if (tx == null) break;

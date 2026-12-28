@@ -44,18 +44,46 @@ class FeatureVotesPowerSyncHandle {
   StreamSubscription<String?>? _authSubscription;
   Future<void> _pending = Future.value();
   GatewayPowerSyncConnector? _connector;
+  String? _activeUid;
+  Timer? _ownedQueueTimer;
+  var _drainingOwnedQueue = false;
   final _uploadFailures = StreamController<GatewayUploadFailure?>.broadcast();
 
   void _listen(Stream<String?> authUids) =>
       _authSubscription = authUids.listen((uid) => _pending = _pending.then((_) => _switchTo(uid)));
 
+  /// Uploads this tab's queued writes when this tab owns the shared queue.
+  ///
+  /// On web the shared sync worker uploads through the tab that connected first.
+  /// When that tab is signed in as another member, its connector skips `/batch`,
+  /// so the owning tab drains its own queue here instead of waiting forever.
+  Future<void> _drainOwnedQueue() async {
+    final connector = _connector;
+    if (connector == null || _activeUid == null || _drainingOwnedQueue) return;
+    _drainingOwnedQueue = true;
+    try {
+      await connector.uploadOwnedQueue(database);
+    } on Object {
+      // The sync worker or the next tick retries; failures are already surfaced.
+    } finally {
+      _drainingOwnedQueue = false;
+    }
+  }
+
   /// Runs one auth change at a time so a slow disconnect cannot undo a later sign-in.
   Future<void> _switchTo(String? uid) async {
     try {
+      final memberChanged = uid != _activeUid;
+      _activeUid = uid;
       await database.disconnect();
       _connector?.close();
       _connector = null;
-      if (uid == null) return;
+      if (memberChanged) _recordUploadFailure(null);
+      if (uid == null) {
+        _ownedQueueTimer?.cancel();
+        _ownedQueueTimer = null;
+        return;
+      }
       await _claimQueue(uid);
       final connector = _connector = GatewayPowerSyncConnector(
         gatewayBaseUrl: endpoints.gatewayBaseUrl,
@@ -67,6 +95,10 @@ class FeatureVotesPowerSyncHandle {
         expectedOwnerUid: uid,
       );
       await database.connect(connector: connector);
+      _ownedQueueTimer ??= Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => unawaited(_drainOwnedQueue()),
+      );
     } catch (error, stack) {
       AppLogger.warning('⚠️ [PowerSync] Auth change not applied: $error', error, stack);
     }
@@ -88,6 +120,7 @@ class FeatureVotesPowerSyncHandle {
 
   /// Cancels auth listeners and closes the local database and HTTP client.
   Future<void> dispose() async {
+    _ownedQueueTimer?.cancel();
     await _authSubscription?.cancel();
     await _pending;
     await database.disconnect();
