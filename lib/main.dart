@@ -10,6 +10,9 @@ import 'src/core/appwrite/client_session_audit.dart';
 import 'src/features/notifications/data/fcm_background_handler.dart';
 import 'src/features/notifications/data/fcm_messaging_service.dart';
 import 'src/core/config/app_flavor.dart';
+import 'src/core/config/feature_votes_backend_mode.dart';
+import 'src/core/sync/feature_votes_powersync_bootstrap.dart';
+import 'src/features/feedback/data/feature_votes_providers.dart';
 import 'src/core/firebase/community_analytics_service.dart';
 import 'src/core/firebase/firebase_initializer.dart';
 import 'src/core/observability/error_reporter_service.dart';
@@ -134,6 +137,15 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
   //
   // Non-PII session post for ops telemetry. Fail-soft and not awaited.
   // The phone does not write the Appwrite table, and the post is not a keepalive.
+  final featureVotesBackendMode = resolveFeatureVotesBackendMode(
+    define: kFeatureVotesBackendDefine,
+    isProduction: flavor.isProduction,
+  );
+  final featureVotesSync = await bootstrapFeatureVotesPowerSync(
+    flavor: flavor,
+    backendMode: featureVotesBackendMode,
+  );
+
   startClientSessionAudit();
   runApp(
     RefugeApp(
@@ -143,6 +155,8 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
         appFlavorProvider.overrideWithValue(flavor),
         communityAnalyticsServiceProvider.overrideWithValue(analytics),
         errorReporterServiceProvider.overrideWithValue(errorReporter),
+        if (featureVotesSync != null)
+          featureVotesSyncDatabaseProvider.overrideWithValue(featureVotesSync.database),
       ],
     ),
   );
