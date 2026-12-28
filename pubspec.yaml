@@ -65,6 +65,8 @@ dependencies:
   stream_video_flutter: ^1.7.2
   refuge_feed_controls:
     path: packages/refuge_feed_controls
+  refuge_install_ui:
+    path: packages/refuge_install_ui
 
 dev_dependencies:
   flutter_test:
