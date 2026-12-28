@@ -2,6 +2,8 @@ import '../../../core/config/app_flavor.dart';
 import 'reflections_post_repository.dart';
 import 'local_post_repository.dart';
 import 'post_repository.dart';
+import 'posts_sync_providers.dart';
+import 'powersync_post_repository.dart';
 
 /// Backend selected with `--dart-define=BACKEND=...`.
 ///
@@ -24,9 +26,12 @@ BackendMode get configuredBackendMode {
 class PostRepositoryFactory {
   static PostRepository create({AppFlavor flavor = AppFlavor.dev}) {
     final isDevMode = !flavor.isProduction;
-    return switch (configuredBackendMode) {
+    final PostRepository fallback = switch (configuredBackendMode) {
       BackendMode.appwrite => ReflectionsPostRepository(isDevMode: isDevMode),
       BackendMode.sqlite || BackendMode.local => LocalPostRepository(isDevMode: isDevMode),
     };
+    final database = postsDatabaseOrFirestore(isProduction: flavor.isProduction);
+    if (database == null) return fallback;
+    return PowerSyncPostRepository(database: database, fallback: fallback);
   }
 }

@@ -71,7 +71,12 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   GatewayUploadFailure? lastUploadFailure;
 
   /// Local tables whose queued writes are posted to `POST /batch`.
-  static const _uploadTables = {'feature_votes', 'belong_saved_posts'};
+  static const _uploadTables = {
+    'feature_votes',
+    'belong_saved_posts',
+    'belong_posts',
+    'belong_comments',
+  };
 
   static const _conclusiveRejects = {400, 403, 409, 413, 422};
 

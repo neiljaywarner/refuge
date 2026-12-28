@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_flavor.dart';
 import '../domain/comment.dart';
 import 'local_comment_repository.dart';
+import 'posts_sync_providers.dart';
+import 'powersync_comment_repository.dart';
 
 /// Contract decoupling comment storage, streaming, and reactions from backend implementations.
 abstract class CommentRepository {
@@ -59,5 +61,8 @@ abstract class CommentRepository {
 /// seeds authentic discussion threads.
 final commentRepositoryProvider = Provider<CommentRepository>((ref) {
   final flavor = ref.watch(appFlavorProvider);
-  return LocalCommentRepository(isDevMode: !flavor.isProduction);
+  final isDevMode = !flavor.isProduction;
+  final database = commentsDatabaseOrFirestore(isProduction: flavor.isProduction);
+  if (database == null) return LocalCommentRepository(isDevMode: isDevMode);
+  return PowerSyncCommentRepository(database: database, isDevMode: isDevMode);
 });
