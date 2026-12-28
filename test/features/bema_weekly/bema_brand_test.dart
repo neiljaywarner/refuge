@@ -20,9 +20,9 @@ void main() {
       'prayer',
       'resources_videos',
     ]);
-    expect(signInWallTitle(AppFlavor.dev), '[DEV] Sign in to Belong on the Spectrum PREVIEW');
+    expect(signInWallTitle(), 'Sign in to Belong on the Spectrum');
     expect(
-      signInWallTitle(AppFlavor.dev, brand: const CommunityBrandConfig.bema()),
+      signInWallTitle(brand: const CommunityBrandConfig.bema()),
       'Sign in to BEMA Discussion Group',
     );
   });
@@ -47,11 +47,13 @@ void main() {
     );
   });
 
-  testWidgets('the firebase footer hides forgot password only for bema', (tester) async {
+  testWidgets('the firebase footer leaves forgot password to the form for both brands', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(home: firebaseSignInRecoveryFooter(canUseAppWhileWaiting: true, bema: false)),
     );
-    expect(find.byKey(const Key('sign_in_forgot_password')), findsOneWidget);
+    expect(find.byKey(const Key('sign_in_forgot_password')), findsNothing);
 
     await tester.pumpWidget(
       MaterialApp(home: firebaseSignInRecoveryFooter(canUseAppWhileWaiting: true, bema: true)),
@@ -79,7 +81,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Sign in to BEMA Discussion Group'), findsOneWidget);
-    expect(find.textContaining('[DEV]'), findsNothing);
+    expect(find.text('DEV'), findsNothing);
     expect(find.byKey(const Key('sign_in_forgot_password')), findsOneWidget);
     final forbidden = RegExp(r'belong|refuge|autistic|calm tech', caseSensitive: false);
     for (final widget in tester.allWidgets) {

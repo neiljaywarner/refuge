@@ -136,11 +136,7 @@ void main() {
           body: Column(
             children: [
               TextButton(onPressed: () {}, child: const Text('Forgotten password?')),
-              firebaseSignInRecoveryFooter(
-                canUseAppWhileWaiting: true,
-                bema: true,
-                onForgotPassword: () {},
-              ),
+              firebaseSignInRecoveryFooter(canUseAppWhileWaiting: true, bema: true),
             ],
           ),
         ),
@@ -158,7 +154,9 @@ void main() {
     expect(find.textContaining('Belong'), findsNothing);
   });
 
-  testWidgets('belong sign-in keeps both reset controls and Belong copy', (tester) async {
+  testWidgets('belong keeps one reset control online and offline, with Belong copy', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _brandApp(
         brand: const CommunityBrandConfig.belong(),
@@ -167,7 +165,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('[DEV] Sign in to Belong on the Spectrum PREVIEW'), findsOneWidget);
+    expect(find.text('Sign in to Belong on the Spectrum'), findsOneWidget);
+    expect(find.byKey(const Key('flavor_environment_chip_DEV')), findsOneWidget);
     expect(find.text('Forgot your password?'), findsOneWidget);
     expect(find.byKey(const Key('sign_in_forgot_password')), findsOneWidget);
     expect(find.text('We email you a link to choose a new password.'), findsOneWidget);
@@ -178,8 +177,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byKey(const Key('sign_in_forgot_password')), findsOneWidget);
-    expect(find.text('Forgot your password?'), findsOneWidget);
+    expect(find.byKey(const Key('sign_in_forgot_password')), findsNothing);
+    expect(find.text('Forgot your password?'), findsNothing);
     expect(find.text('We email you a link to choose a new password.'), findsOneWidget);
   });
 }
