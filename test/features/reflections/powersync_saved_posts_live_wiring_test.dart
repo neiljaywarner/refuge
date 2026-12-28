@@ -211,6 +211,24 @@ void main() {
       expect(pending!.crud.single.table, 'belong_saved_posts');
     });
 
+    test('binding a database selects SQLite for the default feed store', () async {
+      SharedPreferences.setMockInitialValues({});
+      bindSavedPostsDatabase(database);
+
+      final resolved = resolveSavedPostsRepository(environment: 'dev');
+      expect(resolved, isA<PowerSyncSavedPostsRepository>());
+      expect((resolved as PowerSyncSavedPostsRepository).usesLocalSyncStore, isTrue);
+
+      final store = SavedPostsStore(customUserId: 'member-a', environment: 'dev');
+      await store.persistToggle(
+        postId: 'p1',
+        isSaved: true,
+        allSavedIds: {'p1'},
+        savedPosts: const [],
+      );
+      expect(await repo.readSavedIds('member-a'), contains('p1'));
+    });
+
     test('post IDs that differ only by whitespace stay separate', () async {
       const savedAt = '2026-12-26T10:00:00.000Z';
       await repo.save(uid: 'member-a', postId: 'p1', data: {'savedAt': savedAt});

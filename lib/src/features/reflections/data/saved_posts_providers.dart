@@ -17,11 +17,12 @@ PowerSyncDatabase? _boundDatabase;
 /// Selects the PowerSync [database] for Saved Posts, for Riverpod readers and
 /// [SavedPostsStore] alike.
 ///
+/// Binding a database selects PowerSync unless [backendMode] says otherwise.
 /// Startup must call this before `PostRepositoryFactory.create`, because that
 /// constructor reads bookmarks before any provider exists. Production ignores it.
 void bindSavedPostsDatabase(PowerSyncDatabase database, {BackendMode? backendMode}) {
   _boundDatabase = database;
-  _boundBackendMode = backendMode;
+  _boundBackendMode = backendMode ?? .powersync;
 }
 
 /// Clears the bound backend. Tests call this so a later store does not keep a
