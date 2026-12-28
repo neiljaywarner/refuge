@@ -12,6 +12,9 @@ const featureVotesSyncSchema = Schema([
   ]),
 ]);
 
+/// Device-only record of the member whose votes this database may queue.
+const syncOwnerTable = Table.localOnly('sync_owner', [Column.text('uid')]);
+
 /// Gateway and sync origins used by the Feature Votes connector.
 class const RefugeSyncEndpointConfig({
   required final String gatewayBaseUrl,

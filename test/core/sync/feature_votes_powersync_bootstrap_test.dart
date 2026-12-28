@@ -12,6 +12,7 @@ import 'package:refuge4serverpod/src/core/sync/feature_votes_powersync_bootstrap
 import 'package:refuge4serverpod/src/core/sync/feature_votes_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_votes_repository.dart';
+import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -115,6 +116,32 @@ void main() {
       expect(handle, isNull);
     });
 
+    test('a stalled path lookup does not block startup or open a database later', () async {
+      final path = Completer<String>();
+      var opened = false;
+
+      final handle = await bootstrapFeatureVotesPowerSync(
+        flavor: .dev,
+        backendMode: .powersync,
+        endpointConfig: const RefugeSyncEndpointConfig(
+          gatewayBaseUrl: 'https://gateway.example.test',
+          powerSyncUrl: 'https://sync.invalid',
+        ),
+        authUids: const Stream.empty(),
+        databasePath: path.future,
+        openDatabase: ({required schema, required path}) {
+          opened = true;
+          return PowerSyncDatabase(schema: schema, path: path);
+        },
+        initializeTimeout: const Duration(milliseconds: 50),
+      ).timeout(const Duration(seconds: 5));
+      expect(handle, isNull);
+
+      path.complete('unused.db');
+      await pumpEventQueue();
+      expect(opened, isFalse);
+    });
+
     test('opens real local PowerSync DB and activates synced FeatureVotesRepository', () async {
       final tempDir = Directory.systemTemp.createTempSync('belong_ps_bootstrap_');
       addTearDown(() {
@@ -150,11 +177,24 @@ void main() {
       expect(repo, isA<PowerSyncFeatureVotesRepository>());
       expect((repo as PowerSyncFeatureVotesRepository).usesLocalSyncStore, isTrue);
 
-      final voted = await repo.vote(
-        featureId: 'planned-powersync-live',
-        voterId: 'member-1',
-        wantVoted: true,
-      );
+      Future<FeatureVoteRecord> voteAs(String uid) =>
+          repo.vote(featureId: 'planned-powersync-live', voterId: uid, wantVoted: true);
+      Future<void> setOwner(String uid) async {
+        await handle.database.execute('DELETE FROM sync_owner');
+        await handle.database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', [
+          'owner',
+          uid,
+        ]);
+      }
+
+      // The next member votes before the handoff finishes, then the previous one votes late.
+      await setOwner('member-0');
+      await expectLater(voteAs('member-1'), throwsStateError);
+      await setOwner('member-1');
+      await expectLater(voteAs('member-0'), throwsStateError);
+      expect(await handle.database.getNextCrudTransaction(), isNull);
+
+      final voted = await voteAs('member-1');
       expect(voted.votes, 1);
       expect(voted.voterIds, ['member-1']);
     });

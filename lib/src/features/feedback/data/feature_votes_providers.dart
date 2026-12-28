@@ -54,7 +54,10 @@ final featureVotesRepositoryProvider = Provider<FeatureVotesRepository>((ref) {
   return switch (ref.watch(backendModeProvider)) {
     .firestore => FirestoreFeatureVotesRepository(),
     .powersync => switch (ref.watch(featureVotesSyncDatabaseProvider)) {
-      final database? => PowerSyncFeatureVotesRepository.synced(database: database),
+      final database? => PowerSyncFeatureVotesRepository.synced(
+        database: database,
+        requireSyncOwner: true,
+      ),
       null => PowerSyncFeatureVotesRepository(),
     },
   };

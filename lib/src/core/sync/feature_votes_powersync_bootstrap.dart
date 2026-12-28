@@ -72,13 +72,14 @@ class FeatureVotesPowerSyncHandle {
     }
   }
 
-  /// Stored in the database so the check still works after an app restart.
+  /// Stored in the database so the check still works after an app restart, and so
+  /// a vote can check it in the same transaction that queues the vote.
   Future<String?> _readOwner() async =>
-      (await database.getOptional('SELECT uid FROM $_ownerTable'))?['uid'] as String?;
+      (await database.getOptional('SELECT uid FROM ${syncOwnerTable.name}'))?['uid'] as String?;
 
   Future<void> _writeOwner(String uid) => database.writeTransaction((tx) async {
-    await tx.execute('DELETE FROM $_ownerTable');
-    await tx.execute('INSERT INTO $_ownerTable (id, uid) VALUES (?, ?)', ['owner', uid]);
+    await tx.execute('DELETE FROM ${syncOwnerTable.name}');
+    await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', ['owner', uid]);
   });
 
   /// Cancels auth listeners and closes the local database and HTTP client.
@@ -133,7 +134,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   Future<String?> Function(String uid)? getIdToken,
   Stream<String?>? authUids,
   PowerSyncDatabaseOpener? openDatabase,
-  String? databasePath,
+  FutureOr<String>? databasePath,
   http.Client? httpClient,
   Future<void> Function(PowerSyncDatabase database)? initializeDatabase,
   Duration initializeTimeout = const Duration(seconds: 10),
@@ -142,14 +143,21 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
   if (endpoints == null) return null;
 
-  PowerSyncDatabase? database;
-  try {
-    database = (openDatabase ?? _defaultOpenDatabase)(
+  PowerSyncDatabase? opened;
+  var gaveUp = false;
+  Future<PowerSyncDatabase> open() async {
+    final path = await (databasePath ?? _defaultDatabasePath());
+    if (gaveUp) throw StateError('Database path arrived after the startup deadline');
+    final database = opened = (openDatabase ?? _defaultOpenDatabase)(
       schema: _bootstrapSchema,
-      path: databasePath ?? await _defaultDatabasePath(),
+      path: path,
     );
-    await (initializeDatabase != null ? initializeDatabase(database) : database.initialize())
-        .timeout(initializeTimeout);
+    await (initializeDatabase != null ? initializeDatabase(database) : database.initialize());
+    return database;
+  }
+
+  try {
+    final database = await open().timeout(initializeTimeout);
 
     final handle = FeatureVotesPowerSyncHandle._(
       database: database,
@@ -167,22 +175,16 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
     return handle;
   } catch (error, stack) {
     AppLogger.warning('⚠️ [PowerSync] Feature Votes bootstrap failed: $error', error, stack);
-    if (database != null) {
-      // A stalled initialize can stall close too, so startup must not wait for it.
-      unawaited(database.close().catchError((_) {}));
-    }
+    gaveUp = true;
+    // A stalled initialize can stall close too, so startup must not wait for it.
+    unawaited(opened?.close().catchError((_) {}));
     return null;
   }
 }
 
 const _databaseName = 'belong_feature_votes.db';
-const _ownerTable = 'sync_owner';
 
-/// The synced tables plus a device-only record of whose votes are queued.
-final _bootstrapSchema = Schema([
-  ...featureVotesSyncSchema.tables,
-  const Table.localOnly(_ownerTable, [Column.text('uid')]),
-]);
+final _bootstrapSchema = Schema([...featureVotesSyncSchema.tables, syncOwnerTable]);
 
 /// Browsers store databases by name. Native apps need a writable directory.
 Future<String> _defaultDatabasePath() async =>
