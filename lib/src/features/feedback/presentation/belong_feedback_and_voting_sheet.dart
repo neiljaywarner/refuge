@@ -301,10 +301,9 @@ class FeatureVotingNotifier extends Notifier<List<VotableFeatureItem>> {
 
   void _rememberAcceptedVote(FeatureVoteRecord record) {
     final cachedRecords = _lastVoteRecords;
-    if (cachedRecords == null) {
-      _lastVoteRecords = [record];
-      return;
-    }
+    // A single accepted vote is a partial update. Keep waiting for listVotes()
+    // rather than treating that one record as a complete snapshot.
+    if (cachedRecords == null) return;
     _lastVoteRecords = [
       for (final cached in cachedRecords)
         if (cached.featureId != record.featureId) cached,

@@ -7,8 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Firestore half of the reflection repository.
 ///
-/// The spare mirror throws, the way a closed local port used to. Publish and
-/// the quiet digest still keep the on-device copy. Nothing is sent to a live host.
+/// Publish and the quiet digest keep the on-device copy. Nothing is sent to a live host.
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -77,15 +76,13 @@ void main() {
   test('a pending local row stays, and a new post is stored in Firestore', () async {
     final firestore = FakeFirebaseFirestore();
     final local = LocalPostRepository(initialPosts: [sample()]);
-    final mirror = _ClosedMirror();
-    final repo = build(firestore: firestore, fallback: local, mirror: mirror);
+    final repo = build(firestore: firestore, fallback: local);
 
     final cached = await repo.getPosts(spaceKey: 'prayer');
     expect(cached.map((post) => post.id), contains('post-1'));
 
     final created = await repo.createPost(sample(id: 'post-2'));
     expect(created.id, 'post-2');
-    expect(mirror.failures, greaterThan(0));
     final stored = await firestore.collection('reflections_dev').doc('post-2').get();
     expect(stored.data()?['content'], 'A quiet thought.');
     expect(stored.data()?['spaceKey'], 'prayer');
@@ -117,36 +114,4 @@ void main() {
     expect(removed, greaterThanOrEqualTo(0));
     expect((await firestore.collection('reflections_dev').doc('post-1').get()).exists, isFalse);
   });
-}
-
-class _ClosedMirror implements ReflectionMirror {
-  int failures = 0;
-
-  Future<void> _fail() async {
-    failures++;
-    throw StateError('closed');
-  }
-
-  @override
-  Future<void> upsertPost(Post post) => _fail();
-
-  @override
-  Future<void> incrementReaction({required String postId, required String column}) => _fail();
-
-  @override
-  Future<List<Post>> listPosts({required String spaceKey}) async {
-    await _fail();
-    return const [];
-  }
-
-  @override
-  Stream<Post> watchPosts({required String spaceKey}) => const Stream.empty();
-
-  @override
-  Future<void> upsertDigest({
-    required String spaceKey,
-    required String summary,
-    required int reflectionCount,
-    required int affirmationCount,
-  }) => _fail();
 }

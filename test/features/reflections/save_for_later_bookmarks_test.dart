@@ -1,40 +1,10 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/main.dart';
-import 'package:refuge4serverpod/src/app.dart';
-import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
-import 'package:refuge4serverpod/src/core/firebase/community_analytics_service.dart';
-import 'package:refuge4serverpod/src/features/auth/presentation/simple_auth.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/appwrite_post_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-class _FakeReflectionMirror implements ReflectionMirror {
-  _FakeReflectionMirror(this.cloudPosts);
-
-  final List<Post> cloudPosts;
-
-  @override
-  Future<List<Post>> listPosts({required String spaceKey}) async =>
-      cloudPosts.where((p) => p.spaceKey == spaceKey).toList();
-
-  @override
-  Stream<Post> watchPosts({required String spaceKey}) => const Stream<Post>.empty();
-
-  @override
-  Future<void> upsertPost(Post post) async {}
-
-  @override
-  Future<void> incrementReaction({required String postId, required String column}) async {}
-
-  @override
-  Future<void> upsertDigest({
-    required String spaceKey,
-    required String summary,
-    required int reflectionCount,
-    required int affirmationCount,
-  }) async {}
-}
 
 void main() {
   setUp(() {
@@ -105,9 +75,18 @@ void main() {
       );
 
       final fallback = LocalPostRepository(isDevMode: true);
+      final firestore = FakeFirebaseFirestore();
+      await firestore.collection('reflections_dev').doc(cloudPost.id).set({
+        'authorName': cloudPost.authorName,
+        'spaceKey': cloudPost.spaceKey,
+        'toneTag': cloudPost.toneTag,
+        'content': cloudPost.content,
+        'createdAt': cloudPost.timestamp.toIso8601String(),
+        'reactions': cloudPost.reactions,
+      });
       final appwriteRepo = AppwritePostRepository(
         fallback: fallback,
-        mirror: _FakeReflectionMirror([cloudPost]),
+        customFirestore: firestore,
         isDevMode: true,
       );
 
