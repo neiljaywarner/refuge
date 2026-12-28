@@ -23,6 +23,7 @@ import '../../group_call/presentation/group_call_lobby.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_access_policy.dart';
 import '../domain/auth_session.dart';
+import '../domain/preprod_demo_account.dart';
 import 'simple_sign_in_screen.dart';
 import 'verify_email_copy.dart';
 
@@ -81,6 +82,7 @@ class _AuthGateState extends ConsumerState<AuthGate> {
   void initState() {
     super.initState();
     widget.inviteSignals?.addListener(_onInvite);
+    preProdDemoSessionStore.addListener(_onDemoSession);
   }
 
   @override
@@ -94,7 +96,12 @@ class _AuthGateState extends ConsumerState<AuthGate> {
   @override
   void dispose() {
     widget.inviteSignals?.removeListener(_onInvite);
+    preProdDemoSessionStore.removeListener(_onDemoSession);
     super.dispose();
+  }
+
+  void _onDemoSession() {
+    if (mounted) setState(() {});
   }
 
   void _onInvite() {
@@ -205,6 +212,14 @@ class _AuthGateState extends ConsumerState<AuthGate> {
           _banCheckUserId = null;
         },
       );
+    }
+
+    if (!sessionMayEnterCommunity(session) &&
+        preProdDemoSessionStore.isActive &&
+        preProdDemoAccountConfig.enabledFor(flavor)) {
+      // Synthetic pre-prod demo session: no Firebase account, so skip the
+      // ban, deletion, verification, and profile lookups that read Firebase.
+      return RefugeHomeScreen(repository: widget.repository, themeNotifier: widget.themeNotifier);
     }
 
     if (!sessionMayEnterCommunity(session)) {

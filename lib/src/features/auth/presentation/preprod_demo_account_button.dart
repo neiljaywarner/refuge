@@ -1,38 +1,43 @@
-import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
 import '../../../core/config/app_flavor.dart';
+import '../../../core/sync/feature_votes_powersync_bootstrap.dart';
+import '../data/preprod_demo_token_client.dart';
 import '../domain/preprod_demo_account.dart';
 
-/// Signs in with the demo account's email and password.
-typedef PreProdDemoSignIn = Future<void> Function(
-  String email,
-  String password,
-);
+/// Starts a pre-prod demo session.
+typedef PreProdDemoSignIn = Future<void> Function();
 
-Future<void> _firebaseDemoSignIn(String email, String password) async {
-  await fb_auth.FirebaseAuth.instance.signInWithEmailAndPassword(
-    email: email,
-    password: password,
-  );
+/// Asks the pre-prod gateway for a demo token and stores the session in memory.
+Future<void> requestPreProdDemoSession(AppFlavor flavor) async {
+  final endpoints = resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
+  if (endpoints == null) {
+    throw const PreProdDemoTokenException(503, 'No pre-prod gateway is configured');
+  }
+  final client = PreProdDemoTokenClient(gatewayBaseUrl: endpoints.gatewayBaseUrl);
+  try {
+    preProdDemoSessionStore.start(await client.fetchSession());
+  } finally {
+    client.close();
+  }
 }
 
 /// 1-click "Try Pre-Prod Demo Account" button for the pre-prod sign-in screen.
 ///
 /// Renders nothing unless [PreProdDemoAccountConfig.enabledFor] allows it, which
-/// is never the case for the production flavor.
+/// is never the case for the production flavor. Uses no Firebase account.
 class PreProdDemoAccountButton extends HookWidget {
   const PreProdDemoAccountButton({
     super.key,
     required this.flavor,
     this.config = preProdDemoAccountConfig,
-    this.signIn = _firebaseDemoSignIn,
+    this.signIn,
   });
 
   final AppFlavor flavor;
   final PreProdDemoAccountConfig config;
-  final PreProdDemoSignIn signIn;
+  final PreProdDemoSignIn? signIn;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +49,7 @@ class PreProdDemoAccountButton extends HookWidget {
       busy.value = true;
       failed.value = false;
       try {
-        await signIn(config.email.trim(), config.password);
+        await (signIn ?? () => requestPreProdDemoSession(flavor))();
       } on Exception catch (_) {
         if (context.mounted) failed.value = true;
       } finally {
@@ -65,14 +70,14 @@ class PreProdDemoAccountButton extends HookWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Signs in to a disposable pre-prod test account for trying the pre-prod site.',
+            'Opens a disposable pre-prod demo session with sample content only.',
             textAlign: TextAlign.center,
           ),
           if (failed.value)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'The demo account could not sign in right now. Please try again in a moment.',
+                'The demo session could not start right now. Please try again in a moment.',
                 key: const Key('preprod_demo_account_error'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),

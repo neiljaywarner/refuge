@@ -1,75 +1,65 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/config/app_flavor.dart';
 
 /// Compile-time opt-in for the pre-prod demo button (`--dart-define=PREPROD_DEMO_ACCOUNT=true`).
-const bool kPreProdDemoAccountOptIn = bool.fromEnvironment(
-  'PREPROD_DEMO_ACCOUNT',
-);
+const bool kPreProdDemoAccountOptIn = bool.fromEnvironment('PREPROD_DEMO_ACCOUNT');
 
-/// Demo account email, supplied only to the pre-prod build (`--dart-define=PREPROD_DEMO_EMAIL=`).
-const String kPreProdDemoEmail = String.fromEnvironment('PREPROD_DEMO_EMAIL');
-
-/// Demo account password, supplied only to the pre-prod build.
-const String kPreProdDemoPassword = String.fromEnvironment(
-  'PREPROD_DEMO_PASSWORD',
-);
+/// Synthetic user id the pre-prod gateway mints demo tokens for.
+const String kPreProdDemoUserId = 'demo-preprod-member';
 
 /// Whether the 1-click pre-prod demo sign-in may be offered.
 ///
-/// Production is always off, whatever the defines say. Outside production the
-/// build must opt in and carry both demo credentials.
-bool preProdDemoAccountEnabled({
-  required AppFlavor flavor,
-  required bool optIn,
-  required String email,
-  required String password,
-}) =>
-    !flavor.isProduction &&
-    optIn &&
-    email.trim().isNotEmpty &&
-    password.trim().isNotEmpty;
+/// Production is always off, whatever the define says. Outside production the
+/// build must opt in. No demo credential is compiled into the bundle: the
+/// pre-prod gateway mints a short-lived token for [kPreProdDemoUserId].
+bool preProdDemoAccountEnabled({required AppFlavor flavor, required bool optIn}) =>
+    !flavor.isProduction && optIn;
 
 /// Build-time demo account settings.
 class PreProdDemoAccountConfig {
-  const PreProdDemoAccountConfig({
-    required this.optIn,
-    required this.email,
-    required this.password,
-  });
+  const PreProdDemoAccountConfig({required this.optIn});
 
   final bool optIn;
-  final String email;
-  final String password;
 
-  bool enabledFor(AppFlavor flavor) => preProdDemoAccountEnabled(
-    flavor: flavor,
-    optIn: optIn,
-    email: email,
-    password: password,
-  );
+  bool enabledFor(AppFlavor flavor) => preProdDemoAccountEnabled(flavor: flavor, optIn: optIn);
 }
 
 /// Settings compiled into this build.
-const preProdDemoAccountConfig = PreProdDemoAccountConfig(
-  optIn: kPreProdDemoAccountOptIn,
-  email: kPreProdDemoEmail,
-  password: kPreProdDemoPassword,
-);
+const preProdDemoAccountConfig = PreProdDemoAccountConfig(optIn: kPreProdDemoAccountOptIn);
 
-/// The demo email and password are compiled into the public pre-prod web bundle
-/// (`main.dart.js`), so treat them as public credentials: the demo account must
-/// have no organizer, admin, or moderator role, its password must not be reused
-/// anywhere else, and it must be easy to rotate by rebuilding with new defines.
-///
-/// Whether [signedInEmail] is the pre-prod demo account on a build that offers it.
-/// Production is never a demo session.
-bool isPreProdDemoIdentity({
-  required AppFlavor flavor,
-  required bool optIn,
-  required String demoEmail,
-  required String? signedInEmail,
-}) {
-  if (flavor.isProduction || !optIn) return false;
-  final demo = demoEmail.trim().toLowerCase();
-  final signedIn = (signedInEmail ?? '').trim().toLowerCase();
-  return demo.isNotEmpty && signedIn == demo;
+/// A demo session minted by `POST /api/auth/demo-token` on the pre-prod gateway.
+@immutable
+class PreProdDemoSession {
+  const PreProdDemoSession({required this.token, this.expiresAt});
+
+  /// Short-lived PowerSync + gateway JWT for [kPreProdDemoUserId].
+  final String token;
+
+  final DateTime? expiresAt;
+
+  String get userId => kPreProdDemoUserId;
 }
+
+/// In-memory holder for the active demo session. Never persisted.
+class PreProdDemoSessionStore extends ChangeNotifier {
+  PreProdDemoSession? _session;
+
+  PreProdDemoSession? get session => _session;
+
+  bool get isActive => _session != null;
+
+  void start(PreProdDemoSession session) {
+    _session = session;
+    notifyListeners();
+  }
+
+  void clear() {
+    if (_session == null) return;
+    _session = null;
+    notifyListeners();
+  }
+}
+
+/// Process-wide demo session state.
+final preProdDemoSessionStore = PreProdDemoSessionStore();

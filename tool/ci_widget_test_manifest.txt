@@ -273,6 +273,6 @@ test/tool/deploy_dev_web_notes_test.dart
 test/tool/dev_yopmail_e2e_test.dart
 test/tool/scrub_and_seed_reflections_test.dart
 test/widget_test.dart
-test/features/auth/preprod_demo_firestore_isolation_test.dart
 test/features/reflections/powersync_posts_comments_owner_test.dart
 test/scripts/seed_belong_preprod_sample_test.dart
+test/core/sync/preprod_demo_connector_test.dart

@@ -19,7 +19,6 @@ import 'src/features/feedback/data/feature_votes_providers.dart';
 import 'src/core/firebase/community_analytics_service.dart';
 import 'src/core/firebase/firebase_initializer.dart';
 import 'src/core/observability/error_reporter_service.dart';
-import 'src/features/auth/data/preprod_demo_firestore_isolation.dart';
 import 'src/features/group_call/domain/group_call_analytics.dart';
 import 'src/features/reflections/data/post_repository_factory.dart';
 import 'src/features/reflections/data/saved_posts_providers.dart';
@@ -106,7 +105,6 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
 
   // 1. Initialize Firebase lifecycle (Crashlytics + Analytics)
   await FirebaseInitializer.initialize(flavor: flavor);
-  startPreProdDemoFirestoreIsolation(flavor: flavor);
 
   final analytics = CommunityAnalyticsService(flavor: flavor);
   await FcmMessagingService.ensureInitialized(analytics: analytics);

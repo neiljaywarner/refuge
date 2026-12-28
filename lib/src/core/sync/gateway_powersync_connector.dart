@@ -37,6 +37,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     required this.gatewayBaseUrl,
     required this.powerSyncUrl,
     required this.getIdToken,
+    this.demoToken,
     http.Client? httpClient,
     this.requestTimeout = const Duration(seconds: 15),
     this.onUploadRejected,
@@ -55,6 +56,10 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
 
   /// Returns the signed-in Firebase ID token, or `null` when signed out.
   final Future<String?> Function() getIdToken;
+
+  /// Returns a gateway-minted demo JWT used as-is, skipping the Firebase
+  /// `POST /api/auth/token` exchange. `null` outside a pre-prod demo session.
+  final String? Function()? demoToken;
 
   /// Optional sink for a terminal upload refusal.
   final void Function(GatewayUploadFailure failure)? onUploadRejected;
@@ -96,6 +101,16 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
 
   @override
   Future<PowerSyncCredentials?> fetchCredentials() async {
+    final demo = demoToken?.call()?.trim();
+    if (demo != null && demo.isNotEmpty) {
+      _requireSecureGateway();
+      return PowerSyncCredentials(
+        endpoint: powerSyncUrl,
+        token: demo,
+        userId: 'demo-preprod-member',
+        expiresAt: PowerSyncCredentials.getExpiryDate(demo),
+      );
+    }
     final idToken = (await getIdToken())?.trim();
     if (idToken == null || idToken.isEmpty) return null;
     _requireSecureGateway();

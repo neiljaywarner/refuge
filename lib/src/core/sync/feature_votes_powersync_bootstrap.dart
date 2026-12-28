@@ -10,6 +10,7 @@ import 'package:powersync/powersync.dart';
 import '../config/app_flavor.dart';
 import '../config/feature_votes_backend_mode.dart';
 import '../logging/app_logger.dart';
+import '../../features/auth/domain/preprod_demo_account.dart';
 import 'feature_votes_sync_schema.dart';
 import 'gateway_powersync_connector.dart';
 import 'saved_posts_sync_schema.dart';
@@ -31,7 +32,8 @@ class FeatureVotesPowerSyncHandle {
     required this.endpoints,
     required this._getIdToken,
     this._httpClient,
-  });
+    String? Function()? demoToken,
+  }) : _demoToken = demoToken;
 
   /// Opened local PowerSync SQLite database.
   final PowerSyncDatabase database;
@@ -44,9 +46,16 @@ class FeatureVotesPowerSyncHandle {
   StreamSubscription<String?>? _authSubscription;
   Future<void> _pending = Future.value();
   GatewayPowerSyncConnector? _connector;
+  final String? Function()? _demoToken;
 
-  void _listen(Stream<String?> authUids) =>
-      _authSubscription = authUids.listen((uid) => _pending = _pending.then((_) => _switchTo(uid)));
+  String? _lastAuthUid;
+  VoidCallback? _demoListener;
+
+  void _listen(Stream<String?> authUids) => _authSubscription = authUids.listen((uid) {
+    _lastAuthUid = uid;
+    if (preProdDemoSessionStore.isActive) return;
+    _pending = _pending.then((_) => _switchTo(uid));
+  });
 
   /// Runs one auth change at a time so a slow disconnect cannot undo a later sign-in.
   Future<void> _switchTo(String? uid) async {
@@ -60,6 +69,7 @@ class FeatureVotesPowerSyncHandle {
         gatewayBaseUrl: endpoints.gatewayBaseUrl,
         powerSyncUrl: endpoints.powerSyncUrl,
         getIdToken: () => _getIdToken(uid),
+        demoToken: uid == 'demo-preprod-member' ? _demoToken : null,
         httpClient: _httpClient,
       );
       await database.connect(connector: connector);
@@ -82,8 +92,25 @@ class FeatureVotesPowerSyncHandle {
     await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', ['owner', uid]);
   });
 
+  /// Connects as [kPreProdDemoUserId] while a demo session is active, and
+  /// returns to the Firebase member (or signed out) when it ends.
+  void _listenDemoSessions() {
+    void onChange() {
+      final demo = preProdDemoSessionStore.isActive;
+      final uid = demo ? kPreProdDemoUserId : _lastAuthUid;
+      _pending = _pending.then((_) => _switchTo(uid));
+    }
+
+    _demoListener = onChange;
+    preProdDemoSessionStore.addListener(onChange);
+  }
+
   /// Cancels auth listeners and closes the local database and HTTP client.
   Future<void> dispose() async {
+    final demoListener = _demoListener;
+    if (demoListener != null) {
+      preProdDemoSessionStore.removeListener(demoListener);
+    }
     await _authSubscription?.cancel();
     await _pending;
     await database.disconnect();
@@ -164,7 +191,9 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
       endpoints: endpoints,
       getIdToken: getIdToken ?? _defaultGetIdToken,
       httpClient: httpClient,
+      demoToken: () => preProdDemoSessionStore.session?.token,
     );
+    handle._listenDemoSessions();
     final uids = authUids ?? _defaultAuthUids();
     if (uids != null) handle._listen(uids);
 

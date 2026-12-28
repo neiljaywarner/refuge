@@ -6,16 +6,10 @@
 --
 -- Feature votes and saved posts use DO NOTHING so existing rows are kept.
 --
--- Saved posts belong to the demo account. Pass its id at run time, for example:
---   psql -v demo_user_id="$DEMO_USER_ID" -f scripts/seed_belong_preprod_sample.sql
--- When demo_user_id is not passed, saved posts are skipped.
+-- Saved posts belong to the synthetic pre-prod demo user `demo-preprod-member`,
+-- the subject minted by `POST /api/auth/demo-token`. No Firebase user is involved.
 
 \set ON_ERROR_STOP on
-\if :{?demo_user_id}
-\else
-\set demo_user_id ''
-\endif
-
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS sanctuary_spaces (
@@ -98,10 +92,68 @@ INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES
    '2026-12-25 12:00:00.000Z')
 ON CONFLICT (id) DO NOTHING;
 
+CREATE TABLE IF NOT EXISTS belong_posts (
+  id text PRIMARY KEY,
+  author_id text NOT NULL,
+  space_key text NOT NULL,
+  data text NOT NULL,
+  created_at text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS belong_comments (
+  id text PRIMARY KEY,
+  author_id text NOT NULL,
+  post_id text NOT NULL,
+  parent_comment_id text,
+  data text NOT NULL,
+  created_at text NOT NULL
+);
+
+INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES
+  ('belong-sample-post-01', 'belong-sample-author-a', 'notes',
+   json_build_object('id', 'belong-sample-post-01', 'authorId', 'belong-sample-author-a',
+     'authorName', 'Community member', 'spaceKey', 'notes',
+     'content', 'Quiet morning with tea and a familiar playlist. Sharing in case someone else needs a slow start today.',
+     'timestamp', '2026-12-20T14:00:00.000Z')::text,
+   '2026-12-20T14:00:00.000Z'),
+  ('belong-sample-post-02', 'belong-sample-author-c', 'prayer',
+   json_build_object('id', 'belong-sample-post-02', 'authorId', 'belong-sample-author-c',
+     'authorName', 'Community member', 'spaceKey', 'prayer',
+     'content', 'Feeling worn out after a busy week of masking. Asking for prayer for rest and patience with myself.',
+     'timestamp', '2026-12-22T02:15:00.000Z')::text,
+   '2026-12-22T02:15:00.000Z'),
+  ('belong-sample-post-03', 'belong-sample-author-b', 'study',
+   json_build_object('id', 'belong-sample-post-03', 'authorId', 'belong-sample-author-b',
+     'authorName', 'Community member', 'spaceKey', 'study',
+     'content', 'Psalm 23 talks about quiet waters. What helps you find a quiet moment during a hectic day?',
+     'timestamp', '2026-12-24T15:00:00.000Z')::text,
+   '2026-12-24T15:00:00.000Z')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO belong_comments (id, author_id, post_id, parent_comment_id, data, created_at) VALUES
+  ('belong-sample-post-comment-01', 'belong-sample-author-b', 'belong-sample-post-01', NULL,
+   json_build_object('id', 'belong-sample-post-comment-01', 'postId', 'belong-sample-post-01',
+     'authorId', 'belong-sample-author-b', 'authorName', 'Community member',
+     'content', 'Thank you for sharing this. A slow start sounds lovely.',
+     'timestamp', '2026-12-20T15:10:00.000Z')::text,
+   '2026-12-20T15:10:00.000Z'),
+  ('belong-sample-post-comment-02', 'belong-sample-author-d', 'belong-sample-post-02', NULL,
+   json_build_object('id', 'belong-sample-post-comment-02', 'postId', 'belong-sample-post-02',
+     'authorId', 'belong-sample-author-d', 'authorName', 'Group facilitator',
+     'content', 'Praying for rest for you. No pressure to reply.',
+     'timestamp', '2026-12-22T03:00:00.000Z')::text,
+   '2026-12-22T03:00:00.000Z'),
+  ('belong-sample-post-comment-03', 'belong-sample-author-c', 'belong-sample-post-02', 'belong-sample-post-comment-02',
+   json_build_object('id', 'belong-sample-post-comment-03', 'postId', 'belong-sample-post-02',
+     'authorId', 'belong-sample-author-c', 'authorName', 'Community member',
+     'content', 'Thank you. That means a lot.',
+     'timestamp', '2026-12-22T04:20:00.000Z')::text,
+   '2026-12-22T04:20:00.000Z')
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO belong_saved_posts (id, user_id, post_id, data, saved_at)
 SELECT
-  'belong-sample-saved-' || :'demo_user_id' || '-' || s.n,
-  :'demo_user_id',
+  'belong-sample-saved-' || 'demo-preprod-member' || '-' || s.n,
+  'demo-preprod-member',
   s.post_id,
   json_build_object(
     'id', s.post_id,
@@ -121,7 +173,6 @@ FROM (VALUES
    'Praying for everyone who finds the holidays loud and unpredictable. You are welcome here exactly as you are.',
    '2026-12-26 14:05:00.000Z', 'prayer', '2026-12-23 18:00:00.000Z')
 ) AS s(n, post_id, author_name, body, saved_at, space_key, posted_at)
-WHERE :'demo_user_id' <> ''
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;
