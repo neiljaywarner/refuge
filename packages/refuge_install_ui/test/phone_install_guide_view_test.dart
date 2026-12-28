@@ -56,7 +56,17 @@ void main() {
   testWidgets('info button reveals the Google email explanation', (tester) async {
     await _pumpGuide(tester);
 
-    await tester.tap(find.byKey(const ValueKey('phone_install_beta_info')));
+    expect(find.textContaining('share your email address with the developer'), findsOneWidget);
+    await tester.tap(find.text('Hide the details'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('share your email address with the developer'), findsNothing);
+    expect(find.textContaining('Allow from this source'), findsNothing);
+    expect(find.textContaining('If the warning says the app is harmful, stop'), findsNothing);
+
+    final infoButton = find.byKey(const ValueKey('phone_install_beta_info'));
+    await tester.ensureVisible(infoButton);
+    await tester.pumpAndSettle();
+    await tester.tap(infoButton);
     await tester.pumpAndSettle();
     expect(find.textContaining('share your email address with the developer'), findsOneWidget);
     expect(find.textContaining('Allow from this source'), findsWidgets);
