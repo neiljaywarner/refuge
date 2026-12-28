@@ -300,11 +300,7 @@ void main() {
           body: Column(
             children: [
               TextButton(onPressed: () {}, child: const Text('Forgot password?')),
-              firebaseSignInRecoveryFooter(
-                canUseAppWhileWaiting: true,
-                bema: true,
-                onForgotPassword: () {},
-              ),
+              firebaseSignInRecoveryFooter(canUseAppWhileWaiting: true, bema: true),
             ],
           ),
         ),

@@ -7,6 +7,7 @@ import 'package:refuge4serverpod/src/features/account_deletion/data/account_dele
 import 'package:refuge4serverpod/src/features/account_deletion/data/account_deletion_sinks.dart';
 import 'package:refuge4serverpod/src/features/account_deletion/domain/account_deletion_record.dart';
 import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
+import 'package:refuge4serverpod/src/core/presentation/flavor_environment_chip.dart';
 import 'package:refuge4serverpod/src/features/admin/data/admin_banning_repository.dart';
 import 'package:refuge4serverpod/src/features/auth/data/auth_repository.dart';
 import 'package:refuge4serverpod/src/features/auth/domain/auth_session.dart';
@@ -102,7 +103,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('auth_gate_sign_in_wall')), findsOneWidget);
-        expect(find.text('[DEV] Sign in to Belong on the Spectrum PREVIEW'), findsOneWidget);
+        expect(find.text('Sign in to Belong on the Spectrum'), findsOneWidget);
+        expect(find.byKey(const Key('flavor_environment_chip_DEV')), findsOneWidget);
         expect(find.byKey(const Key('sign_in_recovery_panel')), findsOneWidget);
         expect(find.text('Forgot your password?'), findsOneWidget);
         expect(
@@ -123,6 +125,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Sign in to Belong on the Spectrum'), findsOneWidget);
+        expect(find.byType(FlavorEnvironmentChip), findsNothing);
         expect(find.bySemanticsIdentifier('sign_in_title'), findsOneWidget);
         expect(
           tester.getSemantics(find.byKey(const Key('sign_in_title'))).label,

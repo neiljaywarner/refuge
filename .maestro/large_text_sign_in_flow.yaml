@@ -26,8 +26,8 @@ tags:
     timeout: 45000
 - assertVisible: ".*Sign in to Belong on the Spectrum.*"
 - scrollUntilVisible:
-    element: ".*Forgot your password.*"
+    element: ".*Forgotten password.*"
     direction: DOWN
     timeout: 15000
-- assertVisible: ".*Forgot your password.*"
+- assertVisible: ".*Forgotten password.*"
 - assertVisible: ".*Sign in to Belong on the Spectrum.*"
