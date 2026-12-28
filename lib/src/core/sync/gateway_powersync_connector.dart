@@ -159,6 +159,17 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     return row?['holder'] == holder ? holder : null;
   }
 
+  /// Extends [holder]'s lease. Returns false when another uploader took the lock.
+  static Future<bool> _renewUploadLock(PowerSyncDatabase database, String holder) async {
+    final expires = DateTime.now().millisecondsSinceEpoch + _uploadLockLease.inMilliseconds;
+    await database.execute(
+      'UPDATE sync_upload_lock SET expires_at = ? WHERE id = 1 AND holder = ?',
+      [expires, holder],
+    );
+    final row = await database.getOptional('SELECT holder FROM sync_upload_lock WHERE id = 1');
+    return row?['holder'] == holder;
+  }
+
   static Future<void> _releaseUploadLock(PowerSyncDatabase database, String holder) =>
       database.execute(
         'UPDATE sync_upload_lock SET holder = NULL, expires_at = 0 WHERE id = 1 AND holder = ?',
@@ -193,14 +204,18 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     try {
-      await _uploadTransactions(database);
+      await _uploadTransactions(database, holder);
     } finally {
       await _releaseUploadLock(database, holder);
     }
   }
 
-  Future<void> _uploadTransactions(PowerSyncDatabase database) async {
+  Future<void> _uploadTransactions(PowerSyncDatabase database, String holder) async {
     while (true) {
+      // Keep the lease alive across a long backlog, and stop if another tab took the lock.
+      if (!await _renewUploadLock(database, holder)) {
+        throw const GatewayAuthException(409, 'Another tab took over the upload lock');
+      }
       final tx = await database.getNextCrudTransaction();
       if (tx == null) break;
       final crud = [

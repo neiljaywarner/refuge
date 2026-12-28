@@ -47,6 +47,8 @@ class FeatureVotesPowerSyncHandle {
   String? _activeUid;
   Timer? _ownedQueueTimer;
   var _drainingOwnedQueue = false;
+  Future<void>? _activeDrain;
+  var _disposed = false;
   final _uploadFailures = StreamController<GatewayUploadFailure?>.broadcast();
 
   void _listen(Stream<String?> authUids) =>
@@ -60,11 +62,17 @@ class FeatureVotesPowerSyncHandle {
   Future<void> _drainOwnedQueue() async {
     final connector = _connector;
     if (connector == null || _activeUid == null || _drainingOwnedQueue) return;
+    if (_disposed) return;
     _drainingOwnedQueue = true;
+    final drain = _activeDrain = () async {
+      try {
+        await connector.uploadOwnedQueue(database);
+      } on Object {
+        // The sync worker or the next tick retries; failures are already surfaced.
+      }
+    }();
     try {
-      await connector.uploadOwnedQueue(database);
-    } on Object {
-      // The sync worker or the next tick retries; failures are already surfaced.
+      await drain;
     } finally {
       _drainingOwnedQueue = false;
     }
@@ -120,9 +128,15 @@ class FeatureVotesPowerSyncHandle {
 
   /// Cancels auth listeners and closes the local database and HTTP client.
   Future<void> dispose() async {
+    _disposed = true;
     _ownedQueueTimer?.cancel();
     await _authSubscription?.cancel();
     await _pending;
+    // A pending sign-in may have started the timer after the first cancellation.
+    _ownedQueueTimer?.cancel();
+    _ownedQueueTimer = null;
+    // Let an in-flight drain release the cross-tab upload lock before the database closes.
+    await _activeDrain;
     await database.disconnect();
     await database.close();
     _connector?.close();
