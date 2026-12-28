@@ -16,6 +16,7 @@ import 'package:refuge4serverpod/src/features/reflections/data/powersync_saved_p
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_providers.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_store.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/firestore_saved_posts_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/domain/saved_posts_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _gateway = 'https://gateway.example.test';
@@ -197,6 +198,27 @@ void main() {
       expect((provided as PowerSyncSavedPostsRepository).usesLocalSyncStore, isTrue);
     });
 
+    test('one bound database selects the same backend for the feed and providers', () {
+      SavedPostsRepository provided(AppFlavor flavor) {
+        final container = ProviderContainer(
+          overrides: [appFlavorProvider.overrideWithValue(flavor)],
+        );
+        addTearDown(container.dispose);
+        return container.read(savedPostsRepositoryProvider);
+      }
+
+      bindSavedPostsDatabase(database);
+      expect(provided(AppFlavor.dev), same(resolveSavedPostsRepository(environment: 'dev')));
+      expect(provided(AppFlavor.prod), isA<FirestoreSavedPostsRepository>());
+      expect(
+        resolveSavedPostsRepository(environment: 'prod'),
+        isA<FirestoreSavedPostsRepository>(),
+      );
+
+      bindSavedPostsDatabase(database, backendMode: BackendMode.firestore);
+      expect(provided(AppFlavor.dev), isA<FirestoreSavedPostsRepository>());
+    });
+
     test('feed bookmarks reach SQLite with no provider read first', () async {
       SharedPreferences.setMockInitialValues({});
       bindSavedPostsDatabase(database, backendMode: BackendMode.powersync);
@@ -316,15 +338,13 @@ void main() {
 
     test('uploadData posts queued belong_saved_posts ops to /batch and completes', () async {
       final tempDir = await Directory.systemTemp.createTemp('saved-posts-upload-');
+      addTearDown(() => tempDir.delete(recursive: true));
       final database = PowerSyncDatabase(
         schema: refugeSyncSchemaFor(savedPostsUploadsEnabled: true),
         path: '${tempDir.path}/saved_posts.db',
       );
+      addTearDown(database.close);
       await database.initialize();
-      addTearDown(() async {
-        await database.close();
-        await tempDir.delete(recursive: true);
-      });
 
       final repo = PowerSyncSavedPostsRepository.synced(database: database);
       await repo.save(
@@ -366,15 +386,13 @@ void main() {
 
     test('without server support a bookmark stays local and votes still upload', () async {
       final tempDir = await Directory.systemTemp.createTemp('saved-posts-local-only-');
+      addTearDown(() => tempDir.delete(recursive: true));
       final database = PowerSyncDatabase(
         schema: refugeSyncSchemaFor(),
         path: '${tempDir.path}/saved_posts.db',
       );
+      addTearDown(database.close);
       await database.initialize();
-      addTearDown(() async {
-        await database.close();
-        await tempDir.delete(recursive: true);
-      });
 
       final repo = PowerSyncSavedPostsRepository.synced(database: database);
       await repo.save(

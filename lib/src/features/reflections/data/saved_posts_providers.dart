@@ -45,15 +45,18 @@ SavedPostsRepository _powerSyncRepository(PowerSyncDatabase? database) {
   return _sharedSyncedSavedPosts!;
 }
 
+/// Production always uses Firestore, otherwise a bound database wins over the compile-time flag.
+BackendMode _selectedBackendMode({required bool isProduction}) => isProduction
+    ? .firestore
+    : _boundBackendMode ??
+          resolveSavedPostsBackendMode(define: kSavedPostsBackendDefine, isProduction: false);
+
 /// Saved-posts backend flag. Defaults to [BackendMode.firestore].
 ///
 /// Production is taken from the effective [appFlavorProvider], so
 /// `lib/main_prod.dart` stays on Firestore even without `FLAVOR=prod`.
 final savedPostsBackendModeProvider = Provider<BackendMode>(
-  (ref) => resolveSavedPostsBackendMode(
-    define: kSavedPostsBackendDefine,
-    isProduction: ref.watch(appFlavorProvider).isProduction,
-  ),
+  (ref) => _selectedBackendMode(isProduction: ref.watch(appFlavorProvider).isProduction),
 );
 
 /// Active [SavedPostsRepository]. Firestore unless PowerSync is selected.
@@ -74,11 +77,7 @@ SavedPostsRepository resolveSavedPostsRepository({
   SavedPostsRepository? override,
 }) {
   if (override != null) return override;
-  if (environment == 'prod') return FirestoreSavedPostsRepository();
-  final mode =
-      _boundBackendMode ??
-      resolveSavedPostsBackendMode(define: kSavedPostsBackendDefine, isProduction: false);
-  return switch (mode) {
+  return switch (_selectedBackendMode(isProduction: environment == 'prod')) {
     .firestore => FirestoreSavedPostsRepository(),
     .powersync => _powerSyncRepository(_boundDatabase),
   };
