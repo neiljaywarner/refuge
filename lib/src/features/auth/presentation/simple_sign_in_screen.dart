@@ -7,6 +7,7 @@ import '../../../core/presentation/flavor_environment_chip.dart';
 import '../../branding/domain/community_brand_config.dart';
 import '../../branding/presentation/brand_config_provider.dart';
 import 'bema_password_reset_dialog.dart';
+import 'preprod_demo_account_button.dart';
 import 'sign_in_recovery_panel.dart';
 import 'verify_email_copy.dart';
 
@@ -114,6 +115,7 @@ class SimpleSignInScreen extends ConsumerWidget {
                             ? () => showBemaPasswordResetDialog(context, canSendReset: false)
                             : null,
                       ),
+                      PreProdDemoAccountButton(flavor: flavor),
                     ],
                   ),
                 ),
@@ -141,9 +143,15 @@ class SimpleSignInScreen extends ConsumerWidget {
       ),
       footerBuilder: (context, action) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
-        child: firebaseSignInRecoveryFooter(
-          canUseAppWhileWaiting: !flavor.isProduction,
-          bema: brand.isBema,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            firebaseSignInRecoveryFooter(
+              canUseAppWhileWaiting: !flavor.isProduction,
+              bema: brand.isBema,
+            ),
+            PreProdDemoAccountButton(flavor: flavor),
+          ],
         ),
       ),
     );
