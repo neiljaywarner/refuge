@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:powersync/powersync.dart';
 
 import '../config/app_flavor.dart';
@@ -18,33 +20,74 @@ typedef PowerSyncDatabaseOpener = PowerSyncDatabase Function({
 });
 
 /// Live non-prod PowerSync runtime handle created during app startup.
+///
+/// Each signed-in member gets their own connector. A connector caches its sync
+/// JWT, so reusing one would upload the next member's votes as the previous member.
 class FeatureVotesPowerSyncHandle {
-  /// Creates a handle wrapping the opened [database], [connector], and optional
-  /// auth-state subscription.
-  FeatureVotesPowerSyncHandle({
+  FeatureVotesPowerSyncHandle._({
     required this.database,
-    required this.connector,
     required this.endpoints,
-    StreamSubscription<User?>? authSubscription,
-  }) : _authSubscription = authSubscription;
+    required this._getIdToken,
+    this._httpClient,
+  });
 
   /// Opened local PowerSync SQLite database.
   final PowerSyncDatabase database;
 
-  /// Gateway connector attached to [database].
-  final GatewayPowerSyncConnector connector;
-
   /// Resolved gateway and sync origins.
   final RefugeSyncEndpointConfig endpoints;
 
-  final StreamSubscription<User?>? _authSubscription;
+  final Future<String?> Function(String uid) _getIdToken;
+  final http.Client? _httpClient;
+  StreamSubscription<String?>? _authSubscription;
+  Future<void> _pending = Future.value();
+  GatewayPowerSyncConnector? _connector;
+
+  void _listen(Stream<String?> authUids) =>
+      _authSubscription = authUids.listen((uid) => _pending = _pending.then((_) => _switchTo(uid)));
+
+  /// Runs one auth change at a time so a slow disconnect cannot undo a later sign-in.
+  Future<void> _switchTo(String? uid) async {
+    try {
+      final owner = await _readOwner();
+      if (uid != null && owner != null && uid != owner) {
+        // Queued votes belong to the previous member and must not be sent as this one.
+        await database.disconnectAndClear();
+      } else {
+        await database.disconnect();
+      }
+      _connector?.close();
+      _connector = null;
+      if (uid == null) return;
+      await _writeOwner(uid);
+      final connector = _connector = GatewayPowerSyncConnector(
+        gatewayBaseUrl: endpoints.gatewayBaseUrl,
+        powerSyncUrl: endpoints.powerSyncUrl,
+        getIdToken: () => _getIdToken(uid),
+        httpClient: _httpClient,
+      );
+      await database.connect(connector: connector);
+    } catch (error, stack) {
+      AppLogger.warning('⚠️ [PowerSync] Auth change not applied: $error', error, stack);
+    }
+  }
+
+  /// Stored in the database so the check still works after an app restart.
+  Future<String?> _readOwner() async =>
+      (await database.getOptional('SELECT uid FROM $_ownerTable'))?['uid'] as String?;
+
+  Future<void> _writeOwner(String uid) => database.writeTransaction((tx) async {
+    await tx.execute('DELETE FROM $_ownerTable');
+    await tx.execute('INSERT INTO $_ownerTable (id, uid) VALUES (?, ?)', ['owner', uid]);
+  });
 
   /// Cancels auth listeners and closes the local database and HTTP client.
   Future<void> dispose() async {
     await _authSubscription?.cancel();
+    await _pending;
     await database.disconnect();
     await database.close();
-    connector.close();
+    _connector?.close();
   }
 }
 
@@ -81,84 +124,79 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
 /// Returns `null` when [flavor] is production, [backendMode] is Firestore,
 /// or no secure sync origin is available. Failures are logged and return `null`
 /// so startup degrades cleanly instead of blocking the app shell.
+///
+/// [authUids] emits the signed-in user ID, or `null` when signed out.
 Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   required AppFlavor flavor,
   required BackendMode backendMode,
   RefugeSyncEndpointConfig? endpointConfig,
-  Future<String?> Function()? getIdToken,
-  Stream<User?>? authStateChanges,
+  Future<String?> Function(String uid)? getIdToken,
+  Stream<String?>? authUids,
   PowerSyncDatabaseOpener? openDatabase,
-  String databasePath = 'belong_feature_votes.db',
+  String? databasePath,
+  http.Client? httpClient,
 }) async {
   if (flavor.isProduction || backendMode != .powersync) return null;
   final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
   if (endpoints == null) return null;
 
+  PowerSyncDatabase? database;
   try {
-    final opener = openDatabase ?? _defaultOpenDatabase;
-    final database = opener(schema: featureVotesSyncSchema, path: databasePath);
+    database = (openDatabase ?? _defaultOpenDatabase)(
+      schema: _bootstrapSchema,
+      path: databasePath ?? await _defaultDatabasePath(),
+    );
     await database.initialize();
 
-    final connector = GatewayPowerSyncConnector(
-      gatewayBaseUrl: endpoints.gatewayBaseUrl,
-      powerSyncUrl: endpoints.powerSyncUrl,
+    final handle = FeatureVotesPowerSyncHandle._(
+      database: database,
+      endpoints: endpoints,
       getIdToken: getIdToken ?? _defaultGetIdToken,
+      httpClient: httpClient,
     );
+    final uids = authUids ?? _defaultAuthUids();
+    if (uids != null) handle._listen(uids);
 
-    unawaited(_connectSafely(database, connector));
-
-    final authStream = authStateChanges ?? _defaultAuthStateChanges();
-    final subscription = authStream?.listen((user) {
-      if (user == null) {
-        unawaited(_disconnectSafely(database));
-      } else {
-        unawaited(_connectSafely(database, connector));
-      }
-    });
-
-    talker.info(
+    AppLogger.info(
       '⚡ [PowerSync] Feature Votes DB initialized '
       '(gateway=${endpoints.gatewayBaseUrl}, sync=${endpoints.powerSyncUrl})',
     );
-
-    return FeatureVotesPowerSyncHandle(
-      database: database,
-      connector: connector,
-      endpoints: endpoints,
-      authSubscription: subscription,
-    );
+    return handle;
   } catch (error, stack) {
-    talker.warning('⚠️ [PowerSync] Feature Votes bootstrap failed: $error', error, stack);
+    AppLogger.warning('⚠️ [PowerSync] Feature Votes bootstrap failed: $error', error, stack);
+    try {
+      await database?.close();
+    } catch (_) {
+      // The bootstrap failure is already logged.
+    }
     return null;
   }
 }
 
+const _databaseName = 'belong_feature_votes.db';
+const _ownerTable = 'sync_owner';
+
+/// The synced tables plus a device-only record of whose votes are queued.
+final _bootstrapSchema = Schema([
+  ...featureVotesSyncSchema.tables,
+  const Table.localOnly(_ownerTable, [Column.text('uid')]),
+]);
+
+/// Browsers store databases by name. Native apps need a writable directory.
+Future<String> _defaultDatabasePath() async =>
+    kIsWeb ? _databaseName : '${(await getApplicationSupportDirectory()).path}/$_databaseName';
+
 PowerSyncDatabase _defaultOpenDatabase({required Schema schema, required String path}) =>
     PowerSyncDatabase(schema: schema, path: path);
 
-Future<String?> _defaultGetIdToken() async {
-  if (Firebase.apps.isEmpty) return null;
-  return FirebaseAuth.instance.currentUser?.getIdToken();
+Future<String?> _defaultGetIdToken(String uid) async {
+  final user = FirebaseAuth.instance.currentUser;
+  return user != null && user.uid == uid ? user.getIdToken() : null;
 }
 
-Stream<User?>? _defaultAuthStateChanges() =>
-    Firebase.apps.isEmpty ? null : FirebaseAuth.instance.authStateChanges();
-
-Future<void> _connectSafely(PowerSyncDatabase database, GatewayPowerSyncConnector connector) async {
-  try {
-    await database.connect(connector: connector);
-  } catch (error, stack) {
-    talker.warning('⚠️ [PowerSync] Connect deferred: $error', error, stack);
-  }
-}
-
-Future<void> _disconnectSafely(PowerSyncDatabase database) async {
-  try {
-    await database.disconnect();
-  } catch (error, stack) {
-    talker.warning('⚠️ [PowerSync] Disconnect warning: $error', error, stack);
-  }
-}
+Stream<String?>? _defaultAuthUids() => Firebase.apps.isEmpty
+    ? null
+    : FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
 
 bool _isSecureOrigin(String value) {
   final uri = Uri.tryParse(value);

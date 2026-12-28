@@ -1,11 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:powersync/powersync.dart';
 import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
-import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart';
 import 'package:refuge4serverpod/src/core/sync/feature_votes_powersync_bootstrap.dart';
 import 'package:refuge4serverpod/src/core/sync/feature_votes_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
@@ -107,8 +109,8 @@ void main() {
           gatewayBaseUrl: 'https://belong-dev.refugesite.com',
           powerSyncUrl: 'https://belong-dev.refugesite.com',
         ),
-        getIdToken: () async => null,
-        authStateChanges: const Stream.empty(),
+        getIdToken: (_) async => null,
+        authUids: const Stream.empty(),
         databasePath: dbPath,
       );
 
@@ -136,5 +138,77 @@ void main() {
       expect(voted.votes, 1);
       expect(voted.voterIds, ['member-1']);
     });
+
+    for (final restart in [false, true]) {
+      test(
+        'a member switch ${restart ? 'after a restart ' : ''}uses the new token and drops the old queue',
+        () async {
+          final tempDir = Directory.systemTemp.createTempSync('belong_ps_switch_');
+          addTearDown(() => tempDir.deleteSync(recursive: true));
+          final authUids = StreamController<String?>.broadcast();
+          addTearDown(authUids.close);
+          final uploads = <({String? authorization, String body})>[];
+          var acceptUploads = false;
+
+          Future<FeatureVotesPowerSyncHandle> start() async =>
+              (await bootstrapFeatureVotesPowerSync(
+                flavor: .dev,
+                backendMode: .powersync,
+                endpointConfig: const RefugeSyncEndpointConfig(
+                  gatewayBaseUrl: 'https://gateway.example.test',
+                  powerSyncUrl: 'https://sync.invalid',
+                ),
+                getIdToken: (uid) async => 'id-$uid',
+                authUids: authUids.stream,
+                databasePath: '${tempDir.path}/switch.db',
+                httpClient: MockClient((request) async {
+                  if (request.url.path == '/api/auth/token') {
+                    final idToken = (jsonDecode(request.body) as Map)['firebaseIdToken'];
+                    return http.Response(jsonEncode({'token': 'jwt-$idToken'}), 200);
+                  }
+                  if (!acceptUploads) return http.Response('', 503);
+                  uploads.add((
+                    authorization: request.headers['authorization'],
+                    body: request.body,
+                  ));
+                  return http.Response('{}', 200);
+                }),
+              ))!;
+          var handle = await start();
+          addTearDown(() => handle.dispose());
+
+          Future<void> insertVote(String id) => handle.database.execute(
+            'INSERT INTO feature_votes (id, votes, voter_ids, updated_at) VALUES (?, ?, ?, ?)',
+            [id, 1, '[]', '2026-12-27T00:00:00.000Z'],
+          );
+          Future<void> until(FutureOr<bool> Function() done) async {
+            final deadline = DateTime.now().add(const Duration(seconds: 15));
+            while (!await done()) {
+              if (DateTime.now().isAfter(deadline)) fail('Timed out');
+              await Future<void>.delayed(const Duration(milliseconds: 25));
+            }
+          }
+
+          authUids.add('member-a');
+          await insertVote('vote-from-a');
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          authUids.add(null);
+          if (restart) {
+            await handle.dispose();
+            handle = await start();
+          }
+          authUids.add('member-b');
+          await until(() async => await handle.database.getNextCrudTransaction() == null);
+
+          acceptUploads = true;
+          await insertVote('vote-from-b');
+          await until(() => uploads.isNotEmpty);
+
+          expect(uploads.map((upload) => upload.authorization).toSet(), {'Bearer jwt-id-member-b'});
+          expect(uploads.any((upload) => upload.body.contains('vote-from-a')), isFalse);
+          expect(uploads.any((upload) => upload.body.contains('vote-from-b')), isTrue);
+        },
+      );
+    }
   });
 }
