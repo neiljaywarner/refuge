@@ -69,8 +69,10 @@ class SavedPostsStore {
 
   SavedPostsRepository get _repository =>
       savedPostsRepository ??
-      (_resolvedRepository ??= customFirestore != null
-          ? FirestoreSavedPostsRepository(customFirestore: customFirestore)
+      (customFirestore != null
+          ? (_resolvedRepository ??= FirestoreSavedPostsRepository(
+              customFirestore: customFirestore,
+            ))
           : resolveSavedPostsRepository(environment: environment));
 
   /// Points later local reads and writes at [accountId].

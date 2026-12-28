@@ -26,7 +26,10 @@ class const GatewayUploadRejectedException(final GatewayUploadFailure failure)
 /// Uploads queued local writes through the sync gateway.
 ///
 /// `fetchCredentials()` posts a Firebase ID token to `POST /api/auth/token`.
-/// `uploadData()` drains `ps_crud` and posts `feature_votes` ops to `POST /batch`.
+/// `uploadData()` drains `ps_crud` and posts `feature_votes` and `belong_saved_posts`
+/// ops to `POST /batch`. A conclusive reject is surfaced and
+/// completes the transaction so it cannot block later uploads. Bookmarks only
+/// reach this queue once `refugeSyncSchemaFor` marks the server as ready.
 class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   GatewayPowerSyncConnector({
     required this.gatewayBaseUrl,
@@ -64,6 +67,9 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
 
   /// Latest terminal refusal, or `null` after confirmed delivery or before any upload.
   GatewayUploadFailure? lastUploadFailure;
+
+  /// Local tables whose queued writes are posted to `POST /batch`.
+  static const _uploadTables = {'feature_votes', 'belong_saved_posts'};
 
   static const _conclusiveRejects = {400, 403, 409, 413, 422};
 
@@ -129,7 +135,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
       if (tx == null) break;
       final crud = [
         for (final entry in tx.crud)
-          if (entry.table == 'feature_votes')
+          if (_uploadTables.contains(entry.table))
             {'op': entry.op.toJson(), 'table': entry.table, 'id': entry.id, 'opData': entry.opData},
       ];
       if (crud.isEmpty) {
@@ -178,7 +184,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         try {
           onUploadRejected?.call(failure);
         } on Object {
-          // Completion already dropped the refused entry; still surface the refusal.
+          // Surface the refusal even if the notification sink throws.
         }
         throw GatewayUploadRejectedException(failure);
       }
