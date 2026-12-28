@@ -165,27 +165,29 @@ void showAboutRefugeDialog(
                   AboutBuildStamp(identity: identity, version: versionFuture),
                 const Gap(12),
                 // Dedicated High Contrast Mode Toggle (Issue #277)
-                Semantics(
-                  identifier: 'about_high_contrast_switch',
-                  toggled: currentMode == SensoryMode.contrast,
-                  label: 'High Contrast Mode',
-                  hint: 'Turns the stark black and yellow sensory comfort palette on or off',
-                  child: SwitchListTile(
-                    contentPadding: .zero,
-                    dense: true,
-                    title: const Text(
-                      'High Contrast Mode',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                MergeSemantics(
+                  child: Semantics(
+                    identifier: 'about_high_contrast_switch',
+                    toggled: currentMode == SensoryMode.contrast,
+                    label: 'High Contrast Mode',
+                    hint: 'Turns the stark black and yellow sensory comfort palette on or off',
+                    child: SwitchListTile(
+                      contentPadding: .zero,
+                      dense: true,
+                      title: const Text(
+                        'High Contrast Mode',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: const Text(
+                        'Stark black & yellow palette for maximum visual clarity',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                      value: currentMode == SensoryMode.contrast,
+                      onChanged: (val) {
+                        onSelectMode?.call(val ? SensoryMode.contrast : SensoryMode.sage);
+                        Navigator.pop(ctx);
+                      },
                     ),
-                    subtitle: const Text(
-                      'Stark black & yellow palette for maximum visual clarity',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                    value: currentMode == SensoryMode.contrast,
-                    onChanged: (val) {
-                      onSelectMode?.call(val ? SensoryMode.contrast : SensoryMode.sage);
-                      Navigator.pop(ctx);
-                    },
                   ),
                 ),
                 if (!brand.isBema) ...[
@@ -254,19 +256,21 @@ void showAboutRefugeDialog(
                     runSpacing: 4.0,
                     children: [
                       for (final scale in SensoryFontScale.values)
-                        Semantics(
-                          identifier: 'sensory_font_scale_${scale.name}',
-                          button: true,
-                          selected: currentFontScale == scale,
-                          label: '${scale.label} (${scale.percentage})',
-                          hint: 'Sets sensory font size to ${scale.percentage}',
-                          child: ChoiceChip(
-                            label: Text('${scale.label} (${scale.percentage})'),
+                        MergeSemantics(
+                          child: Semantics(
+                            identifier: 'sensory_font_scale_${scale.name}',
+                            button: true,
                             selected: currentFontScale == scale,
-                            onSelected: (_) {
-                              onSelectFontScale?.call(scale);
-                              Navigator.pop(ctx);
-                            },
+                            label: '${scale.label} (${scale.percentage})',
+                            hint: 'Sets sensory font size to ${scale.percentage}',
+                            child: ChoiceChip(
+                              label: Text('${scale.label} (${scale.percentage})'),
+                              selected: currentFontScale == scale,
+                              onSelected: (_) {
+                                onSelectFontScale?.call(scale);
+                                Navigator.pop(ctx);
+                              },
+                            ),
                           ),
                         ),
                     ],
@@ -348,13 +352,15 @@ void showAboutRefugeDialog(
                 icon: const Icon(Icons.receipt_long_rounded, size: 16),
                 label: const Text('Diagnostics & Logs', style: TextStyle(fontSize: 12)),
               ),
-            Semantics(
-              identifier: 'about_belong_close_button',
-              button: true,
-              hint: 'Closes the About dialog',
-              child: TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Close'),
+            MergeSemantics(
+              child: Semantics(
+                identifier: 'about_belong_close_button',
+                button: true,
+                hint: 'Closes the About dialog',
+                child: TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Close'),
+                ),
               ),
             ),
           ],
@@ -369,13 +375,15 @@ Widget _sensoryChoiceChip({
   required String label,
   required bool selected,
   required VoidCallback onSelected,
-}) => Semantics(
-  identifier: identifier,
-  button: true,
-  selected: selected,
-  label: label,
-  hint: 'Applies this sensory comfort theme',
-  child: ChoiceChip(label: Text(label), selected: selected, onSelected: (_) => onSelected()),
+}) => MergeSemantics(
+  child: Semantics(
+    identifier: identifier,
+    button: true,
+    selected: selected,
+    label: label,
+    hint: 'Applies this sensory comfort theme',
+    child: ChoiceChip(label: Text(label), selected: selected, onSelected: (_) => onSelected()),
+  ),
 );
 
 /// Belong copy when the dialog is opened outside a [ProviderScope] (widget tests).

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/about/presentation/about_refuge_dialog.dart';
@@ -154,6 +155,45 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(themeNotifier.fontScale, SensoryFontScale.clarity);
+    });
+
+    testWidgets('About identifiers own their tap and toggle actions', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        final themeNotifier = ThemeNotifier();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [postRepositoryProvider.overrideWithValue(repository)],
+            child: MaterialApp(
+              home: RefugeHomeScreen(repository: repository, themeNotifier: themeNotifier),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsIdentifier('about_belong_info_button'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .getSemantics(find.bySemanticsIdentifier('about_high_contrast_switch'))
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+        final sage = find.bySemanticsIdentifier('about_sensory_theme_sage');
+        await tester.ensureVisible(sage);
+        await tester.pumpAndSettle();
+        expect(tester.getSemantics(sage).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        expect(
+          tester
+              .getSemantics(find.bySemanticsIdentifier('about_belong_close_button'))
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+      } finally {
+        handle.dispose();
+      }
     });
   });
 }

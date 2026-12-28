@@ -559,15 +559,14 @@ class _DeleteOwnReflectionButton extends HookConsumerWidget {
 
     Future<void> delete() async {
       if (deleting.value) return;
-      final confirmed = await DeleteOwnReflectionDialog.show(context);
-      if (!confirmed || !context.mounted) return;
       deleting.value = true;
       final messenger = ScaffoldMessenger.maybeOf(context);
+      final injected = repository;
+      final PostRepository posts = injected ?? ref.read(postRepositoryProvider);
       try {
-        final injected = repository;
-        final PostRepository posts = injected ?? ref.read(postRepositoryProvider);
+        final confirmed = await DeleteOwnReflectionDialog.show(context);
+        if (!confirmed) return;
         await posts.deletePost(postId: post.id);
-        if (!context.mounted) return;
         onDeleted?.call();
       } catch (_) {
         if (messenger == null || !messenger.mounted) return;
@@ -582,26 +581,28 @@ class _DeleteOwnReflectionButton extends HookConsumerWidget {
       }
     }
 
-    return Semantics(
-      identifier: 'delete_own_reflection_button',
-      button: true,
-      enabled: !deleting.value,
-      label: 'Delete my reflection: ${post.content}',
-      hint: 'Asks before removing this reflection from the feed',
-      child: IconButton(
-        key: Key('delete_own_reflection_button_${post.id}'),
-        tooltip: 'Delete my reflection: ${post.content}',
-        style: IconButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: .zero,
+    return MergeSemantics(
+      child: Semantics(
+        identifier: 'delete_own_reflection_button',
+        button: true,
+        enabled: !deleting.value,
+        label: 'Delete my reflection: ${post.content}',
+        hint: 'Asks before removing this reflection from the feed',
+        child: IconButton(
+          key: Key('delete_own_reflection_button_${post.id}'),
+          tooltip: 'Delete my reflection: ${post.content}',
+          style: IconButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            tapTargetSize: MaterialTapTargetSize.padded,
+            padding: .zero,
+          ),
+          icon: Icon(
+            Icons.delete_outline_rounded,
+            size: 18,
+            color: isContrast ? Colors.yellow : Theme.of(context).colorScheme.error,
+          ),
+          onPressed: deleting.value ? null : delete,
         ),
-        icon: Icon(
-          Icons.delete_outline_rounded,
-          size: 18,
-          color: isContrast ? Colors.yellow : Theme.of(context).colorScheme.error,
-        ),
-        onPressed: deleting.value ? null : delete,
       ),
     );
   }

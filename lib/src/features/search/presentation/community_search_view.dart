@@ -62,6 +62,7 @@ class CommunitySearchView extends HookConsumerWidget {
       return communitySearchPostMatches(post: p, query: query);
     }).toList();
 
+    final searchContext = context;
     return Padding(
       padding: const .all(12),
       child: Column(
@@ -117,7 +118,9 @@ class CommunitySearchView extends HookConsumerWidget {
                             post: p,
                             isContrast: isContrast,
                             repository: repository,
-                            onDeleted: () => reloadTick.value++,
+                            onDeleted: () {
+                              if (searchContext.mounted) reloadTick.value++;
+                            },
                             onAddReaction: (reactionType) =>
                                 repository.addReaction(postId: p.id, reactionType: reactionType),
                           ),

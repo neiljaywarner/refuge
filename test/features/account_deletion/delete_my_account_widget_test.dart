@@ -101,6 +101,70 @@ void main() {
       expect(sink.records, isEmpty);
     });
 
+    testWidgets('delete-account action identifiers own their tap actions', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final handle = tester.ensureSemantics();
+      try {
+        ProfileStorageService.instance.clear();
+        final container = ProviderContainer(
+          overrides: [authBackendTargetProvider.overrideWithValue(BackendTarget.inMemory)],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(memberProfileProvider.notifier)
+            .signIn(
+              displayName: 'Fellow Member',
+              email: 'tester@example.com',
+              bio: 'Exploring Belong on the Spectrum',
+              icocChurchAffiliation: 'I am not a member of an ICOC church',
+            );
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: Scaffold(body: MemberProfileDialog())),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.bySemanticsIdentifier('delete_my_account_button'),
+          240,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .getSemantics(find.bySemanticsIdentifier('delete_my_account_button'))
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+
+        await tester.tap(find.byKey(const Key('delete_my_account_button')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .getSemantics(find.bySemanticsIdentifier('delete_my_account_cancel_button'))
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+        expect(
+          tester
+              .getSemantics(find.bySemanticsIdentifier('delete_my_account_submit_button'))
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
     testWidgets('confirm field keeps native text-field editing semantics', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;

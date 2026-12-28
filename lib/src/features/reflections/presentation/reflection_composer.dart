@@ -284,19 +284,21 @@ class ReflectionComposer extends HookWidget {
                 ),
               ),
             ),
-            Semantics(
-              identifier: 'composer_expand_button',
-              button: true,
-              label: 'Expand',
-              hint: 'Opens the full reflection composer',
-              child: IconButton(
-                key: const Key('composer_expand_button'),
-                tooltip: 'Expand',
-                icon: const Icon(Icons.open_in_full_rounded, size: 16),
-                visualDensity: VisualDensity.compact,
-                onPressed: () {
-                  isExpanded.value = true;
-                },
+            MergeSemantics(
+              child: Semantics(
+                identifier: 'composer_expand_button',
+                button: true,
+                label: 'Expand',
+                hint: 'Opens the full reflection composer',
+                child: IconButton(
+                  key: const Key('composer_expand_button'),
+                  tooltip: 'Expand',
+                  icon: const Icon(Icons.open_in_full_rounded, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    isExpanded.value = true;
+                  },
+                ),
               ),
             ),
           ],
@@ -347,19 +349,21 @@ class ReflectionComposer extends HookWidget {
                   ),
                 ),
                 if (!isModal)
-                  Semantics(
-                    identifier: 'composer_collapse_button',
-                    button: true,
-                    label: 'Collapse',
-                    hint: 'Closes the expanded reflection composer',
-                    child: IconButton(
-                      key: const Key('composer_collapse_button'),
-                      tooltip: 'Collapse',
-                      icon: const Icon(Icons.close_fullscreen_rounded, size: 16),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {
-                        isExpanded.value = false;
-                      },
+                  MergeSemantics(
+                    child: Semantics(
+                      identifier: 'composer_collapse_button',
+                      button: true,
+                      label: 'Collapse',
+                      hint: 'Closes the expanded reflection composer',
+                      child: IconButton(
+                        key: const Key('composer_collapse_button'),
+                        tooltip: 'Collapse',
+                        icon: const Icon(Icons.close_fullscreen_rounded, size: 16),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          isExpanded.value = false;
+                        },
+                      ),
                     ),
                   ),
               ],
@@ -630,30 +634,32 @@ class ReflectionComposer extends HookWidget {
                     icon: const Icon(Icons.unfold_less_rounded, size: 14),
                     label: const Text('Collapse', style: TextStyle(fontSize: 11)),
                   ),
-                Semantics(
-                  identifier: 'publish_reflection_button',
-                  button: true,
-                  label: isImagePost ? 'Publish Image Post' : 'Publish Reflection',
-                  hint: 'Shares this reflection with the fellowship',
-                  child: AsyncActionButton(
-                    key: const Key('publish_reflection_button'),
-                    variant: AsyncButtonVariant.elevated,
-                    busyLabel: 'Publishing',
-                    isBusy: isPublishing.value,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      foregroundColor: isContrast ? Colors.black : Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    ),
-                    onPressed: handlePublish,
-                    icon: Icon(
-                      isImagePost ? Icons.photo_library_outlined : Icons.send_rounded,
-                      size: 14,
-                    ),
-                    child: Text(
-                      isImagePost ? 'Publish Image Post' : 'Publish Reflection',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                MergeSemantics(
+                  child: Semantics(
+                    identifier: 'publish_reflection_button',
+                    button: true,
+                    label: isImagePost ? 'Publish Image Post' : 'Publish Reflection',
+                    hint: 'Shares this reflection with the fellowship',
+                    child: AsyncActionButton(
+                      key: const Key('publish_reflection_button'),
+                      variant: AsyncButtonVariant.elevated,
+                      busyLabel: 'Publishing',
+                      isBusy: isPublishing.value,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryColor,
+                        foregroundColor: isContrast ? Colors.black : Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      onPressed: handlePublish,
+                      icon: Icon(
+                        isImagePost ? Icons.photo_library_outlined : Icons.send_rounded,
+                        size: 14,
+                      ),
+                      child: Text(
+                        isImagePost ? 'Publish Image Post' : 'Publish Reflection',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                 ),

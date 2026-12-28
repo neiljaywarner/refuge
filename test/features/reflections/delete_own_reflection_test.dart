@@ -200,6 +200,53 @@ void main() {
     expect(await repository.getPosts(spaceKey: 'prayer'), isEmpty);
   });
 
+  testWidgets('a second delete tap before confirmation opens only one dialog', (tester) async {
+    final repository = LocalPostRepository(
+      initialPosts: [
+        Post(
+          id: 'own-guard',
+          authorName: 'Fellowship Member',
+          spaceKey: 'prayer',
+          toneTag: 'Gentle',
+          content: 'Guard this reflection.',
+          timestamp: DateTime.utc(2026, 1, 1),
+          reactions: const {},
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          postRepositoryProvider.overrideWithValue(repository),
+          memberProfileProvider.overrideWith(_GuestProfile.new),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: ReflectionCard(
+              post: (await repository.getPosts(spaceKey: 'prayer')).single,
+              isContrast: false,
+              onAddReaction: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final deleteButton = tester.widget<IconButton>(
+      find.byKey(const Key('delete_own_reflection_button_own-guard')),
+    );
+    deleteButton.onPressed!();
+    deleteButton.onPressed!();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete this reflection?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('delete_own_reflection_cancel_button')));
+    await tester.pumpAndSettle();
+    expect(await repository.getPosts(spaceKey: 'prayer'), isNotEmpty);
+  });
+
   test('local repository deletePost removes one reflection', () async {
     final repository = LocalPostRepository(
       initialPosts: [
@@ -444,7 +491,7 @@ void main() {
     expect(await outbox.ids(), {post.id});
   });
 
-  test('failed pending restore after cloud delete is not treated as complete', () async {
+  test('failed delete keeps a queued reflection when outbox restore is unavailable', () async {
     final fs = _MockFirestore();
     final collection = _MockCollection();
     final doc = _MockDoc();
@@ -476,33 +523,21 @@ void main() {
       pendingDeletes: pendingDeletes,
     );
 
-    await expectLater(
-      repository.deletePost(postId: post.id),
-      throwsA(
-        isA<StateError>().having(
-          (error) => error.message,
-          'message',
-          'Could not restore the pending reflection.',
-        ),
-      ),
-    );
+    await expectLater(repository.deletePost(postId: post.id), throwsA(isA<FirebaseException>()));
     expect(fallback.findPost(post.id), isNotNull);
     expect(fallback.findPost(post.id)?.publishStatus, PostPublishStatus.pending);
     expect(await pendingDeletes.ids(), isEmpty);
-    expect(await outbox.ids(), isEmpty);
+    expect(await outbox.ids(), {post.id});
 
-    outbox.failEnqueue = false;
-    final retryFs = FakeFirebaseFirestore();
     final retry = AppwritePostRepository(
       isDevMode: true,
-      customFirestore: retryFs,
-      fallback: fallback,
+      customFirestore: FakeFirebaseFirestore(),
+      fallback: LocalPostRepository(initialPosts: [fallback.findPost(post.id)!]),
       outbox: outbox,
       pendingDeletes: pendingDeletes,
     );
     final visible = await retry.getPosts(spaceKey: 'prayer');
     expect(visible.where((row) => row.id == post.id), isNotEmpty);
-    expect((await retryFs.collection('reflections_dev').doc(post.id).get()).exists, isTrue);
   });
 
   test('failed delete rollback stays in the originating account', () async {
@@ -812,7 +847,7 @@ void main() {
       ),
     );
     expect(fallback.findPost(post.id), isNull);
-    expect(await outbox.ids(), isEmpty);
+    expect(await outbox.ids(), {post.id});
     expect(await pendingDeletes.ids(), contains(post.id));
   });
 
@@ -1726,6 +1761,66 @@ void main() {
     expect(fallback.findPost(post.id), isNull);
     expect(mirror.posts.containsKey(post.id), isFalse);
     expect((await fs.collection('reflections_dev').doc(post.id).get()).exists, isFalse);
+  });
+
+  test('a late cloud write after an account switch still honors the originating delete', () async {
+    final fs = _MockFirestore();
+    final collection = _MockCollection();
+    final doc = _MockDoc();
+    final setStarted = Completer<void>();
+    final resumeSet = Completer<void>();
+    var cloudExists = false;
+    when(() => fs.collection('reflections_dev')).thenReturn(collection);
+    when(() => collection.doc('late-switch')).thenReturn(doc);
+    when(() => doc.set(any())).thenAnswer((_) async {
+      if (!setStarted.isCompleted) setStarted.complete();
+      await resumeSet.future;
+      cloudExists = true;
+    });
+    when(() => doc.delete()).thenAnswer((_) async {
+      cloudExists = false;
+    });
+    when(() => doc.get(any())).thenAnswer((_) async {
+      final snapshot = _MockDocSnapshot();
+      when(() => snapshot.exists).thenReturn(cloudExists);
+      return snapshot;
+    });
+
+    final post = Post(
+      id: 'late-switch',
+      authorName: 'Fellow Member',
+      authorId: 'uid-account-a',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Do not recreate this after the account switch.',
+      timestamp: DateTime.utc(2026, 2, 2),
+      reactions: const {},
+    );
+    final pendingDeletes = PendingDeleteStore(environment: 'dev', memory: {});
+    final repository = AppwritePostRepository(
+      isDevMode: true,
+      customFirestore: fs,
+      fallback: LocalPostRepository(isDevMode: false),
+      outbox: PendingPostOutbox(environment: 'dev', memory: {}),
+      pendingDeletes: pendingDeletes,
+    );
+    await repository.adoptAccount('uid-account-a');
+
+    final publishing = repository.createPost(post);
+    await setStarted.future;
+    await publishing;
+    await repository.deletePost(postId: post.id);
+    expect(cloudExists, isFalse);
+
+    await repository.adoptAccount('uid-account-b');
+    resumeSet.complete();
+    for (var i = 0; i < 40 && cloudExists; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+
+    expect(cloudExists, isFalse);
+    pendingDeletes.adoptAccount('uid-account-a');
+    expect(await pendingDeletes.ids(), contains(post.id));
   });
 
   test('account switch during publish does not recover the post into the next account', () async {

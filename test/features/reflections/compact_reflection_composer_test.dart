@@ -309,5 +309,40 @@ void main() {
     testWidgets('modal composer keeps native text-field editing semantics', (tester) async {
       await _expectNativeComposerField(tester, isModal: true);
     });
+
+    testWidgets('publish identifier owns the native tap action', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ReflectionComposer(
+                selectedSpace: 'general_chat',
+                primaryColor: Colors.teal,
+                isContrast: false,
+                onSubmit: ({
+                  required String content,
+                  required String toneTag,
+                  String? specialInterestTag,
+                  String? imageUrl,
+                }) async => PostPublishStatus.confirmed,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('composer_expand_button')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('reflection_composer_input')), 'Draft thought');
+        await tester.pumpAndSettle();
+
+        final publish = tester.getSemantics(
+          find.bySemanticsIdentifier('publish_reflection_button'),
+        );
+        expect(publish.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      } finally {
+        handle.dispose();
+      }
+    });
   });
 }

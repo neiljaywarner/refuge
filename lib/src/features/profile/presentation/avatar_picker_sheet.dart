@@ -180,16 +180,18 @@ class _AvatarPickerSheetState extends ConsumerState<AvatarPickerSheet> {
                       ),
                     ],
                   ),
-                  Semantics(
-                    identifier: 'avatar_picker_close_button',
-                    button: true,
-                    label: 'Close avatar picker',
-                    hint: 'Closes avatar choices without changing your photo',
-                    child: IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Close avatar picker',
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                      onPressed: () => Navigator.of(context).pop(),
+                  MergeSemantics(
+                    child: Semantics(
+                      identifier: 'avatar_picker_close_button',
+                      button: true,
+                      label: 'Close avatar picker',
+                      hint: 'Closes avatar choices without changing your photo',
+                      child: IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Close avatar picker',
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
                     ),
                   ),
                 ],

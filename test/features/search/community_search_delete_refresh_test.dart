@@ -99,6 +99,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Delete this search result once.'), findsNothing);
   });
+
+  testWidgets('search drops a deleted reflection after the card unmounts', (tester) async {
+    final post = Post(
+      id: 'search-unmount',
+      authorName: 'Fellowship Member',
+      spaceKey: 'prayer',
+      toneTag: 'Gentle',
+      content: 'Delete this search result after unmount.',
+      timestamp: DateTime.utc(2026, 1, 28),
+      reactions: const {},
+    );
+    final repository = _GatedDeleteRepository(initialPosts: [post]);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          memberProfileProvider.overrideWith(_GuestProfile.new),
+          communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.belong()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: CommunitySearchView(repository: repository, isContrast: false)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('delete_own_reflection_button_search-unmount')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete_own_reflection_confirm_button')));
+    await tester.pump();
+    await repository.started.future;
+
+    await tester.enterText(find.byKey(const Key('community_search_text_field')), 'no-such-match');
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this search result after unmount.'), findsNothing);
+
+    repository.release();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.clear_rounded));
+    await tester.pumpAndSettle();
+
+    expect(repository.findPost(post.id), isNull);
+    expect(find.text('Delete this search result after unmount.'), findsNothing);
+  });
 }
 
 class _GatedDeleteRepository extends LocalPostRepository {

@@ -84,28 +84,32 @@ class DeleteMyAccountDialog extends HookConsumerWidget {
           ],
         ),
         actions: [
-          Semantics(
-            identifier: 'delete_my_account_cancel_button',
-            button: true,
-            hint: 'Cancels account deletion and returns to your profile',
-            child: TextButton(
-              key: const Key('delete_my_account_cancel_button'),
-              onPressed: submitting.value ? null : () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+          MergeSemantics(
+            child: Semantics(
+              identifier: 'delete_my_account_cancel_button',
+              button: true,
+              hint: 'Cancels account deletion and returns to your profile',
+              child: TextButton(
+                key: const Key('delete_my_account_cancel_button'),
+                onPressed: submitting.value ? null : () => Navigator.of(context).pop(),
+                child: const Text('Cancel'),
+              ),
             ),
           ),
-          Semantics(
-            identifier: 'delete_my_account_submit_button',
-            button: true,
-            hint: 'Deletes the account only after DELETE is typed',
-            child: FilledButton(
-              key: const Key('delete_my_account_submit_button'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
+          MergeSemantics(
+            child: Semantics(
+              identifier: 'delete_my_account_submit_button',
+              button: true,
+              hint: 'Deletes the account only after DELETE is typed',
+              child: FilledButton(
+                key: const Key('delete_my_account_submit_button'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: Theme.of(context).colorScheme.onError,
+                ),
+                onPressed: submitting.value ? null : submit,
+                child: const Text('Delete account'),
               ),
-              onPressed: submitting.value ? null : submit,
-              child: const Text('Delete account'),
             ),
           ),
         ],

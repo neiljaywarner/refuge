@@ -12,7 +12,7 @@ tags:
     stopApp: true
 
 - extendedWaitUntil:
-    visible: ".*(Sign in to Belong on the Spectrum|Save & Enter Belong|This space|Vote & Feedback|Notifications tab).*"
+    visible: ".*(Sign in to Belong on the Spectrum|Save & Enter Belong|This space|Vote & Feedback|Notifications tab|Open navigation menu|Not now).*"
     timeout: 60000
 
 - runFlow:
@@ -31,12 +31,27 @@ tags:
     id: "profile_display_name_field"
 - assertVisible:
     id: "profile_bio_field"
-- assertVisible:
-    id: "profile_save_button"
-- assertVisible:
-    id: "profile_cancel_button"
+- scrollUntilVisible:
+    element:
+      id: "edit_avatar_button"
+    direction: DOWN
+    timeout: 10000
 - assertVisible:
     id: "edit_avatar_button"
+- scrollUntilVisible:
+    element:
+      id: "profile_save_button"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "profile_save_button"
+- scrollUntilVisible:
+    element:
+      id: "profile_cancel_button"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "profile_cancel_button"
 
 - tapOn:
     id: "edit_avatar_button"
@@ -56,6 +71,12 @@ tags:
     timeout: 10000
 
 # Do not save. Cancel keeps display name, bio, and avatar unchanged.
+# Large text moves Cancel to the end of the profile scroll.
+- scrollUntilVisible:
+    element:
+      id: "profile_cancel_button"
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     id: "profile_cancel_button"
 - runFlow:

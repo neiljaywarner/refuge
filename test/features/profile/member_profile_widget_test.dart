@@ -255,6 +255,40 @@ void main() {
       },
     );
 
+    testWidgets('profile action identifiers own their tap actions', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final handle = tester.ensureSemantics();
+      try {
+        final container = ProviderContainer(
+          overrides: [authBackendTargetProvider.overrideWithValue(BackendTarget.inMemory)],
+        );
+        addTearDown(container.dispose);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: Scaffold(body: MemberProfileDialog())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final identifier in [
+          'edit_avatar_button',
+          'profile_save_button',
+          'profile_cancel_button',
+        ]) {
+          final node = tester.getSemantics(find.bySemanticsIdentifier(identifier));
+          expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        }
+      } finally {
+        handle.dispose();
+      }
+    });
+
     testWidgets('profile fields keep native text-field editing semantics', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;

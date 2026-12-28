@@ -992,40 +992,44 @@ class RefugeHomeScreen extends HookConsumerWidget {
             ),
           ),
           if (!brand.isBema)
-            Semantics(
-              identifier: 'sensory_theme_toggle_button',
-              button: true,
-              label: 'Sensory Themes',
-              hint: 'Opens Clean, Sage, Dark, and Contrast palettes',
-              child: PopupMenuButton<SensoryMode>(
-                tooltip: 'Sensory Themes',
-                icon: const Icon(Icons.brightness_6_rounded, size: 20),
-                onSelected: setSensoryMode,
-                itemBuilder: (context) => [
-                  _sensoryThemeMenuItem(mode: SensoryMode.clean, emoji: '☀️', label: 'Clean'),
-                  _sensoryThemeMenuItem(mode: SensoryMode.sage, emoji: '🌿', label: 'Sage'),
-                  _sensoryThemeMenuItem(mode: SensoryMode.charcoal, emoji: '🌙', label: 'Dark'),
-                  _sensoryThemeMenuItem(
-                    mode: SensoryMode.contrast,
-                    emoji: '👁️',
-                    label: 'Contrast',
-                  ),
-                ],
+            MergeSemantics(
+              child: Semantics(
+                identifier: 'sensory_theme_toggle_button',
+                button: true,
+                label: 'Sensory Themes',
+                hint: 'Opens Clean, Sage, Dark, and Contrast palettes',
+                child: PopupMenuButton<SensoryMode>(
+                  tooltip: 'Sensory Themes',
+                  icon: const Icon(Icons.brightness_6_rounded, size: 20),
+                  onSelected: setSensoryMode,
+                  itemBuilder: (context) => [
+                    _sensoryThemeMenuItem(mode: SensoryMode.clean, emoji: '☀️', label: 'Clean'),
+                    _sensoryThemeMenuItem(mode: SensoryMode.sage, emoji: '🌿', label: 'Sage'),
+                    _sensoryThemeMenuItem(mode: SensoryMode.charcoal, emoji: '🌙', label: 'Dark'),
+                    _sensoryThemeMenuItem(
+                      mode: SensoryMode.contrast,
+                      emoji: '👁️',
+                      label: 'Contrast',
+                    ),
+                  ],
+                ),
               ),
             ),
           // About moves into the home menu at large text. The icon plus the
           // menu button overflow a phone-width bar by a pixel or two.
           if (!largeFont)
-            Semantics(
-              identifier: 'about_belong_info_button',
-              button: true,
-              label: aboutActionLabel(brand),
-              hint: 'Opens About Belong and sensory comfort settings',
-              child: IconButton(
-                tooltip: kIsWeb ? '' : aboutActionLabel(brand),
-                icon: const Icon(Icons.info_outline_rounded, size: 18),
-                visualDensity: VisualDensity.compact,
-                onPressed: openAbout,
+            MergeSemantics(
+              child: Semantics(
+                identifier: 'about_belong_info_button',
+                button: true,
+                label: aboutActionLabel(brand),
+                hint: 'Opens About Belong and sensory comfort settings',
+                child: IconButton(
+                  tooltip: kIsWeb ? '' : aboutActionLabel(brand),
+                  icon: const Icon(Icons.info_outline_rounded, size: 18),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: openAbout,
+                ),
               ),
             ),
           Padding(

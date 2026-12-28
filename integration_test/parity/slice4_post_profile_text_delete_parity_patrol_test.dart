@@ -16,13 +16,10 @@ void main() {
   patrolTest('parity: publish a reflection and delete own post cleanup', ($) async {
     await pumpDevReadOnlyHome($);
 
-    expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('reflection_composer'), findsOneWidget);
-
+    await _expectHomeChrome($);
     await _deleteParityReflectionIfPresent($);
 
-    await $(find.bySemanticsIdentifier('reflection_composer')).tap();
-    await $.pumpAndSettle();
+    await _openComposer($);
     await $.tester.enterText(find.byKey(const Key('reflection_composer_input')), _parityReflection);
     await $.pumpAndSettle();
     // On a Pixel the IME covers Publish. Dismiss it, then scroll the button
@@ -34,6 +31,7 @@ void main() {
     await $.pumpAndSettle();
 
     expect($(_parityReflection), findsWidgets);
+    await _revealParityDeleteButton($);
     expect(_parityDeleteButton(), findsOneWidget);
 
     await $(_parityDeleteButton()).tap();
@@ -48,7 +46,7 @@ void main() {
     await $(find.bySemanticsIdentifier('delete_own_reflection_confirm_button')).tap();
     await $.pumpAndSettle();
     expect($(_parityReflection), findsNothing);
-    expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
+    await _expectHomeChrome($);
   });
 
   patrolTest('parity: profile edit fields and avatar picker cancel', ($) async {
@@ -65,10 +63,11 @@ void main() {
     expect(find.bySemanticsIdentifier('member_profile_dialog'), findsOneWidget);
     expect(find.bySemanticsIdentifier('profile_display_name_field'), findsOneWidget);
     expect(find.bySemanticsIdentifier('profile_bio_field'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('profile_save_button'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('profile_cancel_button'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('edit_avatar_button'), findsOneWidget);
+    await _revealProfileControl($, 'edit_avatar_button');
+    await _revealProfileControl($, 'profile_save_button');
+    await _revealProfileControl($, 'profile_cancel_button');
 
+    await _revealProfileControl($, 'edit_avatar_button');
     await $(find.bySemanticsIdentifier('edit_avatar_button')).tap();
     await $.pumpAndSettle();
     expect(find.bySemanticsIdentifier('avatar_picker_sheet'), findsOneWidget);
@@ -80,18 +79,16 @@ void main() {
     expect(find.bySemanticsIdentifier('avatar_picker_sheet'), findsNothing);
     expect(find.bySemanticsIdentifier('member_profile_dialog'), findsOneWidget);
 
+    await _revealProfileControl($, 'profile_cancel_button');
     await $(find.bySemanticsIdentifier('profile_cancel_button')).tap();
     await $.pumpAndSettle();
-    expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
-    expect($('Vote & Feedback'), findsOneWidget);
+    await _expectHomeChrome($);
   });
 
   patrolTest('parity: large text and sensory comfort restore defaults', ($) async {
     await pumpDevReadOnlyHome($);
 
-    expect(find.bySemanticsIdentifier('about_belong_info_button'), findsOneWidget);
-    await $(find.bySemanticsIdentifier('about_belong_info_button')).tap();
-    await $.pumpAndSettle();
+    await _openAbout($);
     expect(find.bySemanticsIdentifier('about_belong_dialog'), findsOneWidget);
     expect(find.bySemanticsIdentifier('about_high_contrast_switch'), findsOneWidget);
 
@@ -121,15 +118,7 @@ void main() {
     await $(find.bySemanticsIdentifier('about_sensory_theme_sage')).tap();
     await $.pumpAndSettle();
 
-    if (find.bySemanticsIdentifier('large_font_open_drawer_button').evaluate().isNotEmpty) {
-      await $(find.bySemanticsIdentifier('large_font_open_drawer_button')).tap();
-      await $.pumpAndSettle();
-      await $(find.bySemanticsIdentifier('banner_learn_more_button')).tap();
-      await $.pumpAndSettle();
-    } else {
-      await $(find.bySemanticsIdentifier('about_belong_info_button')).tap();
-      await $.pumpAndSettle();
-    }
+    await _openAbout($);
     await $.tester.ensureVisible(find.bySemanticsIdentifier('sensory_font_scale_standard'));
     await $.pumpAndSettle();
     await $(find.bySemanticsIdentifier('sensory_font_scale_standard')).tap();
@@ -137,15 +126,7 @@ void main() {
 
     // Standard keeps the operating-system text scale. When the large-font
     // layout remains, feed_tab lives only in the closed drawer.
-    if (find.bySemanticsIdentifier('large_font_open_drawer_button').evaluate().isNotEmpty) {
-      await $(find.bySemanticsIdentifier('large_font_open_drawer_button')).tap();
-      await $.pumpAndSettle();
-      expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
-    } else {
-      expect(find.bySemanticsIdentifier('about_belong_info_button'), findsOneWidget);
-      expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
-      expect($('Vote & Feedback'), findsOneWidget);
-    }
+    await _expectHomeChrome($);
   });
 
   patrolTest('parity: delete account confirmation cancel and return', ($) async {
@@ -177,10 +158,10 @@ void main() {
     expect(find.bySemanticsIdentifier('delete_my_account_dialog'), findsNothing);
     expect(find.bySemanticsIdentifier('member_profile_dialog'), findsOneWidget);
 
+    await _revealProfileControl($, 'profile_cancel_button');
     await $(find.bySemanticsIdentifier('profile_cancel_button')).tap();
     await $.pumpAndSettle();
-    expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
-    expect($('Vote & Feedback'), findsOneWidget);
+    await _expectHomeChrome($);
   });
 }
 
@@ -199,17 +180,71 @@ class _SignedInParityProfile extends MemberProfileNotifier {
 
 Finder _parityDeleteButton() => find.bySemanticsLabel('Delete my reflection: $_parityReflection');
 
+bool _largeFontHome() =>
+    find.bySemanticsIdentifier('large_font_open_drawer_button').evaluate().isNotEmpty;
+
 Future<void> _dismissIme(PatrolIntegrationTester $) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
   await $.pump();
 }
 
-Future<void> _deleteParityReflectionIfPresent(PatrolIntegrationTester $) async {
-  if ($(_parityReflection).evaluate().isEmpty) return;
-  if (_parityDeleteButton().evaluate().isEmpty) {
+Future<void> _expectHomeChrome(PatrolIntegrationTester $) async {
+  if (_largeFontHome()) {
+    await $(find.bySemanticsIdentifier('large_font_open_drawer_button')).tap();
+    await $.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
+    await $(find.bySemanticsIdentifier('feed_tab')).tap();
+    await $.pumpAndSettle();
     return;
   }
+  expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
+  expect($('Vote & Feedback'), findsOneWidget);
+}
+
+Future<void> _openComposer(PatrolIntegrationTester $) async {
+  if (find.bySemanticsIdentifier('large_font_share_thought_button').evaluate().isNotEmpty) {
+    await $(find.bySemanticsIdentifier('large_font_share_thought_button')).tap();
+  } else {
+    expect(find.bySemanticsIdentifier('reflection_composer'), findsOneWidget);
+    await $(find.bySemanticsIdentifier('reflection_composer')).tap();
+  }
+  await $.pumpAndSettle();
+}
+
+Future<void> _openAbout(PatrolIntegrationTester $) async {
+  if (_largeFontHome()) {
+    await $(find.bySemanticsIdentifier('large_font_open_drawer_button')).tap();
+    await $.pumpAndSettle();
+    await $(find.bySemanticsIdentifier('banner_learn_more_button')).tap();
+    await $.pumpAndSettle();
+    return;
+  }
+  expect(find.bySemanticsIdentifier('about_belong_info_button'), findsOneWidget);
+  await $(find.bySemanticsIdentifier('about_belong_info_button')).tap();
+  await $.pumpAndSettle();
+}
+
+Future<void> _revealProfileControl(PatrolIntegrationTester $, String identifier) async {
+  await $.tester.scrollUntilVisible(
+    find.bySemanticsIdentifier(identifier),
+    240,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await $.pumpAndSettle();
+  expect(find.bySemanticsIdentifier(identifier), findsOneWidget);
+}
+
+Future<void> _revealParityDeleteButton(PatrolIntegrationTester $) async {
+  for (var i = 0; i < 8 && _parityDeleteButton().evaluate().isEmpty; i++) {
+    await $.tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await $.pumpAndSettle();
+  }
+}
+
+Future<void> _deleteParityReflectionIfPresent(PatrolIntegrationTester $) async {
+  await _revealParityDeleteButton($);
+  if (_parityDeleteButton().evaluate().isEmpty) return;
   await $(_parityDeleteButton()).tap();
   await $.pumpAndSettle();
   await $(find.bySemanticsIdentifier('delete_own_reflection_confirm_button')).tap();

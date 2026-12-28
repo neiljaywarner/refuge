@@ -29,48 +29,50 @@ class BelongEditableAvatar extends ConsumerWidget {
 
     return Tooltip(
       message: 'Change profile avatar',
-      child: Semantics(
-        identifier: 'edit_avatar_button',
-        button: true,
-        label: 'Change profile avatar',
-        hint: 'Opens camera and photo choices for your avatar',
-        child: InkWell(
-          key: const Key('edit_avatar_button'),
-          borderRadius: .circular(999),
-          onTap: () => AvatarPickerSheet.show(context),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              CircleAvatar(
-                radius: radius,
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                backgroundImage: hasPhoto ? NetworkImage(profile.avatarUrl!) : null,
-                onBackgroundImageError: hasPhoto ? (_, _) {} : null,
-                child: !hasPhoto
-                    ? Text(
-                        profile.initials,
-                        style: TextStyle(
-                          fontSize: radius * 0.65,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onPrimaryContainer,
-                        ),
-                      )
-                    : null,
-              ),
-              Positioned(
-                bottom: -2,
-                right: -2,
-                child: Container(
-                  padding: const .all(3.5),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Theme.of(context).cardColor, width: 1.5),
-                  ),
-                  child: Icon(Icons.camera_alt, size: radius * 0.45, color: Colors.white),
+      child: MergeSemantics(
+        child: Semantics(
+          identifier: 'edit_avatar_button',
+          button: true,
+          label: 'Change profile avatar',
+          hint: 'Opens camera and photo choices for your avatar',
+          child: InkWell(
+            key: const Key('edit_avatar_button'),
+            borderRadius: .circular(999),
+            onTap: () => AvatarPickerSheet.show(context),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CircleAvatar(
+                  radius: radius,
+                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                  backgroundImage: hasPhoto ? NetworkImage(profile.avatarUrl!) : null,
+                  onBackgroundImageError: hasPhoto ? (_, _) {} : null,
+                  child: !hasPhoto
+                      ? Text(
+                          profile.initials,
+                          style: TextStyle(
+                            fontSize: radius * 0.65,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.onPrimaryContainer,
+                          ),
+                        )
+                      : null,
                 ),
-              ),
-            ],
+                Positioned(
+                  bottom: -2,
+                  right: -2,
+                  child: Container(
+                    padding: const .all(3.5),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Theme.of(context).cardColor, width: 1.5),
+                    ),
+                    child: Icon(Icons.camera_alt, size: radius * 0.45, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -191,34 +193,38 @@ class MemberProfileDialog extends HookConsumerWidget {
             child: const Text('Sign Out'),
           )
         : null;
-    final cancelButton = Semantics(
-      identifier: 'profile_cancel_button',
-      button: true,
-      label: 'Cancel',
-      hint: 'Closes the profile without saving changes',
-      child: TextButton(
-        key: const Key('profile_cancel_button'),
-        style: TextButton.styleFrom(
-          visualDensity: largeText ? VisualDensity.standard : VisualDensity.compact,
-          minimumSize: largeText ? const Size(48, 48) : null,
+    final cancelButton = MergeSemantics(
+      child: Semantics(
+        identifier: 'profile_cancel_button',
+        button: true,
+        label: 'Cancel',
+        hint: 'Closes the profile without saving changes',
+        child: TextButton(
+          key: const Key('profile_cancel_button'),
+          style: TextButton.styleFrom(
+            visualDensity: largeText ? VisualDensity.standard : VisualDensity.compact,
+            minimumSize: largeText ? const Size(48, 48) : null,
+          ),
+          onPressed: cancel,
+          child: const Text('Cancel'),
         ),
-        onPressed: cancel,
-        child: const Text('Cancel'),
       ),
     );
-    final saveButton = Semantics(
-      identifier: 'profile_save_button',
-      button: true,
-      label: profile.isSignedIn ? 'Save Profile' : 'Save & Sign In',
-      hint: 'Saves display name, bio, and fellowship details',
-      child: FilledButton(
-        key: const Key('profile_save_sign_in_button'),
-        style: FilledButton.styleFrom(
-          visualDensity: largeText ? VisualDensity.standard : VisualDensity.compact,
-          minimumSize: largeText ? const Size(48, 48) : null,
+    final saveButton = MergeSemantics(
+      child: Semantics(
+        identifier: 'profile_save_button',
+        button: true,
+        label: profile.isSignedIn ? 'Save Profile' : 'Save & Sign In',
+        hint: 'Saves display name, bio, and fellowship details',
+        child: FilledButton(
+          key: const Key('profile_save_sign_in_button'),
+          style: FilledButton.styleFrom(
+            visualDensity: largeText ? VisualDensity.standard : VisualDensity.compact,
+            minimumSize: largeText ? const Size(48, 48) : null,
+          ),
+          onPressed: saveProfile,
+          child: Text(profile.isSignedIn ? 'Save Profile' : 'Save & Sign In'),
         ),
-        onPressed: saveProfile,
-        child: Text(profile.isSignedIn ? 'Save Profile' : 'Save & Sign In'),
       ),
     );
     Widget stretch(Widget child) => Row(children: [Expanded(child: child)]);
@@ -556,21 +562,23 @@ class MemberProfileDialog extends HookConsumerWidget {
                             colorScheme: Theme.of(context).colorScheme
                                 .copyWith(onError: Theme.of(context).colorScheme.error),
                           ),
-                          child: Semantics(
-                            identifier: 'delete_my_account_button',
-                            button: true,
-                            label: 'Delete account',
-                            hint: 'Opens account deletion. You can cancel before anything is deleted.',
-                            child: DeleteAccountButton(
-                              key: const Key('delete_my_account_button'),
-                              auth: liveAuth,
-                              variant: ButtonVariant.text,
-                              showDeleteConfirmationDialog: true,
-                              onSignInRequired: () => showReauthenticateDialog(
-                                context: context,
-                                providers: [EmailAuthProvider()],
+                          child: MergeSemantics(
+                            child: Semantics(
+                              identifier: 'delete_my_account_button',
+                              button: true,
+                              label: 'Delete account',
+                              hint: 'Opens account deletion. You can cancel before anything is deleted.',
+                              child: DeleteAccountButton(
+                                key: const Key('delete_my_account_button'),
                                 auth: liveAuth,
-                                onSignedIn: () => Navigator.of(context).pop(true),
+                                variant: ButtonVariant.text,
+                                showDeleteConfirmationDialog: true,
+                                onSignInRequired: () => showReauthenticateDialog(
+                                  context: context,
+                                  providers: [EmailAuthProvider()],
+                                  auth: liveAuth,
+                                  onSignedIn: () => Navigator.of(context).pop(true),
+                                ),
                               ),
                             ),
                           ),
@@ -580,20 +588,23 @@ class MemberProfileDialog extends HookConsumerWidget {
                   else
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Semantics(
-                        identifier: 'delete_my_account_button',
-                        button: true,
-                        label: 'Delete account',
-                        hint: 'Opens account deletion. You can cancel before anything is deleted.',
-                        child: TextButton.icon(
-                          key: const Key('delete_my_account_button'),
-                          onPressed: () => DeleteMyAccountDialog.show(context),
-                          style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(context).colorScheme.error,
-                            padding: const .symmetric(horizontal: 8, vertical: 4),
+                      child: MergeSemantics(
+                        child: Semantics(
+                          identifier: 'delete_my_account_button',
+                          button: true,
+                          label: 'Delete account',
+                          hint:
+                              'Opens account deletion. You can cancel before anything is deleted.',
+                          child: TextButton.icon(
+                            key: const Key('delete_my_account_button'),
+                            onPressed: () => DeleteMyAccountDialog.show(context),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Theme.of(context).colorScheme.error,
+                              padding: const .symmetric(horizontal: 8, vertical: 4),
+                            ),
+                            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                            label: const Text('Delete account'),
                           ),
-                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                          label: const Text('Delete account'),
                         ),
                       ),
                     ),

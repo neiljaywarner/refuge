@@ -12,7 +12,7 @@ tags:
     stopApp: true
 
 - extendedWaitUntil:
-    visible: ".*(Sign in to Belong on the Spectrum|Save & Enter Belong|This space|Vote & Feedback|Notifications tab).*"
+    visible: ".*(Sign in to Belong on the Spectrum|Save & Enter Belong|This space|Vote & Feedback|Notifications tab|Open navigation menu|Not now).*"
     timeout: 60000
 
 - runFlow:
@@ -40,9 +40,20 @@ tags:
 
 # Remove a leftover parity reflection from an interrupted rerun.
 # Bind the tap to this account's unique delete label so another own post is kept.
+# The feed builds cards lazily, so search below the first viewport before
+# treating a missing delete control as a clean feed.
 - repeat:
     times: 5
     commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: "delete_own_reflection_button"
+              text: "Delete my reflection: Parity slice four quiet thought"
+          commands:
+            - swipe:
+                direction: UP
+                duration: 400
       - runFlow:
           when:
             visible:
@@ -62,11 +73,23 @@ tags:
                 notVisible:
                   id: "delete_own_reflection_dialog"
                 timeout: 15000
-- extendedWaitUntil:
-    notVisible:
-      id: "delete_own_reflection_button"
-      text: "Delete my reflection: Parity slice four quiet thought"
-    timeout: 15000
+- repeat:
+    times: 5
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: "delete_own_reflection_button"
+              text: "Delete my reflection: Parity slice four quiet thought"
+          commands:
+            - swipe:
+                direction: UP
+                duration: 400
+- assertNotVisible:
+    id: "delete_own_reflection_button"
+    text: "Delete my reflection: Parity slice four quiet thought"
+- runFlow:
+    file: ../subflows/assert_home_chrome.yaml
 
 - runFlow:
     when:
@@ -127,5 +150,20 @@ tags:
       id: "delete_own_reflection_button"
       text: "Delete my reflection: Parity slice four quiet thought"
     timeout: 15000
+- repeat:
+    times: 5
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: "delete_own_reflection_button"
+              text: "Delete my reflection: Parity slice four quiet thought"
+          commands:
+            - swipe:
+                direction: UP
+                duration: 400
+- assertNotVisible:
+    id: "delete_own_reflection_button"
+    text: "Delete my reflection: Parity slice four quiet thought"
 - runFlow:
     file: ../subflows/assert_home_chrome.yaml
