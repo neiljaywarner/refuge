@@ -135,6 +135,8 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   PowerSyncDatabaseOpener? openDatabase,
   String? databasePath,
   http.Client? httpClient,
+  Future<void> Function(PowerSyncDatabase database)? initializeDatabase,
+  Duration initializeTimeout = const Duration(seconds: 10),
 }) async {
   if (flavor.isProduction || backendMode != .powersync) return null;
   final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
@@ -146,7 +148,8 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
       schema: _bootstrapSchema,
       path: databasePath ?? await _defaultDatabasePath(),
     );
-    await database.initialize();
+    await (initializeDatabase != null ? initializeDatabase(database) : database.initialize())
+        .timeout(initializeTimeout);
 
     final handle = FeatureVotesPowerSyncHandle._(
       database: database,
@@ -164,10 +167,9 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
     return handle;
   } catch (error, stack) {
     AppLogger.warning('⚠️ [PowerSync] Feature Votes bootstrap failed: $error', error, stack);
-    try {
-      await database?.close();
-    } catch (_) {
-      // The bootstrap failure is already logged.
+    if (database != null) {
+      // A stalled initialize can stall close too, so startup must not wait for it.
+      unawaited(database.close().catchError((_) {}));
     }
     return null;
   }

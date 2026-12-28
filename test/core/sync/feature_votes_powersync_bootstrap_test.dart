@@ -95,6 +95,26 @@ void main() {
       expect(opened, isFalse);
     });
 
+    test('returns null instead of blocking startup when initialization stalls', () async {
+      final tempDir = Directory.systemTemp.createTempSync('belong_ps_stall_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+
+      final handle = await bootstrapFeatureVotesPowerSync(
+        flavor: .dev,
+        backendMode: .powersync,
+        endpointConfig: const RefugeSyncEndpointConfig(
+          gatewayBaseUrl: 'https://gateway.example.test',
+          powerSyncUrl: 'https://sync.invalid',
+        ),
+        authUids: const Stream.empty(),
+        databasePath: '${tempDir.path}/stall.db',
+        initializeDatabase: (_) => Completer<void>().future,
+        initializeTimeout: const Duration(milliseconds: 50),
+      ).timeout(const Duration(seconds: 5));
+
+      expect(handle, isNull);
+    });
+
     test('opens real local PowerSync DB and activates synced FeatureVotesRepository', () async {
       final tempDir = Directory.systemTemp.createTempSync('belong_ps_bootstrap_');
       addTearDown(() {
