@@ -201,7 +201,18 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
       await super.deleteByAuthor(authorName: authorName, authorId: authorId);
       throw const PowerSyncEraseUnconfirmedException('comments');
     }
-    await database.execute('DELETE FROM belong_comments WHERE author_id = ?', [uid]);
+    // The viewer is this repository's account, not the shared queue owner. Another
+    // tab can claim the queue, so check sync_owner inside the DELETE transaction.
+    final owned = await enqueueIfQueueOwnedBy(
+      database,
+      uid,
+      'DELETE FROM belong_comments WHERE author_id = ?',
+      [uid],
+    );
+    if (!owned) {
+      await super.deleteByAuthor(authorName: authorName, authorId: authorId);
+      throw const PowerSyncEraseUnconfirmedException('comments');
+    }
     return super.deleteByAuthor(authorName: authorName, authorId: authorId);
   }
 }

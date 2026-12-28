@@ -11,6 +11,7 @@ import 'package:refuge4serverpod/src/core/sync/saved_posts_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_post_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/powersync_queue_owner.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/comment.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/post.dart';
 
@@ -139,6 +140,62 @@ void main() {
     expect(bodies.any((body) => body.contains('"op":"DELETE"')), isTrue);
     expect(bodies.any((body) => body.contains('vote-1')), isTrue);
     expect(await database.getNextCrudTransaction(), isNull);
+  });
+
+  Future<void> seedPost(String id, String authorId) => database.execute(
+    'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+    [id, authorId, 'general_chat', jsonEncode(_post(id, authorId).toJson()), ''],
+  );
+
+  Future<void> seedComment(String id, String authorId) => database.execute(
+    'INSERT INTO belong_comments '
+    '(id, author_id, post_id, parent_comment_id, data, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [
+      id,
+      authorId,
+      'post-1',
+      null,
+      jsonEncode({'id': id, 'postId': 'post-1'}),
+      '',
+    ],
+  );
+
+  test('a self-erase checks sync_owner, not the repository viewer, inside the delete', () async {
+    await seedPost('post-a', 'member-a');
+    await seedPost('post-b', 'member-b');
+    await seedComment('comment-a', 'member-a');
+    await seedComment('comment-b', 'member-b');
+    final posts = PowerSyncPostRepository(
+      database: database,
+      fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+      currentUid: () => 'member-a',
+    );
+    final comments = PowerSyncCommentRepository(
+      database: database,
+      isDevMode: false,
+      initialComments: [],
+      currentUid: () => 'member-a',
+    );
+
+    // Another tab claims the shared queue while this repository still views member-a.
+    await claim('member-b');
+    await expectLater(
+      posts.deleteByAuthor(authorName: 'Community member', authorId: 'member-a'),
+      throwsA(isA<PowerSyncEraseUnconfirmedException>()),
+    );
+    await expectLater(
+      comments.deleteByAuthor(authorName: 'Community member', authorId: 'member-a'),
+      throwsA(isA<PowerSyncEraseUnconfirmedException>()),
+    );
+    expect(await ids('belong_posts'), containsAll(['post-a', 'post-b']));
+    expect(await ids('belong_comments'), containsAll(['comment-a', 'comment-b']));
+
+    // Once the queue belongs to member-a again, the self-erase deletes only their rows.
+    await claim('member-a');
+    await posts.deleteByAuthor(authorName: 'Community member', authorId: 'member-a');
+    await comments.deleteByAuthor(authorName: 'Community member', authorId: 'member-a');
+    expect(await ids('belong_posts'), {'post-b'});
+    expect(await ids('belong_comments'), {'comment-b'});
   });
 }
 

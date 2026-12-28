@@ -112,7 +112,18 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
       await fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
       throw const PowerSyncEraseUnconfirmedException('posts');
     }
-    await database.execute('DELETE FROM belong_posts WHERE author_id = ?', [uid]);
+    // The viewer is this repository's account, not the shared queue owner. Another
+    // tab can claim the queue, so check sync_owner inside the DELETE transaction.
+    final owned = await enqueueIfQueueOwnedBy(
+      database,
+      uid,
+      'DELETE FROM belong_posts WHERE author_id = ?',
+      [uid],
+    );
+    if (!owned) {
+      await fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
+      throw const PowerSyncEraseUnconfirmedException('posts');
+    }
     return fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
   }
 
