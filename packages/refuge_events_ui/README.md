@@ -1,6 +1,6 @@
 # refuge_events_ui
 
-Reusable community events UI extracted from Belong 1.0. The package renders sensory-friendly gathering cards, a detail view, and on-device RSVP. It has no Firebase, Appwrite, Serverpod, or PowerSync coupling.
+Reusable community events UI extracted from Belong 1.0. The package renders sensory-friendly gathering cards, a detail view, and on-device RSVP. It stays UI-only, with no backend client coupling.
 
 Default copy and sample cards match the original Belong 1.0 events screen so a thin app wrapper can keep the same layout, typography, spacing, and behavior.
 
