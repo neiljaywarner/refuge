@@ -53,6 +53,7 @@ import 'features/reflections/domain/feed_sort_option.dart';
 import 'features/reflections/domain/feed_sort_service.dart';
 import 'features/reflections/domain/post.dart';
 import 'features/reflections/presentation/community_anchor_banner.dart';
+import 'features/reflections/presentation/preprod_sample_content_panel.dart';
 import 'features/reflections/presentation/quiet_digest_banner.dart';
 import 'features/reflections/presentation/reflection_card.dart';
 import 'features/reflections/presentation/reflection_composer.dart';
@@ -378,6 +379,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
               // the post stream resolves so a loading or failed feed can still
               // open Spaces or another room.
               final navigationSlivers = <Widget>[
+                if (!flavor.isProduction)
+                  const SliverToBoxAdapter(child: PreProdSampleContentPanel()),
                 if (!largeFont && remoteConfig.bannerEnabled)
                   SliverToBoxAdapter(
                     child: CommunityAnchorBanner(
