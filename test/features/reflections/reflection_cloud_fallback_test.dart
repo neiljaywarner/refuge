@@ -117,12 +117,10 @@ void main() {
       'toneTag': '[Support]',
       'reactions': {'relatable': 0},
     });
-    final mirror = _DownMirror();
     final fallback = LocalPostRepository(isDevMode: false);
     final repo = AppwritePostRepository(
       isDevMode: true,
       customFirestore: fs,
-      mirror: mirror,
       fallback: fallback,
       outbox: PendingPostOutbox(environment: 'dev', memory: {}),
     );
@@ -148,8 +146,6 @@ void main() {
     expect(post.countForReaction('relatable'), 0);
     expect(post.hasMemberReacted('relatable', 'member-1'), isFalse);
     expect((saved!['reactions'] as Map)['relatable'], 0);
-    // The spare mirror is attempted only when turning a reaction on.
-    expect(mirror.increments, 1);
 
     await fs.collection('reflections_dev').doc('post-relate').delete();
     await repo.toggleReaction(

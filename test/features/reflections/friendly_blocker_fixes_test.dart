@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,18 @@ class _FailingMirror implements ReflectionMirror {
     required int reflectionCount,
     required int affirmationCount,
   }) async {}
+}
+
+/// Firestore that refuses every read and write, the way a rules denial does.
+class _DeniedFirestore extends FakeFirebaseFirestore {
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) {
+    throw FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'permission-denied',
+      message: 'write denied',
+    );
+  }
 }
 
 class _DenyOutbox extends PendingPostOutbox {
@@ -117,8 +130,8 @@ void main() {
     final outbox = PendingPostOutbox(environment: 'prod', memory: memory);
     final repo = AppwritePostRepository(
       isDevMode: false,
+      customFirestore: _DeniedFirestore(),
       fallback: LocalPostRepository(isDevMode: false),
-      mirror: _FailingMirror(),
       outbox: outbox,
     );
 
@@ -132,8 +145,8 @@ void main() {
 
     final restarted = AppwritePostRepository(
       isDevMode: false,
+      customFirestore: _DeniedFirestore(),
       fallback: LocalPostRepository(isDevMode: false),
-      mirror: _FailingMirror(),
       outbox: PendingPostOutbox(environment: 'prod', memory: memory),
     );
     final afterRestart = await restarted.getPosts(spaceKey: 'prayer');
