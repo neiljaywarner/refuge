@@ -13,6 +13,7 @@ import 'package:refuge4serverpod/src/core/sync/feature_votes_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/powersync_saved_posts_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -251,6 +252,8 @@ void main() {
 
           authUids.add('member-a');
           await insertVote('vote-from-a');
+          final bookmarks = PowerSyncSavedPostsRepository.synced(database: handle.database);
+          await bookmarks.save(uid: 'member-a', postId: 'post-1', data: const {});
           await Future<void>.delayed(const Duration(milliseconds: 300));
           authUids.add(null);
           if (restart) {
@@ -260,6 +263,10 @@ void main() {
           authUids.add('member-b');
           await until(() async => await handle.database.getNextCrudTransaction() == null);
 
+          final kept = PowerSyncSavedPostsRepository.synced(database: handle.database);
+          expect(await kept.readSavedIds('member-a'), {'post-1'});
+          expect(await kept.readSavedIds('member-b'), isEmpty);
+
           acceptUploads = true;
           await insertVote('vote-from-b');
           await until(() => uploads.isNotEmpty);
@@ -267,6 +274,7 @@ void main() {
           expect(uploads.map((upload) => upload.authorization).toSet(), {'Bearer jwt-id-member-b'});
           expect(uploads.any((upload) => upload.body.contains('vote-from-a')), isFalse);
           expect(uploads.any((upload) => upload.body.contains('vote-from-b')), isTrue);
+          expect(uploads.any((upload) => upload.body.contains('belong_saved_posts')), isFalse);
         },
       );
     }

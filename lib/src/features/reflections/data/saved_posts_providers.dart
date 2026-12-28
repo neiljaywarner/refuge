@@ -4,15 +4,16 @@ import 'package:powersync/powersync.dart';
 import '../../../core/config/app_flavor.dart';
 import '../../../core/config/feature_votes_backend_mode.dart';
 import '../../../core/config/saved_posts_backend_mode.dart';
+import '../../../core/logging/app_logger.dart';
 import '../domain/saved_posts_repository.dart';
 import 'firestore_saved_posts_repository.dart';
 import 'powersync_saved_posts_repository.dart';
 
-PowerSyncSavedPostsRepository? _sharedPowerSyncSavedPosts;
 PowerSyncSavedPostsRepository? _sharedSyncedSavedPosts;
 PowerSyncDatabase? _sharedSyncedDatabase;
 BackendMode? _boundBackendMode;
 PowerSyncDatabase? _boundDatabase;
+bool _hasLoggedPowerSyncWarning = false;
 
 /// Selects the PowerSync [database] for Saved Posts, for Riverpod readers and
 /// [SavedPostsStore] alike.
@@ -36,7 +37,14 @@ void resetSavedPostsRepositorySelection() {
 
 SavedPostsRepository _powerSyncRepository(PowerSyncDatabase? database) {
   if (database == null) {
-    return _sharedPowerSyncSavedPosts ??= PowerSyncSavedPostsRepository();
+    if (!_hasLoggedPowerSyncWarning) {
+      AppLogger.warning(
+        '⚠️ [Saved Posts] SAVED_POSTS_BACKEND=powersync but no PowerSync database is bound. '
+        'Using Firestore so bookmarks are not kept only in memory.',
+      );
+      _hasLoggedPowerSyncWarning = true;
+    }
+    return FirestoreSavedPostsRepository();
   }
   if (!identical(_sharedSyncedDatabase, database) || _sharedSyncedSavedPosts == null) {
     _sharedSyncedDatabase = database;

@@ -11,6 +11,7 @@ import 'src/features/notifications/data/fcm_background_handler.dart';
 import 'src/features/notifications/data/fcm_messaging_service.dart';
 import 'src/core/config/app_flavor.dart';
 import 'src/core/config/feature_votes_backend_mode.dart';
+import 'src/core/config/saved_posts_backend_mode.dart';
 import 'src/core/sync/feature_votes_powersync_bootstrap.dart';
 import 'src/features/feedback/data/feature_votes_providers.dart';
 import 'src/core/firebase/community_analytics_service.dart';
@@ -18,6 +19,7 @@ import 'src/core/firebase/firebase_initializer.dart';
 import 'src/core/observability/error_reporter_service.dart';
 import 'src/features/group_call/domain/group_call_analytics.dart';
 import 'src/features/reflections/data/post_repository_factory.dart';
+import 'src/features/reflections/data/saved_posts_providers.dart';
 
 // Re-export domain models, repositories, themes, and presentation components
 // following CodeWithAndrea's feature-first architecture while maintaining
@@ -145,6 +147,14 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     flavor: flavor,
     backendMode: featureVotesBackendMode,
   );
+  final savedPostsBackendMode = resolveSavedPostsBackendMode(
+    define: kSavedPostsBackendDefine,
+    isProduction: flavor.isProduction,
+  );
+  // PostRepositoryFactory.create below reads bookmarks, so bind first.
+  if (featureVotesSync != null && savedPostsBackendMode == .powersync) {
+    bindSavedPostsDatabase(featureVotesSync.database);
+  }
 
   startClientSessionAudit();
   runApp(

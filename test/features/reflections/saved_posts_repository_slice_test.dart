@@ -442,10 +442,8 @@ void main() {
   });
 
   group('saved posts providers', () {
-    Matcher adapterFor(BackendMode mode) => switch (mode) {
-      .firestore => isA<FirestoreSavedPostsRepository>(),
-      .powersync => isA<PowerSyncSavedPostsRepository>(),
-    };
+    // PowerSync with no database bound falls back to Firestore instead of memory.
+    Matcher adapterFor(BackendMode mode) => isA<FirestoreSavedPostsRepository>();
 
     test('selects the adapter that matches the active backend mode', () {
       final container = ProviderContainer();
@@ -462,29 +460,16 @@ void main() {
       expect(container.read(savedPostsRepositoryProvider), isA<FirestoreSavedPostsRepository>());
     });
 
-    test('selects the PowerSync stub when BackendMode.powersync is set', () {
+    test('PowerSync requested with no database bound uses Firestore, not memory', () {
+      resetSavedPostsRepositorySelection();
+      addTearDown(resetSavedPostsRepositorySelection);
       final container = ProviderContainer(
         overrides: [savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync)],
       );
       addTearDown(container.dispose);
-      expect(container.read(savedPostsRepositoryProvider), isA<PowerSyncSavedPostsRepository>());
-    });
-
-    test('PowerSync provider containers share one in-memory store', () async {
-      final first = ProviderContainer(
-        overrides: [savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync)],
-      );
-      final second = ProviderContainer(
-        overrides: [savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync)],
-      );
-      addTearDown(first.dispose);
-      addTearDown(second.dispose);
-      final fromFirst = first.read(savedPostsRepositoryProvider);
-      expect(second.read(savedPostsRepositoryProvider), same(fromFirst));
-
-      final post = _bookmarkPost('post-shared');
-      await fromFirst.save(uid: 'uid-a', postId: post.id, data: _savedData(post));
-      expect(await second.read(savedPostsRepositoryProvider).readSavedIds('uid-a'), {post.id});
+      final repo = container.read(savedPostsRepositoryProvider);
+      expect(repo, isA<FirestoreSavedPostsRepository>());
+      expect(repo, isNot(isA<PowerSyncSavedPostsRepository>()));
     });
 
     test('production flavor keeps the Firestore adapter', () {
