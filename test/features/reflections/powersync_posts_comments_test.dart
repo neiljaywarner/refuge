@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:refuge4serverpod/src/features/reflections/data/local_post_reposi
 import 'package:refuge4serverpod/src/features/reflections/data/posts_sync_providers.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_post_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/powersync_queue_owner.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/comment.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/post.dart';
 
@@ -144,5 +146,219 @@ void main() {
       expect(comments.map((comment) => comment.id), contains('comment-1'));
       expect(reopened, isA<LocalCommentRepository>());
     });
+
+    Future<void> seedPost(String id, String authorId, String name) => database.execute(
+      'INSERT OR REPLACE INTO belong_posts (id, author_id, space_key, data, created_at) '
+      'VALUES (?, ?, ?, ?, ?)',
+      [
+        id,
+        authorId,
+        'general_chat',
+        jsonEncode(
+          Post(
+            id: id,
+            authorName: name,
+            spaceKey: 'general_chat',
+            toneTag: 'Support',
+            content: 'Seeded $id',
+            timestamp: DateTime.utc(2026, 12, 27, 18),
+            reactions: const {},
+            authorId: authorId,
+          ).toJson(),
+        ),
+        '2026-12-27T18:00:00.000Z',
+      ],
+    );
+
+    Future<void> seedComment(String id, String authorId, String name) => database.execute(
+      'INSERT OR REPLACE INTO belong_comments '
+      '(id, author_id, post_id, parent_comment_id, data, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        id,
+        authorId,
+        'post-1',
+        null,
+        jsonEncode(
+          Comment(
+            id: id,
+            postId: 'post-1',
+            authorName: name,
+            content: 'Seeded $id',
+            timestamp: DateTime.utc(2026, 12, 27, 19),
+          ).toJson(),
+        ),
+        '2026-12-27T19:00:00.000Z',
+      ],
+    );
+
+    Future<Set<String>> ids(String table) async => {
+      for (final row in await database.getAll('SELECT id FROM $table')) row['id']! as String,
+    };
+
+    test('deleteByAuthor never matches shared rows by display name', () async {
+      await seedPost('post-a', 'member-a', 'Community member');
+      await seedPost('post-b', 'member-b', 'Community member');
+      await seedComment('comment-a', 'member-a', 'Community member');
+      await seedComment('comment-b', 'member-b', 'Community member');
+      final posts = PowerSyncPostRepository(
+        database: database,
+        fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+        currentUid: () => 'moderator',
+      );
+      final comments = PowerSyncCommentRepository(
+        database: database,
+        isDevMode: false,
+        initialComments: [],
+        currentUid: () => 'moderator',
+      );
+
+      await expectLater(
+        posts.deleteByAuthor(authorName: 'Community member', authorId: 'member-a'),
+        throwsA(isA<PowerSyncEraseUnconfirmedException>()),
+      );
+      await expectLater(
+        posts.deleteByAuthor(authorName: 'community member'),
+        throwsA(isA<PowerSyncEraseUnconfirmedException>()),
+      );
+      await expectLater(
+        comments.deleteByAuthor(authorName: 'Community member', authorId: 'member-a'),
+        throwsA(isA<PowerSyncEraseUnconfirmedException>()),
+      );
+      await expectLater(
+        comments.deleteByAuthor(authorName: 'community member'),
+        throwsA(isA<PowerSyncEraseUnconfirmedException>()),
+      );
+
+      expect(await ids('belong_posts'), containsAll(['post-a', 'post-b']));
+      expect(await ids('belong_comments'), containsAll(['comment-a', 'comment-b']));
+    });
+
+    test('a member erasing their own rows deletes by author_id only', () async {
+      await seedPost('post-a', 'member-a', 'Community member');
+      await seedPost('post-b', 'member-b', 'Community member');
+      final posts = PowerSyncPostRepository(
+        database: database,
+        fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+        currentUid: () => 'member-a',
+      );
+      await posts.deleteByAuthor(authorName: 'Community member', authorId: 'member-a');
+      expect(await ids('belong_posts'), {'post-b'});
+    });
+
+    test('signed-out reads hide cached posts and comments but keep queued writes', () async {
+      await seedPost('post-a', 'member-a', 'Community member');
+      await seedComment('comment-a', 'member-a', 'Community member');
+      String? uid = 'member-a';
+      final posts = PowerSyncPostRepository(
+        database: database,
+        fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+        currentUid: () => uid,
+      );
+      final comments = PowerSyncCommentRepository(
+        database: database,
+        isDevMode: false,
+        initialComments: [],
+        currentUid: () => uid,
+      );
+      expect(await posts.getPosts(spaceKey: 'general_chat'), isNotEmpty);
+      expect(await comments.getComments(postId: 'post-1'), isNotEmpty);
+
+      final seenPosts = <List<Post>>[];
+      final seenComments = <List<Comment>>[];
+      final postSub = posts.watchPosts(spaceKey: 'general_chat').listen(seenPosts.add);
+      final commentSub = comments.watchComments(postId: 'post-1').listen(seenComments.add);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(seenPosts.last.map((post) => post.id), contains('post-a'));
+
+      uid = null;
+      await posts.adoptAccount(null);
+      comments.adoptAccount(null);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      expect(await posts.getPosts(spaceKey: 'general_chat'), isEmpty);
+      expect(await comments.getComments(postId: 'post-1'), isEmpty);
+      expect(seenPosts.last, isEmpty);
+      expect(seenComments.last, isEmpty);
+      expect(await ids('belong_posts'), contains('post-a'));
+      await postSub.cancel();
+      await commentSub.cancel();
+    });
+
+    test('a post the fallback reports as failed is not queued', () async {
+      final posts = PowerSyncPostRepository(
+        database: database,
+        fallback: _FailedPostRepository(),
+        currentUid: () => 'member-a',
+      );
+      final result = await posts.createPost(
+        Post(
+          id: 'post-failed',
+          authorName: 'Community member',
+          spaceKey: 'general_chat',
+          toneTag: 'Support',
+          content: 'Not saved',
+          timestamp: DateTime.utc(2026, 12, 27, 18),
+          reactions: const {},
+          authorId: 'member-a',
+        ),
+      );
+      expect(result.publishStatus, PostPublishStatus.failed);
+      expect(await ids('belong_posts'), isEmpty);
+    });
+
+    test('an accepted post or comment survives a failed SQLite mirror', () async {
+      final closedDir = await Directory.systemTemp.createTemp('posts-comments-closed-');
+      final closed = PowerSyncDatabase(
+        schema: refugeSyncSchemaFor(),
+        path: '${closedDir.path}/closed.db',
+      );
+      await closed.initialize();
+      await closed.close();
+      addTearDown(() => closedDir.delete(recursive: true));
+
+      final posts = PowerSyncPostRepository(
+        database: closed,
+        fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+        currentUid: () => 'member-a',
+      );
+      final saved = await posts.createPost(
+        Post(
+          id: 'post-kept',
+          authorName: 'Community member',
+          spaceKey: 'general_chat',
+          toneTag: 'Support',
+          content: 'Accepted by the fallback',
+          timestamp: DateTime.utc(2026, 12, 27, 18),
+          reactions: const {},
+          authorId: 'member-a',
+        ),
+      );
+      expect(saved.id, 'post-kept');
+
+      final comments = PowerSyncCommentRepository(
+        database: closed,
+        isDevMode: false,
+        initialComments: [],
+        currentUid: () => 'member-a',
+      );
+      final comment = await comments.addComment(
+        Comment(
+          id: 'comment-kept',
+          postId: 'post-1',
+          authorName: 'Community member',
+          content: 'Accepted by the fallback',
+          timestamp: DateTime.utc(2026, 12, 27, 19),
+        ),
+      );
+      expect(comment.id, 'comment-kept');
+    });
   });
+}
+
+class _FailedPostRepository extends LocalPostRepository {
+  _FailedPostRepository() : super(isDevMode: false, initialPosts: []);
+
+  @override
+  Future<Post> createPost(Post post) async =>
+      post.copyWith(publishStatus: PostPublishStatus.failed);
 }

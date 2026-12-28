@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:powersync/powersync.dart';
 
+import '../../../core/logging/app_logger.dart';
 import '../domain/comment.dart';
 import 'local_comment_repository.dart';
+import 'powersync_queue_owner.dart';
 
 /// PowerSync adapter for Belong comments and replies.
 ///
@@ -18,10 +20,17 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     super.isDevMode,
     super.initialComments,
     String? Function()? currentUid,
-  }) : _currentUid = currentUid ?? _firebaseUid;
+    Stream<String?>? accountChanges,
+  }) : _currentUid = currentUid ?? _firebaseUid {
+    _watchAccounts(accountChanges);
+  }
 
   final PowerSyncDatabase database;
   final String? Function() _currentUid;
+  final _sessionChanges = StreamController<void>.broadcast();
+  StreamSubscription<String?>? _accountSubscription;
+  String? _adoptedUid;
+  var _adopted = false;
 
   static String? _firebaseUid() {
     try {
@@ -29,6 +38,44 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  void _watchAccounts(Stream<String?>? accountChanges) {
+    var changes = accountChanges;
+    if (changes == null) {
+      try {
+        changes = FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
+      } catch (_) {
+        changes = null;
+      }
+    }
+    _accountSubscription = changes?.listen(adoptAccount, onError: (Object _) {});
+  }
+
+  /// Records the signed-in member, or `null` when signed out.
+  ///
+  /// Cached `belong_comments` rows stay stored but are hidden while signed out.
+  void adoptAccount(String? accountId) {
+    final normalized = accountId?.trim();
+    final next = normalized == null || normalized.isEmpty || normalized == 'guest'
+        ? null
+        : normalized;
+    final changed = !_adopted || next != _adoptedUid;
+    _adopted = true;
+    _adoptedUid = next;
+    if (changed && !_sessionChanges.isClosed) {
+      _sessionChanges.add(null);
+    }
+  }
+
+  String get _viewerUid => ((_adopted ? _adoptedUid : _currentUid()) ?? '').trim();
+
+  bool get _signedIn => _viewerUid.isNotEmpty;
+
+  /// Stops following account changes.
+  Future<void> disposeSync() async {
+    await _accountSubscription?.cancel();
+    await _sessionChanges.close();
   }
 
   @override
@@ -39,22 +86,31 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
 
   @override
   Future<Comment> addComment(Comment comment) async {
+    // Capture the author before the awaited write so an account switch cannot reassign it.
     final uid = (_currentUid() ?? '').trim();
     final saved = await super.addComment(comment);
     if (uid.isEmpty || saved.id.trim().isEmpty) return saved;
-    await database.execute(
-      'INSERT OR REPLACE INTO belong_comments '
-      '(id, author_id, post_id, parent_comment_id, data, created_at) '
-      'VALUES (?, ?, ?, ?, ?, ?)',
-      [
-        saved.id,
+    try {
+      await enqueueIfQueueOwnedBy(
+        database,
         uid,
-        saved.postId,
-        saved.parentCommentId,
-        jsonEncode(saved.toJson()),
-        saved.timestamp.toUtc().toIso8601String(),
-      ],
-    );
+        'INSERT OR REPLACE INTO belong_comments '
+        '(id, author_id, post_id, parent_comment_id, data, created_at) '
+        'VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          saved.id,
+          uid,
+          saved.postId,
+          saved.parentCommentId,
+          jsonEncode(saved.toJson()),
+          saved.timestamp.toUtc().toIso8601String(),
+        ],
+      );
+    } catch (error, stack) {
+      // The superclass already published the comment. Returning it keeps the
+      // sheet from reporting "not saved" and retrying under a new id.
+      AppLogger.warning('PowerSync comment mirror failed for an accepted comment', error, stack);
+    }
     return saved;
   }
 
@@ -66,7 +122,9 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     var local = <Comment>[];
 
     void emit() {
-      if (!controller.isClosed) controller.add(_merge(remote, local));
+      if (!controller.isClosed) {
+        controller.add(_merge(remote, _signedIn ? local : const []));
+      }
     }
 
     controller.onListen = () {
@@ -84,9 +142,12 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
               emit();
             }),
       );
+      subscriptions.add(_sessionChanges.stream.listen((_) => emit()));
     };
     controller.onCancel = () async {
-      for (final subscription in subscriptions) {
+      final owned = List<StreamSubscription<dynamic>>.of(subscriptions);
+      subscriptions.clear();
+      for (final subscription in owned) {
         await subscription.cancel();
       }
     };
@@ -102,6 +163,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
       watchComments(postId: postId).map((comments) => comments.length);
 
   Future<List<Comment>> _localComments({required String postId}) async {
+    if (!_signedIn) return const [];
     final rows = await database.getAll('SELECT data FROM belong_comments WHERE post_id = ?', [
       postId,
     ]);
@@ -131,19 +193,15 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
   @override
   Future<int> deleteByAuthor({required String authorName, String? authorId}) async {
     final uid = authorId?.trim() ?? '';
-    if (uid.isNotEmpty) {
-      await database.execute('DELETE FROM belong_comments WHERE author_id = ?', [uid]);
+    final viewer = _viewerUid;
+    if (uid.isEmpty || viewer.isEmpty || viewer != uid) {
+      // Display names are not unique, and the owner-scoped gateway refuses a
+      // moderator's DELETE of another member's rows. Leave shared rows alone and
+      // report the PowerSync erase as unconfirmed so Circle Ban keeps it pending.
+      await super.deleteByAuthor(authorName: authorName, authorId: authorId);
+      throw const PowerSyncEraseUnconfirmedException('comments');
     }
-    final name = authorName.trim().toLowerCase();
-    if (name.isNotEmpty) {
-      final rows = await database.getAll('SELECT id, data FROM belong_comments');
-      for (final row in rows) {
-        final comment = _commentFromData(row['data']);
-        if (comment != null && comment.authorName.trim().toLowerCase() == name) {
-          await database.execute('DELETE FROM belong_comments WHERE id = ?', [row['id']]);
-        }
-      }
-    }
+    await database.execute('DELETE FROM belong_comments WHERE author_id = ?', [uid]);
     return super.deleteByAuthor(authorName: authorName, authorId: authorId);
   }
 }

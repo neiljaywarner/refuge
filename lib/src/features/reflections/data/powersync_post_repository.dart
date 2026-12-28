@@ -4,9 +4,11 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:powersync/powersync.dart';
 
+import '../../../core/logging/app_logger.dart';
 import '../domain/post.dart';
 import 'local_post_repository.dart';
 import 'post_repository.dart';
+import 'powersync_queue_owner.dart';
 import 'reflections_post_repository.dart';
 
 /// PowerSync adapter for Belong reflections.
@@ -26,6 +28,12 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   final PostRepository fallback;
   final String? Function() _currentUid;
 
+  /// Session set by [adoptAccount]. Until the auth gate adopts an account, the
+  /// signed-in Firebase user decides whether cached rows are readable.
+  String? _adoptedUid;
+  var _adopted = false;
+  final _sessionChanges = StreamController<void>.broadcast();
+
   static String? _firebaseUid() {
     try {
       return FirebaseAuth.instance.currentUser?.uid;
@@ -34,8 +42,26 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     }
   }
 
+  String get _viewerUid => ((_adopted ? _adoptedUid : _currentUid()) ?? '').trim();
+
+  /// Cached `belong_posts` rows are only readable while a member is signed in.
+  bool get _signedIn => _viewerUid.isNotEmpty;
+
   @override
-  Future<void> adoptAccount(String? accountId) => fallback.adoptSignedInAccount(accountId);
+  Future<void> adoptAccount(String? accountId) async {
+    final normalized = accountId?.trim();
+    final next = normalized == null || normalized.isEmpty || normalized == 'guest'
+        ? null
+        : normalized;
+    final changed = !_adopted || next != _adoptedUid;
+    _adopted = true;
+    _adoptedUid = next;
+    // Keep the previous member's queued writes; only hide them while signed out.
+    if (changed && !_sessionChanges.isClosed) {
+      _sessionChanges.add(null);
+    }
+    await fallback.adoptSignedInAccount(accountId);
+  }
 
   @override
   Future<List<Post>> getPosts({required String spaceKey}) async {
@@ -49,38 +75,44 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     final authored = uid.isEmpty ? post : post.copyWith(authorId: uid);
     final saved = await fallback.createPost(authored);
     if (uid.isEmpty || saved.id.trim().isEmpty) return saved;
+    // A failed fallback result was not saved anywhere; never queue it for upload.
+    if (saved.publishStatus == PostPublishStatus.failed) return saved;
     // Keep the fallback publication status. SQLite durability is not cloud delivery.
     final stored = saved;
-    await database.execute(
-      'INSERT OR REPLACE INTO belong_posts (id, author_id, space_key, data, created_at) '
-      'VALUES (?, ?, ?, ?, ?)',
-      [
-        stored.id,
+    try {
+      await enqueueIfQueueOwnedBy(
+        database,
         uid,
-        canonicalSpaceKey(stored.spaceKey),
-        jsonEncode(stored.toJson()),
-        stored.timestamp.toUtc().toIso8601String(),
-      ],
-    );
+        'INSERT OR REPLACE INTO belong_posts (id, author_id, space_key, data, created_at) '
+        'VALUES (?, ?, ?, ?, ?)',
+        [
+          stored.id,
+          uid,
+          canonicalSpaceKey(stored.spaceKey),
+          jsonEncode(stored.toJson()),
+          stored.timestamp.toUtc().toIso8601String(),
+        ],
+      );
+    } catch (error, stack) {
+      // The fallback already accepted the post. Report that result so a retry
+      // does not publish a duplicate under a new id.
+      AppLogger.warning('PowerSync post mirror failed for an accepted post', error, stack);
+    }
     return stored;
   }
 
   @override
   Future<int> deleteByAuthor({required String authorName, String? authorId}) async {
     final uid = authorId?.trim() ?? '';
-    if (uid.isNotEmpty) {
-      await database.execute('DELETE FROM belong_posts WHERE author_id = ?', [uid]);
+    final viewer = _viewerUid;
+    if (uid.isEmpty || viewer.isEmpty || viewer != uid) {
+      // Display names are not unique, and the owner-scoped gateway refuses a
+      // moderator's DELETE of another member's rows. Leave shared rows alone and
+      // report the PowerSync erase as unconfirmed so Circle Ban keeps it pending.
+      await fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
+      throw const PowerSyncEraseUnconfirmedException('posts');
     }
-    final name = authorName.trim().toLowerCase();
-    if (name.isNotEmpty) {
-      final rows = await database.getAll('SELECT id, data FROM belong_posts');
-      for (final row in rows) {
-        final post = _postFromData(row['data']);
-        if (post != null && post.authorName.trim().toLowerCase() == name) {
-          await database.execute('DELETE FROM belong_posts WHERE id = ?', [row['id']]);
-        }
-      }
-    }
+    await database.execute('DELETE FROM belong_posts WHERE author_id = ?', [uid]);
     return fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
   }
 
@@ -111,7 +143,9 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     var local = <Post>[];
 
     void emit() {
-      if (!controller.isClosed) controller.add(_merge(remote, local));
+      if (!controller.isClosed) {
+        controller.add(_merge(remote, _signedIn ? local : const []));
+      }
     }
 
     controller.onListen = () {
@@ -132,6 +166,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
               emit();
             }),
       );
+      subscriptions.add(_sessionChanges.stream.listen((_) => emit()));
     };
     controller.onCancel = () async {
       final owned = List<StreamSubscription<dynamic>>.of(subscriptions);
@@ -181,6 +216,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   Stream<List<Post>> watchSavedPosts() => fallback.watchSavedPosts();
 
   Future<List<Post>> _localPosts({required String spaceKey}) async {
+    if (!_signedIn) return const [];
     final rows = await database.getAll('SELECT data FROM belong_posts WHERE space_key = ?', [
       canonicalSpaceKey(spaceKey),
     ]);
