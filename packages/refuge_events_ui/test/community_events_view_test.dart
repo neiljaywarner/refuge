@@ -125,6 +125,54 @@ void main() {
     expect(backCount, 2);
   });
 
+  testWidgets('parent rebuild with a new events list keeps local RSVP toggles', (tester) async {
+    var events = List<SensoryEvent>.of(_genericEvents);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CommunityEventsView(copy: _genericCopy, events: events),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsIdentifier('event_rsvp_event-sample-online'));
+    await tester.pumpAndSettle();
+    expect(_rsvpLabel(tester, 'event-sample-online'), 'Cancel RSVP');
+
+    events = [_genericEvents[0].copyWith(title: 'Updated Online Gathering'), _genericEvents[1]];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CommunityEventsView(copy: _genericCopy, events: events),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Updated Online Gathering'), findsOneWidget);
+    expect(_rsvpLabel(tester, 'event-sample-online'), 'Cancel RSVP');
+
+    await tester.tap(find.bySemanticsIdentifier('event_open_event-sample-online'));
+    await tester.pumpAndSettle();
+    expect(find.text('Updated Online Gathering'), findsWidgets);
+    expect(find.text('5 going'), findsOneWidget);
+  });
+
+  testWidgets('clearing host events falls back to sample cards and closes stale detail', (
+    tester,
+  ) async {
+    await _pumpView(tester, copy: _genericCopy, events: _genericEvents);
+
+    await tester.tap(find.bySemanticsIdentifier('event_open_event-sample-online'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('event_detail_event-sample-online'), findsOneWidget);
+
+    await tester.pumpWidget(const MaterialApp(home: CommunityEventsView(copy: _genericCopy)));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('events_list')), findsOneWidget);
+    expect(find.text('Weekly Online Gathering'), findsNothing);
+    expect(find.text('Actually Autistic Weekly Online Fellowship'), findsOneWidget);
+    expect(find.bySemanticsIdentifier('event_detail_event-sample-online'), findsNothing);
+  });
+
   testWidgets('list and card semantics identifiers stay stable', (tester) async {
     final handle = tester.ensureSemantics();
     await _pumpView(tester, copy: _genericCopy, events: _genericEvents);
@@ -136,6 +184,11 @@ void main() {
     expect(find.byTooltip('RSVP on this device'), findsWidgets);
     handle.dispose();
   });
+}
+
+String _rsvpLabel(WidgetTester tester, String eventId) {
+  final button = tester.widget<FilledButton>(find.byKey(Key('rsvp-button-$eventId')));
+  return (button.child! as Text).data!;
 }
 
 Future<void> _pumpView(

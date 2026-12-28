@@ -26,25 +26,47 @@ class CommunityEventsView extends StatefulWidget {
 
 class _CommunityEventsViewState extends State<CommunityEventsView> {
   late List<SensoryEvent> _events = widget.events ?? SensoryEvent.sampleEvents();
+  final Set<String> _toggledEventIds = <String>{};
   SensoryEvent? _detail;
 
   @override
   void didUpdateWidget(covariant CommunityEventsView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.events != oldWidget.events && widget.events != null) {
-      _events = widget.events!;
-      final detailId = _detail?.id;
-      _detail = detailId == null
-          ? null
-          : _events.cast<SensoryEvent?>().firstWhere(
-              (item) => item?.id == detailId,
-              orElse: () => null,
-            );
+    if (widget.events == oldWidget.events) return;
+    _events = _mergeHostEvents(widget.events ?? SensoryEvent.sampleEvents());
+    _syncDetail();
+  }
+
+  List<SensoryEvent> _mergeHostEvents(List<SensoryEvent> incoming) {
+    final previousById = {for (final event in _events) event.id: event};
+    return [
+      for (final event in incoming)
+        if (_toggledEventIds.contains(event.id) && previousById[event.id] != null)
+          event.copyWith(
+            userRsvpd: previousById[event.id]!.userRsvpd,
+            rsvpCount: previousById[event.id]!.rsvpCount,
+          )
+        else
+          event,
+    ];
+  }
+
+  void _syncDetail() {
+    final detailId = _detail?.id;
+    if (detailId == null) return;
+    SensoryEvent? match;
+    for (final event in _events) {
+      if (event.id == detailId) {
+        match = event;
+        break;
+      }
     }
+    _detail = match;
   }
 
   void _toggleRsvp(SensoryEvent event) {
     setState(() {
+      _toggledEventIds.add(event.id);
       _events = [
         for (final item in _events)
           if (item.id == event.id)
