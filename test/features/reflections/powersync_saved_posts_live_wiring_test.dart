@@ -28,30 +28,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('PowerSync Saved Posts fallback', () {
-    test(
-      'no database injected returns a PowerSyncSavedPostsRepository with usesLocalSyncStore false',
-      () async {
-        final container = ProviderContainer(
-          overrides: [savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync)],
-        );
-        addTearDown(container.dispose);
-        final repo = container.read(savedPostsRepositoryProvider);
-        expect(repo, isA<PowerSyncSavedPostsRepository>());
-        expect((repo as PowerSyncSavedPostsRepository).usesLocalSyncStore, isFalse);
-        await repo.save(
-          uid: 'member-a',
-          postId: 'p1',
-          data: {'content': 'hello', 'savedAt': '2026-12-26T10:00:00.000Z'},
-        );
-        final ids = await repo.readSavedIds('member-a');
-        expect(ids, {'p1'});
-        final snapshots = await repo.readSavedSnapshots('member-a');
-        expect(snapshots, hasLength(1));
-        expect(snapshots.first.data['content'], 'hello');
-        expect(snapshots.first.data['isSaved'], true);
-        expect(snapshots.first.savedAt, DateTime.utc(2026, 12, 26, 10));
-      },
-    );
+    test('no database bound falls back to Firestore, not the in-memory store', () async {
+      resetSavedPostsRepositorySelection();
+      addTearDown(resetSavedPostsRepositorySelection);
+      final container = ProviderContainer(
+        overrides: [savedPostsBackendModeProvider.overrideWithValue(BackendMode.powersync)],
+      );
+      addTearDown(container.dispose);
+      final repo = container.read(savedPostsRepositoryProvider);
+      expect(repo, isA<FirestoreSavedPostsRepository>());
+      expect(repo, isNot(isA<PowerSyncSavedPostsRepository>()));
+      expect(resolveSavedPostsRepository(environment: 'dev'), isA<FirestoreSavedPostsRepository>());
+    });
 
     test('production flavor keeps Firestore even when PowerSync is requested', () {
       expect(
