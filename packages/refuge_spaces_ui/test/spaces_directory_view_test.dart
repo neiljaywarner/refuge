@@ -179,12 +179,7 @@ void main() {
   });
 
   testWidgets('space tiles keep a 48dp minimum height', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(360, 900);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await _pumpDirectory(tester, sections: _genericSections);
+    await _pumpDirectory(tester, sections: _genericSections, viewport: const Size(360, 900));
     final tile = find.byKey(const Key('space_tile_partner_site'));
     await tester.ensureVisible(tile);
     await tester.pump();
@@ -202,9 +197,10 @@ Future<void> _pumpDirectory(
   ValueChanged<SpaceItem>? onOpenInstallGuide,
   bool showMutedNotificationsTile = false,
   VoidCallback? onMutedNotificationsTap,
+  Size viewport = const Size(800, 2400),
 }) async {
   tester.view.devicePixelRatio = 1.0;
-  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.physicalSize = viewport;
   addTearDown(() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
