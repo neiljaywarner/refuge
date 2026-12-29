@@ -42,9 +42,7 @@ PreProdSampleReflection _fromRow(Map<String, Object?> row) => PreProdSampleRefle
 final preProdSampleReflectionsProvider = StreamProvider<List<PreProdSampleReflection>>((ref) {
   final db = ref.watch(featureVotesSyncDatabaseProvider);
   if (db == null) return Stream.value(const []);
-  return db
-      .watch(_sampleQuery)
-      .map((rows) => [for (final row in rows) _fromRow(row)]);
+  return db.watch(_sampleQuery).map((rows) => [for (final row in rows) _fromRow(row)]);
 });
 
 /// Small pre-prod-only panel listing the seeded sample reflections.

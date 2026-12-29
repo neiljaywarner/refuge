@@ -26,11 +26,7 @@ void main() {
   });
 
   test('seed creates the sanctuary sample tables when they are missing', () {
-    for (final table in [
-      'sanctuary_spaces',
-      'sanctuary_reflections',
-      'sanctuary_comments',
-    ]) {
+    for (final table in ['sanctuary_spaces', 'sanctuary_reflections', 'sanctuary_comments']) {
       expect(sql, contains('CREATE TABLE IF NOT EXISTS $table'), reason: table);
     }
   });

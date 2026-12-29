@@ -44,7 +44,9 @@ void main() {
 
   testWidgets('sample list shows space, neutral author, body, and comments', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: PreProdSampleContentList(samples: samples))),
+      const MaterialApp(
+        home: Scaffold(body: PreProdSampleContentList(samples: samples)),
+      ),
     );
     expect(find.text('Pre-prod sample reflections'), findsOneWidget);
     expect(find.text('Study • Community member'), findsOneWidget);
