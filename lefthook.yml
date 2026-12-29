@@ -9,12 +9,15 @@ pre-push:
     related-tests:
       priority: 3
       run: sh tool/pre_push.sh tests
-    gitleaks:
-      priority: 4
-      run: sh tool/pre_push.sh gitleaks
     changed-file-count:
       priority: 5
       run: sh tool/pre_push.sh file-count
     dcm-analyze:
       priority: 6
       run: sh tool/pre_push.sh dcm
+  scripts:
+    # Scripts also run when the outgoing commits have no net file changes.
+    gitleaks.sh:
+      runner: sh
+      use_stdin: true
+      priority: 4

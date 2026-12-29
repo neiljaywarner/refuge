@@ -180,16 +180,51 @@ case "$step" in
 
   gitleaks)
     has gitleaks || { echo "gitleaks is not installed; skipping secret scan."; exit 0; }
-    merge_base=$(git merge-base "$base" HEAD) || {
-      echo "warning: cannot determine commit range; skipping gitleaks."
-      exit 0
-    }
-    [ "$merge_base" != "$(git rev-parse HEAD)" ] || { echo "No branch commits; skipping gitleaks."; exit 0; }
-    if gitleaks git --help 2>&1 | grep -q -- '--log-opts'; then
-      gitleaks git --redact --no-banner --log-opts="$merge_base..HEAD" .
-    else
-      gitleaks detect --redact --no-banner --log-opts="$merge_base..HEAD" .
+    : > "$tmp/refs"
+    saw_input=0
+    if [ "${2:-}" = stdin ] && [ ! -t 0 ]; then
+      while read -r local_ref local_oid remote_ref remote_oid; do
+        [ -n "$local_oid" ] || continue
+        saw_input=1
+        case "$local_oid" in
+          *[!0]*) printf '%s\n' "$local_oid" >> "$tmp/refs" ;;
+        esac
+      done
     fi
+    if [ "$saw_input" = 0 ]; then
+      git rev-parse HEAD > "$tmp/refs" || exit 1
+    fi
+    if [ ! -s "$tmp/refs" ]; then
+      echo "No outgoing commits; skipping gitleaks."
+      exit 0
+    fi
+
+    scanner=detect
+    if gitleaks git --help 2>&1 </dev/null | grep -q -- '--log-opts'; then
+      scanner=git
+    fi
+    scan_failed=0
+    sort -u "$tmp/refs" > "$tmp/sorted-refs"
+    while read -r target; do
+      commit=$(git rev-parse --verify --quiet "$target^{commit}") || {
+        echo "error: cannot resolve outgoing ref $target to a commit for gitleaks." >&2
+        scan_failed=1
+        continue
+      }
+      if merge_base=$(git merge-base "$base" "$commit" 2>/dev/null); then
+        if [ "$merge_base" = "$commit" ]; then
+          echo "No commits beyond $base in $commit; skipping gitleaks."
+          continue
+        fi
+        range="$merge_base..$commit"
+      else
+        # Scan all history when the outgoing commit has no common base.
+        range=$commit
+      fi
+      echo "Scanning outgoing commits: $range"
+      gitleaks "$scanner" --redact --no-banner --log-opts="$range" . </dev/null || scan_failed=1
+    done < "$tmp/sorted-refs"
+    exit "$scan_failed"
     ;;
 
   file-count)
