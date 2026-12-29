@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_mailbox.dart';
@@ -102,13 +100,31 @@ void main() {
     expect(mirror.copies, isEmpty);
   });
 
-  test('the function request carries no API key and no message text', () {
-    final encoded = jsonEncode(
-      directMessageMirrorExecutionBody(idToken: 'token', messageId: 'dm-1'),
+  test('the default mirror sends nothing and completes', () async {
+    const mirror = NoopDirectMessageMirror();
+    final message = StoredDirectMessage(
+      id: 'dm-1',
+      threadId: 'thread-1',
+      senderId: 'uid-alice',
+      senderName: 'Fellow Member',
+      recipientIds: const ['uid-bob'],
+      recipientNames: const ['Community Member'],
+      participantIds: const ['uid-alice', 'uid-bob'],
+      content: body,
+      sentAt: DateTime.utc(2026, 12, 28),
     );
-    expect(encoded.contains('apiKey'), isFalse);
-    expect(encoded.contains('X-Appwrite-Key'), isFalse);
-    expect(encoded.contains(body), isFalse);
-    expect(encoded.contains('dm-1'), isTrue);
+    await expectLater(mirror.copyMessage(message), completes);
+
+    final firestore = FakeFirebaseFirestore();
+    final mailbox = FirestoreDirectMessageMailbox(firestore: firestore);
+    final result = await mailbox.sendMessage(
+      senderId: 'uid-alice',
+      senderName: 'Fellow Member',
+      recipients: const [bob],
+      content: body,
+    );
+    expect(result.outcome, DirectMessageSendOutcome.delivered);
+    final stored = await firestore.collection('direct_messages').doc(result.message.id).get();
+    expect(stored.exists, isTrue);
   });
 }

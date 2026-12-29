@@ -5,92 +5,119 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../../../core/appwrite/appwrite_config.dart';
+import '../../../core/config/app_flavor.dart';
+import '../../../core/sync/feature_votes_powersync_bootstrap.dart';
 import '../../branding/domain/community_brand_config.dart';
 import '../domain/calm_notification_preferences.dart';
 import '../domain/direct_message_push_policy.dart';
 
-/// Appwrite function that sends the notification. Public id, not a secret.
-const directMessagePushFunctionId = 'dm-push';
-
 /// A delivered Firestore message is the only one that may ask for a card.
 bool shouldRequestDirectMessagePush(String outcomeName) => outcomeName == 'delivered';
 
-/// Tells the Appwrite function about this phone, then returns.
-/// Failures stay on the device. The message itself is already stored.
-Future<void> registerDirectMessagePush(CalmNotificationPreferences prefs) async {
-  final token = prefs.fcmToken;
-  final acceptable = shouldSendDirectMessagePush(
-    enabled: prefs.enabled,
-    schedule: prefs.schedule.name,
-    fcmToken: token,
-  );
-  await _execute({
-    'action': 'register',
-    'enabled': prefs.enabled && prefs.schedule.name != 'muted',
-    'schedule': prefs.schedule.name,
-    'fcmToken': acceptable ? token : '',
-  }, waitForResponse: true);
+String? _gateway;
+
+/// Uses the same gateway origin as PowerSync. Disabled until startup, and always
+/// disabled for production.
+void configureDirectMessagePush(AppFlavor flavor) {
+  _gateway = flavor.isProduction
+      ? null
+      : resolveFeatureVotesSyncEndpointConfig(flavor: flavor)?.gatewayBaseUrl;
 }
 
-/// Asks the function to fan out a card for a message that Firestore accepted.
+/// Sends authenticated registration and delivery requests to the gateway.
+class DirectMessagePushClient {
+  DirectMessagePushClient({
+    required this.gateway,
+    required this.getIdToken,
+    required this.client,
+    this.bema = false,
+  });
+
+  final String gateway;
+  final Future<String?> Function() getIdToken;
+  final http.Client client;
+  final bool bema;
+
+  Future<void> register(CalmNotificationPreferences prefs) {
+    final acceptable = shouldSendDirectMessagePush(
+      enabled: prefs.enabled,
+      schedule: prefs.schedule.name,
+      fcmToken: prefs.fcmToken,
+    );
+    final enabled = prefs.enabled && prefs.schedule != CalmDigestSchedule.muted;
+    if (!shouldExecuteDirectMessagePushCall(bema: bema, action: 'register', enabled: enabled)) {
+      return Future.value();
+    }
+    return _post('/api/push/register', {
+      'enabled': enabled,
+      'schedule': prefs.schedule.name,
+      'fcmToken': acceptable ? prefs.fcmToken : '',
+    });
+  }
+
+  Future<void> send(String messageId) {
+    if (messageId.trim().isEmpty ||
+        !shouldExecuteDirectMessagePushCall(bema: bema, action: 'send', enabled: true)) {
+      return Future.value();
+    }
+    return _post('/api/push/direct-message', {'messageId': messageId});
+  }
+
+  Future<void> _post(String path, Map<String, Object?> body) async {
+    try {
+      final token = await getIdToken();
+      if (token == null || token.isEmpty) return;
+      final response = await client
+          .post(
+            Uri.parse(gateway).resolve(path),
+            headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint('dm-push http ${response.statusCode}');
+      }
+    } catch (error) {
+      // The message remains in Firestore and the preference remains stored.
+      debugPrint('dm-push request failed: ${error.runtimeType}');
+    }
+  }
+}
+
+/// Registers this phone with the gateway for the signed-in member.
+Future<void> registerDirectMessagePush(CalmNotificationPreferences prefs) =>
+    _withClient((client) => client.register(prefs));
+
+/// Asks the gateway to notify recipients of a message that Firestore accepted.
 Future<void> requestDirectMessagePush(String messageId) async {
   if (messageId.trim().isEmpty) return;
-  await _execute({'action': 'send', 'messageId': messageId});
+  await _withClient((client) => client.send(messageId));
 }
 
-Future<void> _execute(Map<String, Object?> body, {bool waitForResponse = false}) async {
+Future<void> _withClient(Future<void> Function(DirectMessagePushClient) action) async {
+  final gateway = _gateway;
+  if (gateway == null) return;
+  http.Client? client;
   try {
-    if (!shouldExecuteDirectMessagePushCall(
-      bema: kIsBemaBrand,
-      action: body['action'] as String?,
-      enabled: body['enabled'] == true,
-    )) {
-      return;
-    }
     if (Firebase.apps.isEmpty) return;
-    final user = FirebaseAuth.instance.currentUser;
+    final auth = FirebaseAuth.instance;
+    final user = auth.currentUser;
     if (user == null) return;
-    final idToken = await user.getIdToken();
-    if (idToken == null || idToken.isEmpty) return;
-
-    final config = AppwriteConfig.fromEnvironment;
-    if (!config.isConfigured) return;
-
-    final url = Uri.parse(
-      '${config.endpoint.trim()}/functions/$directMessagePushFunctionId/executions',
+    client = http.Client();
+    await action(
+      DirectMessagePushClient(
+        gateway: gateway,
+        client: client,
+        bema: kIsBemaBrand,
+        getIdToken: () async {
+          final token = await user.getIdToken();
+          return auth.currentUser?.uid == user.uid ? token : null;
+        },
+      ),
     );
-    final response = await http.post(
-      url,
-      headers: {'Content-Type': 'application/json', 'X-Appwrite-Project': config.projectId.trim()},
-      body: jsonEncode({
-        'body': jsonEncode({...body, 'idToken': idToken}),
-        'async': !waitForResponse,
-      }),
-    );
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      debugPrint('dm-push http ${response.statusCode}');
-      return;
-    }
-
-    if (waitForResponse) {
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map) return;
-      final outer = decoded is Map<String, dynamic> ? decoded : Map<String, dynamic>.from(decoded);
-      final status = outer['responseStatusCode'];
-      final responseBody = (outer['responseBody'] ?? '').toString().replaceAll(
-        RegExp(r'eyJ[A-Za-z0-9_\-.]+'),
-        '[token]',
-      );
-      debugPrint('dm-push register $status $responseBody');
-    } else {
-      debugPrint('dm-push request accepted');
-    }
   } catch (error) {
-    // The message remains in Firestore. A later send can try the card again.
-    final raw = error.toString().replaceAll(RegExp(r'eyJ[A-Za-z0-9_\-.]+'), '[token]');
-    final brief = raw.length > 160 ? raw.substring(0, 160) : raw;
-    debugPrint('dm-push request failed: ${error.runtimeType} $brief');
+    debugPrint('dm-push request failed: ${error.runtimeType}');
+  } finally {
+    client?.close();
   }
 }

@@ -233,7 +233,7 @@ class FirestoreDirectMessageMailbox implements DirectMessageMailbox {
     DirectMessageMirror? mirror,
     this.isProduction = false,
   }) : _firestore = firestore,
-       _mirror = mirror ?? AppwriteFunctionDirectMessageMirror();
+       _mirror = mirror ?? const NoopDirectMessageMirror();
 
   final FirebaseFirestore? _firestore;
   final DirectMessageMirror _mirror;

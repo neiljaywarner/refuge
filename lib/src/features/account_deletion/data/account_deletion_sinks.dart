@@ -1,4 +1,3 @@
-import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -46,7 +45,7 @@ class InMemoryAccountDeletionSink implements AccountDeletionSink {
 }
 
 /// Writes `self_deleted_accounts/{flavor}_{userId}` and merges the profile.
-class FirestoreAccountDeletionSink implements AccountDeletionSink {
+class FirestoreAccountDeletionSink implements AccountDeletionSink, PartialAccountDeletionSink {
   FirestoreAccountDeletionSink({this.injectedFirestore, this.firebaseReady});
 
   static const tombstoneCollection = 'self_deleted_accounts';
@@ -95,7 +94,29 @@ class FirestoreAccountDeletionSink implements AccountDeletionSink {
     try {
       final snapshot = await fs.collection(tombstoneCollection).doc('${flavor}_$userId').get();
       final data = snapshot.data();
-      return data != null && data['softDeleted'] == true && data['flavor'] == flavor;
+      final tombstoned = data != null && data['softDeleted'] == true && data['flavor'] == flavor;
+      // The per-flavor tombstone alone blocks sign-in and allows restore.
+      // users/{userId} is shared by every flavor, so its fields cannot decide
+      // whether this flavor's account is deleted.
+      return tombstoned;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> isDeletionComplete({required String userId, required String flavor}) async {
+    if (!await isSoftDeleted(userId: userId, flavor: flavor)) return false;
+    final fs = firestore;
+    if (fs == null) return false;
+    try {
+      // softDelete writes the tombstone first, then the profile patch. Without
+      // the profile patch the member must be able to retry both writes.
+      final profile = await fs.collection(usersCollection).doc(userId).get();
+      final profileData = profile.data();
+      return profileData != null &&
+          profileData['softDeleted'] == true &&
+          profileData['flavor'] == flavor;
     } catch (_) {
       return false;
     }
@@ -124,105 +145,4 @@ class FirestoreAccountDeletionSink implements AccountDeletionSink {
       throw const AccountDeletionSinkException('Firestore could not restore the account.');
     }
   }
-}
-
-/// Admin or client operation that records the soft delete in Appwrite.
-abstract interface class AppwriteAccountDeletionRemote {
-  Future<void> markSoftDeleted(AccountDeletionRecord record);
-
-  Future<bool> isSoftDeleted({required String userId, required String flavor});
-
-  Future<void> clearSoftDeleted({
-    required String userId,
-    required String flavor,
-    required DateTime restoredAt,
-  });
-}
-
-/// Client-session prefs update. Blocking the user (`status: false`) is an
-/// admin action and is not available to the signed-in member SDK.
-class AppwritePrefsAccountDeletionRemote implements AppwriteAccountDeletionRemote {
-  AppwritePrefsAccountDeletionRemote(this._account);
-
-  final Account _account;
-
-  @override
-  Future<void> markSoftDeleted(AccountDeletionRecord record) async {
-    try {
-      await _account.get();
-      await _account.updatePrefs(prefs: record.toMap());
-    } on AccountDeletionSinkException {
-      rethrow;
-    } catch (error) {
-      // Firebase Auth is the member session. Appwrite prefs exist only when
-      // that same person also has an Appwrite session. A guest 401 must not
-      // undo the Firestore tombstone or keep them signed in.
-      if (_isMissingAppwriteSession(error)) return;
-      throw const AccountDeletionSinkException('Appwrite could not save the deletion.');
-    }
-  }
-
-  @override
-  Future<bool> isSoftDeleted({required String userId, required String flavor}) async {
-    try {
-      final user = await _account.get();
-      final prefs = user.prefs.data;
-      return prefs['softDeleted'] == true && prefs['flavor'] == flavor && prefs['userId'] == userId;
-    } catch (error) {
-      if (_isMissingAppwriteSession(error)) return true;
-      return false;
-    }
-  }
-
-  @override
-  Future<void> clearSoftDeleted({
-    required String userId,
-    required String flavor,
-    required DateTime restoredAt,
-  }) async {
-    try {
-      await _account.get();
-      await _account.updatePrefs(
-        prefs: {
-          ...AccountDeletionRecord.directoryRestorePatch(restoredAt),
-          'userId': userId,
-          'flavor': flavor,
-        },
-      );
-    } on AccountDeletionSinkException {
-      rethrow;
-    } catch (error) {
-      if (_isMissingAppwriteSession(error)) return;
-      throw const AccountDeletionSinkException('Appwrite could not restore the account.');
-    }
-  }
-}
-
-bool _isMissingAppwriteSession(Object error) {
-  if (error is! AppwriteException) return false;
-  final code = error.code;
-  return code == 401 || code == 403;
-}
-
-class AppwriteAccountDeletionSink implements AccountDeletionSink {
-  AppwriteAccountDeletionSink({required this.remote});
-
-  final AppwriteAccountDeletionRemote remote;
-
-  @override
-  String get name => 'appwrite';
-
-  @override
-  Future<void> softDelete(AccountDeletionRecord record) => remote.markSoftDeleted(record);
-
-  @override
-  Future<bool> isSoftDeleted({required String userId, required String flavor}) =>
-      remote.isSoftDeleted(userId: userId, flavor: flavor);
-
-  @override
-  Future<void> restore({
-    required String userId,
-    required String flavor,
-    required DateTime restoredAt,
-  }) => remote.clearSoftDeleted(userId: userId, flavor: flavor, restoredAt: restoredAt);
 }

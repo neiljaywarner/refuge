@@ -5,20 +5,18 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   app_links
   battery_plus
-  cloud_firestore
   connectivity_plus
   desktop_webview_auth
-  desktop_webview_window
   file_selector_windows
+  firebase_core
+  cloud_firestore
   firebase_app_check
   firebase_auth
-  firebase_core
   firebase_remote_config
   permission_handler_windows
-  share_plus
   stream_webrtc_flutter
   url_launcher_windows
-  window_to_front
+  share_plus
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
