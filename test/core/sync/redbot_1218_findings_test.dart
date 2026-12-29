@@ -266,6 +266,8 @@ void main() {
             authUids: authUids,
             databasePath: path,
             httpClient: client(),
+            // The VM is not web; stand in for browser tabs sharing one sync worker.
+            sharedTabDrain: true,
           ))!;
 
       Future<String?> ownerOf(PowerSyncDatabase database) async =>

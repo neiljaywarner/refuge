@@ -131,9 +131,22 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     );
   }
 
+  // 31-bit bound: on JavaScript `1 << 32` is 0, and `Random().nextInt(0)` throws a RangeError.
   static final _lockHolder =
-      '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 32)}';
+      '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(uploadLockRandomBound)}';
   static var _lockCounter = 0;
+
+  /// Databases whose `sync_upload_lock` table this isolate already created.
+  static final _lockTablesReady = Expando<bool>('sync_upload_lock ready');
+
+  static Future<void> _ensureUploadLockTable(PowerSyncDatabase database) async {
+    if (_lockTablesReady[database] ?? false) return;
+    await database.execute(
+      'CREATE TABLE IF NOT EXISTS sync_upload_lock '
+      '(id INTEGER PRIMARY KEY NOT NULL, holder TEXT, expires_at INTEGER NOT NULL DEFAULT 0)',
+    );
+    _lockTablesReady[database] = true;
+  }
 
   /// Claims the cross-tab upload lock stored in the shared database.
   ///
@@ -141,10 +154,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   /// through whichever tab connected first. The tab that owns the queue may
   /// upload it directly, so every upload path takes this lock first.
   static Future<String?> _claimUploadLock(PowerSyncDatabase database) async {
-    await database.execute(
-      'CREATE TABLE IF NOT EXISTS sync_upload_lock '
-      '(id INTEGER PRIMARY KEY NOT NULL, holder TEXT, expires_at INTEGER NOT NULL DEFAULT 0)',
-    );
+    await _ensureUploadLockTable(database);
     final holder = '$_lockHolder-${_lockCounter++}';
     final now = DateTime.now().millisecondsSinceEpoch;
     await database.execute(
@@ -176,7 +186,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         [holder],
       );
 
-  static const _uploadLockLease = Duration(minutes: 2);
+  static const _uploadLockLease = Duration(seconds: 30);
 
   /// Uploads queued writes that belong to [expectedOwnerUid] when another tab's
   /// connector is the one the shared sync worker calls.
@@ -210,12 +220,28 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     }
   }
 
+  /// Renews [holder]'s lease, or stops this upload when another uploader took the lock.
+  static Future<void> _requireUploadLock(PowerSyncDatabase database, String holder) async {
+    if (!await _renewUploadLock(database, holder)) {
+      throw const GatewayAuthException(409, 'Another tab took over the upload lock');
+    }
+  }
+
+  /// Completes [tx] only while [holder] still owns the lock, so a stale uploader never
+  /// removes a transaction that the new holder has not finished uploading.
+  Future<void> _completeIfHeld(
+    PowerSyncDatabase database,
+    String holder,
+    CrudTransaction tx,
+  ) async {
+    await _requireUploadLock(database, holder);
+    await tx.complete();
+  }
+
   Future<void> _uploadTransactions(PowerSyncDatabase database, String holder) async {
     while (true) {
       // Keep the lease alive across a long backlog, and stop if another tab took the lock.
-      if (!await _renewUploadLock(database, holder)) {
-        throw const GatewayAuthException(409, 'Another tab took over the upload lock');
-      }
+      await _requireUploadLock(database, holder);
       final tx = await database.getNextCrudTransaction();
       if (tx == null) break;
       final crud = [
@@ -224,7 +250,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
             {'op': entry.op.toJson(), 'table': entry.table, 'id': entry.id, 'opData': entry.opData},
       ];
       if (crud.isEmpty) {
-        await tx.complete();
+        await _completeIfHeld(database, holder, tx);
         continue;
       }
 
@@ -241,6 +267,10 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
           throw const GatewayAuthException(409, 'Upload queue belongs to another member');
         }
       }
+      // Credential retrieval has no timeout. If the lease lapsed meanwhile and another
+      // uploader sent this transaction and later ones, posting the saved copy now would
+      // resend it out of order.
+      await _requireUploadLock(database, holder);
 
       final response = await _httpClient
           .post(
@@ -257,7 +287,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         lastUploadConfirmed = true;
         lastUploadFailure = null;
-        await tx.complete();
+        await _completeIfHeld(database, holder, tx);
         try {
           onUploadConfirmed?.call();
         } on Object {
@@ -272,7 +302,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         );
         lastUploadConfirmed = false;
         lastUploadFailure = failure;
-        await tx.complete();
+        await _completeIfHeld(database, holder, tx);
         try {
           onUploadRejected?.call(failure);
         } on Object {
@@ -293,3 +323,8 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     if (_ownsClient) _httpClient.close();
   }
 }
+
+/// Largest exclusive bound passed to `Random().nextInt` for an upload-lock holder id.
+///
+/// Kept to 31 bits so it stays positive on the JavaScript web runtime.
+const uploadLockRandomBound = 0x7fffffff;

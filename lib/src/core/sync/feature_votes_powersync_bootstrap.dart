@@ -31,6 +31,7 @@ class FeatureVotesPowerSyncHandle {
     required this.endpoints,
     required this._getIdToken,
     this._httpClient,
+    required this._sharedTabDrain,
   });
 
   /// Opened local PowerSync SQLite database.
@@ -41,6 +42,9 @@ class FeatureVotesPowerSyncHandle {
 
   final Future<String?> Function(String uid) _getIdToken;
   final http.Client? _httpClient;
+
+  /// Whether tabs can share one sync worker, so this tab may need to drain its own queue.
+  final bool _sharedTabDrain;
   StreamSubscription<String?>? _authSubscription;
   Future<void> _pending = Future.value();
   GatewayPowerSyncConnector? _connector;
@@ -103,10 +107,15 @@ class FeatureVotesPowerSyncHandle {
         expectedOwnerUid: uid,
       );
       await database.connect(connector: connector);
-      _ownedQueueTimer ??= Timer.periodic(
-        const Duration(seconds: 1),
-        (_) => unawaited(_drainOwnedQueue()),
-      );
+      // Writes queued before this claim or member change must not wait for a new edit:
+      // the shared worker may upload through another member's connector, which skips them.
+      unawaited(_drainOwnedQueue());
+      if (_sharedTabDrain) {
+        _ownedQueueTimer ??= Timer.periodic(
+          const Duration(seconds: 1),
+          (_) => unawaited(_drainOwnedQueue()),
+        );
+      }
     } catch (error, stack) {
       AppLogger.warning('⚠️ [PowerSync] Auth change not applied: $error', error, stack);
     }
@@ -144,6 +153,10 @@ class FeatureVotesPowerSyncHandle {
   }
 
   Stream<GatewayUploadFailure?> get uploadFailures => _uploadFailures.stream;
+
+  /// Whether the periodic shared-queue drain is running.
+  @visibleForTesting
+  bool get debugOwnedQueueTimerActive => _ownedQueueTimer?.isActive ?? false;
 
   void _recordUploadFailure(GatewayUploadFailure? failure) {
     if (!_uploadFailures.isClosed) _uploadFailures.add(failure);
@@ -196,6 +209,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   PowerSyncDatabaseOpener? openDatabase,
   FutureOr<String>? databasePath,
   http.Client? httpClient,
+  bool sharedTabDrain = kIsWeb,
   Future<void> Function(PowerSyncDatabase database)? initializeDatabase,
   Duration initializeTimeout = const Duration(seconds: 10),
 }) async {
@@ -225,6 +239,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
       endpoints: endpoints,
       getIdToken: getIdToken ?? _defaultGetIdToken,
       httpClient: httpClient,
+      sharedTabDrain: sharedTabDrain,
     );
     final uids = authUids ?? _defaultAuthUids();
     if (uids != null) handle._listen(uids);
