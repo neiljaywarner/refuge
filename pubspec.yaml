@@ -73,6 +73,8 @@ dependencies:
     path: packages/refuge_sensory_ui
   refuge_spaces_ui:
     path: packages/refuge_spaces_ui
+  refuge_install_ui:
+    path: packages/refuge_install_ui
 
 dev_dependencies:
   flutter_test:
