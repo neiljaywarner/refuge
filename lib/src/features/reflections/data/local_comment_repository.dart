@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+
+import '../../auth/domain/preprod_demo_account.dart';
+
 import 'package:firebase_core/firebase_core.dart';
 
 import '../../../core/logging/app_logger.dart';
@@ -60,6 +63,7 @@ class LocalCommentRepository implements CommentRepository {
   static const Duration defaultFirestoreTimeout = Duration(seconds: 2);
 
   String? get _authorUid {
+    if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;
     final override = currentUid;
     if (override != null) return override();
     try {
@@ -71,6 +75,8 @@ class LocalCommentRepository implements CommentRepository {
   }
 
   FirebaseFirestore? get firestore {
+    // A pre-prod demo session has no Firebase user. Keep comments local.
+    if (preProdDemoSessionStore.isActive) return null;
     if (customFirestore != null) return customFirestore;
     try {
       if (Firebase.apps.isNotEmpty) {

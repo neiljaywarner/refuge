@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../domain/saved_posts_repository.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 
 const _savedPostsTimeout = Duration(seconds: 2);
 
@@ -15,6 +16,7 @@ class FirestoreSavedPostsRepository implements SavedPostsRepository {
   final FirebaseFirestore? customFirestore;
 
   FirebaseFirestore? get _firestore {
+    if (preProdDemoSessionStore.isActive) return null;
     if (customFirestore != null) return customFirestore;
     try {
       if (Firebase.apps.isNotEmpty) return FirebaseFirestore.instance;
