@@ -332,7 +332,9 @@ class RefugeHomeScreen extends HookConsumerWidget {
       if (homeSubView.value == BelongHomeSubView.comingSoonItem &&
           activeComingSoonItem.value != null) {
         final item = activeComingSoonItem.value!;
-        if (item.slug == 'actually_autistic_events') {
+        // Sample event cards stay hidden until real Events ship (#1269).
+        const showSampleEvents = bool.fromEnvironment('SHOW_SAMPLE_AUTISTIC_EVENTS');
+        if (showSampleEvents && item.slug == 'actually_autistic_events') {
           return ActuallyAutisticEventsView(
             onBackToSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
           );
