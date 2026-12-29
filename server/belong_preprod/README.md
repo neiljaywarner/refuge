@@ -64,6 +64,29 @@ Browser calls are limited to the dev, staging, and QA Firebase Hosting
 origins, plus loopback. The production site is refused. `OPTIONS` answers
 the preflight for `Content-Type` and `X-Belong-Preprod-Token`.
 
+## Direct-message push (#1240)
+
+The Flutter client sends a Firebase ID token as \`Authorization: Bearer ...\` to
+\`POST /api/push/register\` and \`POST /api/push/direct-message\` on the same
+gateway origin as PowerSync. \`belong-dev.refugesite.com\` must proxy
+\`/api/push/*\` to this server (see \`ops/Caddyfile.snippet\`). These two routes do
+not use the shared preprod header. They always verify the Firebase ID token.
+
+- \`register\` stores \`{enabled, schedule, fcmToken}\` for the authenticated uid.
+  Turning alerts off or choosing \`muted\` clears the stored device token.
+- \`direct-message\` accepts only \`{messageId}\`, reads that message from Firestore
+  with the caller's token, and returns 403 unless the caller sent it.
+- \`push_devices\` and \`push_deliveries\` are server-only. Do not add them to
+  PowerSync sync streams or the \`/batch\` allowlist.
+- Set \`FCM_SERVICE_ACCOUNT_JSON\` only in the preprod server environment. The
+  server obtains and refreshes its own FCM access token. Without it, sending
+  returns \`sent: 0\` and \`push credential is not configured\`.
+- Back up the database and previous server image before deploying.
+  Migration \`0003_push_devices_uid.sql\` renames \`push_devices.member_id\` to \`uid\`
+  and preserves existing rows. To roll back the server, first run
+  \`ALTER TABLE push_devices RENAME COLUMN uid TO member_id;\` and
+  \`DELETE FROM schema_migrations WHERE filename = '0003_push_devices_uid.sql';\`.
+
 ## Client flag
 
 Default builds do not set these, and `FLAVOR=prod` ignores them.

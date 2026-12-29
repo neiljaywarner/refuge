@@ -32,6 +32,14 @@ void main() {
     expect(sqlStatements(sql).single, contains('ADD COLUMN IF NOT EXISTS member_revisions'));
   });
 
+  test('push migration renames the owner column and keeps devices private', () {
+    final sql = File('migrations/0003_push_devices_uid.sql').readAsStringSync();
+    expect(sql, contains('ALTER TABLE push_devices RENAME COLUMN member_id TO uid;'));
+    expect(sql, contains('CREATE TABLE IF NOT EXISTS push_deliveries'));
+    expect(sql, contains('REVOKE ALL ON push_devices FROM PUBLIC'));
+    expect(sqlStatements(sql), hasLength(4));
+  });
+
   test('passwords file is refused when the secret is missing', () {
     final directory = Directory.systemTemp.createTempSync('belong-preprod-');
     addTearDown(() => directory.deleteSync(recursive: true));

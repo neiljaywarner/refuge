@@ -22,3 +22,9 @@ belong-preprod.refugesite.com {
 
 	respond "Belong preprod API" 404
 }
+
+# Add this handle to the belong-dev.refugesite.com site block, ahead of its
+# general /api/* handler, so the client calls push on its PowerSync gateway origin.
+# handle /api/push/* {
+#     reverse_proxy belong-preprod-server:8082
+# }

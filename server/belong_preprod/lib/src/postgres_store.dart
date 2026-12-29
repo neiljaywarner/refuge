@@ -78,9 +78,9 @@ class PostgresBelongStore implements BelongStore {
   Future<void> upsertDevice(PushDevice device) async {
     await pool.execute(
       pg.Sql.named('''
-        INSERT INTO push_devices (member_id, enabled, schedule, fcm_token, updated_at)
+        INSERT INTO push_devices (uid, enabled, schedule, fcm_token, updated_at)
         VALUES (@member_id, @enabled, @schedule, @fcm_token, NOW())
-        ON CONFLICT (member_id) DO UPDATE SET
+        ON CONFLICT (uid) DO UPDATE SET
           enabled = EXCLUDED.enabled,
           schedule = EXCLUDED.schedule,
           fcm_token = EXCLUDED.fcm_token,
@@ -98,13 +98,13 @@ class PostgresBelongStore implements BelongStore {
   @override
   Future<PushDevice?> readDevice(String memberId) async {
     final result = await pool.execute(
-      pg.Sql.named('SELECT * FROM push_devices WHERE member_id = @member_id'),
+      pg.Sql.named('SELECT * FROM push_devices WHERE uid = @member_id'),
       parameters: {'member_id': memberId},
     );
     if (result.isEmpty) return null;
     final row = result.first.toColumnMap();
     return PushDevice(
-      memberId: row['member_id'].toString(),
+      memberId: row['uid'].toString(),
       enabled: row['enabled'] == true,
       schedule: row['schedule'].toString(),
       fcmToken: row['fcm_token'].toString(),

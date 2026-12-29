@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 
 import 'models.dart';
+import 'push_api.dart';
 import 'store.dart';
 
 class const HandlerResult(final int status, final Map<String, Object?> body);
@@ -24,6 +25,7 @@ const belongPreprodOrigins = <String>{
   'https://dev-belongonthespectrum.web.app',
   'https://stg-belongonthespectrum.web.app',
   'https://qa-belongonthespectrum.web.app',
+  'https://belong-dev.refugesite.com',
 };
 
 /// Dev, staging, and QA web origins, plus loopback. The production site is refused.
@@ -54,6 +56,7 @@ class BelongHandlers {
     this.canSendPush = false,
     this.pushSender,
     this.memberVerifier,
+    this.pushApi,
     this.issueFiler,
     DateTime Function()? clock,
     Random? random,
@@ -67,6 +70,7 @@ class BelongHandlers {
   final bool canSendPush;
   final PushSender? pushSender;
   final MemberTokenVerifier? memberVerifier;
+  final PushApi? pushApi;
   final Future<({int number, String htmlUrl})?> Function(FeedbackNote note)? issueFiler;
   final DateTime Function() _clock;
   final Random _random;
@@ -95,6 +99,38 @@ class BelongHandlers {
         'auth': apiToken.trim().isEmpty ? 'open' : 'token',
         'timestamp': _clock().toUtc().toIso8601String(),
       });
+    }
+
+    if (isPushApiPath(path)) {
+      // These routes use only Firebase authentication, never the shared
+      // preprod header or an ID token supplied in the request body.
+      final api = pushApi;
+      final verifier = memberVerifier;
+      final header = normalized['authorization'] ?? '';
+      final token = header.startsWith('Bearer ') ? header.substring(7).trim() : '';
+      if (verifier == null || token.isEmpty || token.contains('\n') || token.contains('\r')) {
+        return const HandlerResult(401, {'error': 'member token was refused'});
+      }
+      String? uid;
+      try {
+        uid = await verifier(token);
+      } catch (_) {
+        uid = null;
+      }
+      if (uid == null || uid.isEmpty) {
+        return const HandlerResult(401, {'error': 'member token was refused'});
+      }
+      if (api == null) {
+        return const HandlerResult(503, {'error': 'push service is unavailable'});
+      }
+      final result = await api.handle(
+        method: verb,
+        path: path,
+        uid: uid,
+        idToken: token,
+        body: body,
+      );
+      return HandlerResult(result.status, result.body);
     }
 
     final backup = path == '/api/v1/backup/rows';

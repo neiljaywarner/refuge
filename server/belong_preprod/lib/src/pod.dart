@@ -46,6 +46,8 @@ const belongWebPaths = <String>[
   '/api/v1/dm-mirror',
   '/api/v1/mailbox',
   '/api/v1/dm-push',
+  '/api/push/register',
+  '/api/push/direct-message',
   '/api/v1/feature-votes',
   '/api/v1/feedback',
   '/api/v1/session-audit',
