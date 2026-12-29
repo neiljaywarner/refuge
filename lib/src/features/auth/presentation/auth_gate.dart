@@ -109,9 +109,7 @@ class _AuthGateState extends ConsumerState<AuthGate> {
     _lastAdoptedAccount = null;
     unawaited(
       widget.repository.adoptSignedInAccount(
-        _cacheAccountFor(
-          _effectiveSession(ref.read(authRepositoryProvider).currentSession()),
-        ),
+        _cacheAccountFor(_effectiveSession(ref.read(authRepositoryProvider).currentSession())),
       ),
     );
     setState(() {});
@@ -219,6 +217,16 @@ class _AuthGateState extends ConsumerState<AuthGate> {
         setState(() => _reloadedSession = null);
         final session = next.value;
         if (session != null) {
+          // A real member who signs in during a demo session takes over, so the
+          // demo ends before the member's account is adopted. A signed-out
+          // Firebase session leaves the demo session alone.
+          if (preProdDemoSessionEndsOnSignIn(
+            demoActive: preProdDemoSessionStore.isActive,
+            demoEnabled: preProdDemoAccountConfig.enabledFor(ref.read(appFlavorProvider)),
+            memberSignedIn: session.isSignedIn,
+          )) {
+            preProdDemoSessionStore.clear();
+          }
           unawaited(widget.repository.adoptSignedInAccount(_cacheAccountFor(session)));
         }
       }

@@ -97,6 +97,33 @@ void main() {
     });
   });
 
+  group('preProdDemoSessionEndsOnSignIn', () {
+    test('a real member signing in ends an active demo session', () {
+      expect(
+        preProdDemoSessionEndsOnSignIn(demoActive: true, demoEnabled: true, memberSignedIn: true),
+        isTrue,
+      );
+    });
+
+    test('a signed-out Firebase session keeps the demo session', () {
+      expect(
+        preProdDemoSessionEndsOnSignIn(demoActive: true, demoEnabled: true, memberSignedIn: false),
+        isFalse,
+      );
+    });
+
+    test('nothing ends when no demo session is active or the demo is disabled', () {
+      expect(
+        preProdDemoSessionEndsOnSignIn(demoActive: false, demoEnabled: true, memberSignedIn: true),
+        isFalse,
+      );
+      expect(
+        preProdDemoSessionEndsOnSignIn(demoActive: true, demoEnabled: false, memberSignedIn: true),
+        isFalse,
+      );
+    });
+  });
+
   group('PreProdDemoSessionStore', () {
     test('holds the session in memory and notifies listeners', () {
       final store = PreProdDemoSessionStore();

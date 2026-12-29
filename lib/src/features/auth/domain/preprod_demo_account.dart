@@ -5,6 +5,16 @@ import '../../../core/config/app_flavor.dart';
 /// Compile-time opt-in for the pre-prod demo button (`--dart-define=PREPROD_DEMO_ACCOUNT=true`).
 const bool kPreProdDemoAccountOptIn = bool.fromEnvironment('PREPROD_DEMO_ACCOUNT');
 
+/// Whether an auth-stream session ends an active pre-prod demo session.
+///
+/// A real signed-in member replaces the demo identity. A signed-out Firebase
+/// session does not, because the demo runs without a Firebase account.
+bool preProdDemoSessionEndsOnSignIn({
+  required bool demoActive,
+  required bool demoEnabled,
+  required bool memberSignedIn,
+}) => demoActive && demoEnabled && memberSignedIn;
+
 /// Synthetic user id the pre-prod gateway mints demo tokens for.
 const String kPreProdDemoUserId = 'demo-preprod-member';
 
