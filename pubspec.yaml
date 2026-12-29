@@ -67,6 +67,10 @@ dependencies:
     path: packages/refuge_feed_controls
   refuge_events_ui:
     path: packages/refuge_events_ui
+  refuge_navigation_ui:
+    path: packages/refuge_navigation_ui
+  refuge_sensory_ui:
+    path: packages/refuge_sensory_ui
 
 dev_dependencies:
   flutter_test:
