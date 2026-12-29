@@ -254,6 +254,7 @@ test/features/reflections/reflection_post_media_test.dart
 test/features/reflections/save_for_later_bookmarks_test.dart
 test/features/reflections/saved_posts_repository_slice_test.dart
 test/features/reflections/powersync_saved_posts_live_wiring_test.dart
+test/features/reflections/powersync_posts_comments_test.dart
 test/features/reflections/saved_for_later_functional_audit_test.dart
 test/features/reflections/single_send_replies_test.dart
 test/features/search/community_search_tag_match_test.dart
@@ -270,3 +271,4 @@ test/tool/deploy_dev_web_notes_test.dart
 test/tool/dev_yopmail_e2e_test.dart
 test/tool/scrub_and_seed_reflections_test.dart
 test/widget_test.dart
+test/features/reflections/powersync_posts_comments_owner_test.dart

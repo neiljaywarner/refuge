@@ -31,4 +31,17 @@ Schema refugeSyncSchemaFor({bool savedPostsUploadsEnabled = false}) => Schema([
   savedPostsUploadsEnabled
       ? const Table(_savedPostsTable, _savedPostsColumns)
       : const Table.localOnly(_savedPostsTable, _savedPostsColumns),
+  const Table('belong_posts', [
+    Column.text('author_id'),
+    Column.text('space_key'),
+    Column.text('data'),
+    Column.text('created_at'),
+  ]),
+  const Table('belong_comments', [
+    Column.text('author_id'),
+    Column.text('post_id'),
+    Column.text('parent_comment_id'),
+    Column.text('data'),
+    Column.text('created_at'),
+  ]),
 ]);
