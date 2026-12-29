@@ -112,6 +112,8 @@ blockers, **Belong v1.1 - Production Cutover** (#19) for cutover-only work, and
 - **Production Hosting:** roll back to the previous Hosting release in the Firebase console, or
   redeploy the baseline tag `belong-1.0-prod-appwrite-baseline-2026-12-28` through the release
   procedure with owner approval. Never move or delete the baseline tags.
+  To restore Hosting without deploying Android, run the Deploy workflow with `production=true`
+  and `deploy_android=false`.
 - **Firebase pre-production:** only with Neil's approval, redeploy a known-good `main` commit, or roll back the Hosting release
   in the Firebase console.
 - **belong-dev (RackNerd):** restore the previous web build from the backup recorded at the last
