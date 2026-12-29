@@ -105,18 +105,13 @@ class _AuthGateState extends ConsumerState<AuthGate> {
     // Reload saved bookmarks for the demo scope (or the signed-out scope when
     // the demo ends). The Firebase session is unchanged, so the usual account
     // adoption would treat this as a no-op.
-    final demo =
-        preProdDemoSessionStore.isActive &&
-        preProdDemoAccountConfig.enabledFor(ref.read(appFlavorProvider));
     _adoptScheduled = false;
     _lastAdoptedAccount = null;
     unawaited(
       widget.repository.adoptSignedInAccount(
-        demo
-            ? kPreProdDemoUserId
-            : _accountForCache(
-                _effectiveSession(ref.read(authRepositoryProvider).currentSession()),
-              ),
+        _cacheAccountFor(
+          _effectiveSession(ref.read(authRepositoryProvider).currentSession()),
+        ),
       ),
     );
     setState(() {});
@@ -152,11 +147,22 @@ class _AuthGateState extends ConsumerState<AuthGate> {
     return id;
   }
 
+  /// The account whose saved bookmarks the cache should hold.
+  ///
+  /// An active pre-prod demo session wins over the Firebase session, which is
+  /// unchanged (usually signed out) while the demo runs, so every adoption
+  /// path stays on the demo scope until the demo ends.
+  String? _cacheAccountFor(AuthSession session) =>
+      preProdDemoSessionStore.isActive &&
+          preProdDemoAccountConfig.enabledFor(ref.read(appFlavorProvider))
+      ? kPreProdDemoUserId
+      : _accountForCache(session);
+
   String? _lastAdoptedAccount;
   bool _adoptScheduled = false;
 
   void _adoptCachedAccount(AuthSession session) {
-    final accountId = _accountForCache(session);
+    final accountId = _cacheAccountFor(session);
     if (_adoptScheduled && _lastAdoptedAccount == accountId) return;
     _adoptScheduled = true;
     _lastAdoptedAccount = accountId;
@@ -213,7 +219,7 @@ class _AuthGateState extends ConsumerState<AuthGate> {
         setState(() => _reloadedSession = null);
         final session = next.value;
         if (session != null) {
-          unawaited(widget.repository.adoptSignedInAccount(_accountForCache(session)));
+          unawaited(widget.repository.adoptSignedInAccount(_cacheAccountFor(session)));
         }
       }
     });
