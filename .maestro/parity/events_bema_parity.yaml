@@ -1,10 +1,10 @@
 appId: com.belongonthespectrum.refuge.dev
 # Black-box Events and Bema weekly parity (Slice 5).
-# Opens Actually Autistic Events, verifies accessible cards and local RSVP,
+# Opens Actually Autistic Events, verifies the Coming Soon placeholder,
 # then Weekly Study / Bema gathering surfaces, and returns to the feed.
 # Does not join a live call.
 # Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see subflows/dev_saved_account_home.yaml.
-name: "Events, Bema weekly, and safe RSVP/join surfaces (parity)"
+name: "Events Coming Soon, Bema weekly, and safe join surfaces (parity)"
 tags:
   - parity
   - events
@@ -38,34 +38,20 @@ tags:
     id: "space_tile_actually_autistic_events"
 - extendedWaitUntil:
     visible:
-      id: "actually_autistic_events_view"
+      id: "coming_soon_view"
     timeout: 15000
 - assertVisible: ".*Coming Soon.*"
-- assertVisible: ".*Actually Autistic Weekly Online Fellowship.*"
-- assertVisible:
+- assertVisible: ".*Upcoming sensory-friendly meetups & gatherings.*"
+- assertVisible: ".*Tracked on GitHub Roadmap • Issue #28.*"
+- assertNotVisible: ".*Actually Autistic Weekly Online Fellowship.*"
+- assertNotVisible: ".*Sensory-Friendly Board Game Night.*"
+- assertNotVisible: "RSVP"
+- assertNotVisible:
+    id: "actually_autistic_events_view"
+- assertNotVisible:
     id: "event_card_event-weekly-online"
 - tapOn:
-    id: "event_open_event-weekly-online"
-- extendedWaitUntil:
-    visible:
-      id: "event_detail_event-weekly-online"
-    timeout: 10000
-- assertVisible: ".*Quiet room available.*"
-- tapOn:
-    id: "event_rsvp_event-weekly-online"
-- extendedWaitUntil:
-    visible: ".*Cancel RSVP.*"
-    timeout: 10000
-- tapOn:
-    id: "event_rsvp_event-weekly-online"
-- extendedWaitUntil:
-    visible: ".*RSVP.*"
-    timeout: 10000
-- assertNotVisible: ".*Cancel RSVP.*"
-- tapOn:
-    id: "event_detail_back_button"
-- tapOn:
-    id: "events_back_button"
+    id: "coming_soon_back_to_spaces"
 - scrollUntilVisible:
     element:
       id: "space_tile_study"

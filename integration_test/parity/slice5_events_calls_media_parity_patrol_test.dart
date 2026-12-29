@@ -9,7 +9,7 @@ import '../patrol_app_harness.dart';
 /// and composer media edge cases. Selectors are Semantics identifiers and
 /// user-visible copy only.
 void main() {
-  patrolTest('parity: events cards, local RSVP restore, weekly study, return to feed', ($) async {
+  patrolTest('parity: events Coming Soon placeholder, weekly study, return to feed', ($) async {
     await pumpDevReadOnlyHome($);
     expect(find.bySemanticsIdentifier('feed_tab'), findsOneWidget);
 
@@ -19,27 +19,17 @@ void main() {
     await $(find.bySemanticsIdentifier('space_tile_actually_autistic_events')).tap();
     await $.pumpAndSettle();
 
-    expect(find.bySemanticsIdentifier('actually_autistic_events_view'), findsOneWidget);
-    expect($('Coming Soon'), findsWidgets);
-    expect($('Actually Autistic Weekly Online Fellowship'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('event_card_event-weekly-online'), findsOneWidget);
+    expect(find.bySemanticsIdentifier('coming_soon_view'), findsOneWidget);
+    expect($('Coming Soon'), findsOneWidget);
+    expect($('Upcoming sensory-friendly meetups & gatherings'), findsOneWidget);
+    expect($('Tracked on GitHub Roadmap • Issue #28'), findsOneWidget);
+    expect($('Actually Autistic Weekly Online Fellowship'), findsNothing);
+    expect($('Sensory-Friendly Board Game Night'), findsNothing);
+    expect($('RSVP'), findsNothing);
+    expect(find.bySemanticsIdentifier('actually_autistic_events_view'), findsNothing);
+    expect(find.bySemanticsIdentifier('event_card_event-weekly-online'), findsNothing);
 
-    await $(find.bySemanticsIdentifier('event_open_event-weekly-online')).tap();
-    await $.pumpAndSettle();
-    expect(find.bySemanticsIdentifier('event_detail_event-weekly-online'), findsOneWidget);
-    expect($('Quiet room available'), findsOneWidget);
-
-    await $(find.bySemanticsIdentifier('event_rsvp_event-weekly-online')).tap();
-    await $.pumpAndSettle();
-    expect($('Cancel RSVP'), findsWidgets);
-    await $(find.bySemanticsIdentifier('event_rsvp_event-weekly-online')).tap();
-    await $.pumpAndSettle();
-    expect($('RSVP'), findsWidgets);
-    expect($('Cancel RSVP'), findsNothing);
-
-    await $(find.bySemanticsIdentifier('event_detail_back_button')).tap();
-    await $.pumpAndSettle();
-    await $(find.bySemanticsIdentifier('events_back_button')).tap();
+    await $(find.byKey(const Key('coming_soon_back_to_spaces'))).tap();
     await $.pumpAndSettle();
 
     await $(find.bySemanticsIdentifier('space_tile_study')).scrollTo();
