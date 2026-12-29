@@ -24,7 +24,7 @@ void configureDirectMessagePush(AppFlavor flavor) {
       : resolveFeatureVotesSyncEndpointConfig(flavor: flavor)?.gatewayBaseUrl;
 }
 
-/// Sends authenticated registration and delivery requests to Serverpod.
+/// Sends authenticated registration and delivery requests to the gateway.
 class DirectMessagePushClient {
   DirectMessagePushClient({
     required this.gateway,
@@ -84,11 +84,11 @@ class DirectMessagePushClient {
   }
 }
 
-/// Registers this phone with Serverpod for the signed-in member.
+/// Registers this phone with the gateway for the signed-in member.
 Future<void> registerDirectMessagePush(CalmNotificationPreferences prefs) =>
     _withClient((client) => client.register(prefs));
 
-/// Asks Serverpod to notify recipients of a message that Firestore accepted.
+/// Asks the gateway to notify recipients of a message that Firestore accepted.
 Future<void> requestDirectMessagePush(String messageId) async {
   if (messageId.trim().isEmpty) return;
   await _withClient((client) => client.send(messageId));
