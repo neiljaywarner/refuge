@@ -10,9 +10,13 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
 has() { command -v "$1" >/dev/null 2>&1; }
 
-if ! git -c core.quotePath=false diff --no-renames --name-only "$base...HEAD" -- > "$tmp/all" 2>/dev/null; then
-  echo "warning: cannot compare HEAD with $base; skipping $step. Run git fetch origin develop."
-  exit 0
+# Secret scanning uses the actual outgoing refs and has its own history fallback.
+: > "$tmp/all"
+if [ "$step" != gitleaks ]; then
+  if ! git -c core.quotePath=false diff --no-renames --name-only "$base...HEAD" -- > "$tmp/all" 2>/dev/null; then
+    echo "warning: cannot compare HEAD with $base; skipping $step. Run git fetch origin develop."
+    exit 0
+  fi
 fi
 : > "$tmp/dart"
 : > "$tmp/all-dart"
