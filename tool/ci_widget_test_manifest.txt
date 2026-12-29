@@ -15,7 +15,6 @@ test/tool/prune_client_session_audits_deadline_test.dart
 test/tool/prune_client_session_audits_test.dart
 test/tool/session_audit_wiki_test.dart
 test/core/build/build_identity_test.dart
-test/core/geometry/point_test.dart
 test/core/config/app_flavor_hosting_urls_test.dart
 test/core/firebase/ban_standing_delete_rules_test.dart
 test/core/firebase/community_analytics_posthog_gate_test.dart
@@ -71,6 +70,7 @@ test/features/circle_parity_release_readiness_bdd_test.dart
 test/features/concurrency/multi_user_concurrency_bdd_test.dart
 test/features/direct_messages_and_events_test.dart
 test/features/parity/slice5_events_calls_media_semantics_test.dart
+test/features/parity/dual_backend_darkbox_parity_patrol_test.dart
 test/features/feed/feed_stream_resilience_test.dart
 test/features/feed_spaces_round_trip_test.dart
 test/features/navigation/this_space_vs_all_spaces_test.dart
