@@ -1675,6 +1675,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.0"
+  refuge_events_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_events_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
   refuge_feed_controls:
     dependency: "direct main"
     description:
@@ -1686,6 +1693,27 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/refuge_install_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_navigation_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_navigation_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_sensory_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_sensory_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_spaces_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_spaces_ui"
       relative: true
     source: path
     version: "0.0.1"

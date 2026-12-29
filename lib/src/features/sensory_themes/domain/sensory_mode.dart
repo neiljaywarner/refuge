@@ -1,2 +1,1 @@
-/// Visual ergonomics matching calm-tech accessibility and low-stimulation standards.
-enum SensoryMode { clean, sage, charcoal, contrast }
+export 'package:refuge_sensory_ui/refuge_sensory_ui.dart' show SensoryMode;
