@@ -241,7 +241,10 @@ void main() {
         fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
         currentUid: () => 'member-a',
       );
-      await posts.deleteByAuthor(authorName: 'Community member', authorId: 'member-a');
+      await expectLater(
+        posts.deleteByAuthor(authorName: 'Community member', authorId: 'member-a'),
+        throwsA(isA<PowerSyncEraseUnconfirmedException>()),
+      );
       expect(await ids('belong_posts'), {'post-b'});
     });
 
@@ -352,6 +355,105 @@ void main() {
       );
       expect(comment.id, 'comment-kept');
     });
+
+    test('imported bookmark snapshot is dropped on sign-out and account switch', () async {
+      final psOnly = Post(
+        id: 'ps-bookmark-only',
+        authorName: 'Member A',
+        spaceKey: 'general_chat',
+        toneTag: 'Support',
+        content: 'Private PowerSync reflection',
+        timestamp: DateTime.utc(2026, 12, 27, 20),
+        reactions: const {},
+        authorId: 'member-a',
+      );
+      await database.execute(
+        'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+        [psOnly.id, 'member-a', 'general_chat', jsonEncode(psOnly.toJson()), ''],
+      );
+      final posts = PowerSyncPostRepository(
+        database: database,
+        fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+        currentUid: () => 'member-a',
+      );
+      await posts.adoptAccount('member-a');
+      await posts.toggleSavePost(postId: psOnly.id);
+      expect((await posts.getSavedPosts()).map((p) => p.id), contains(psOnly.id));
+
+      // Sign out: imported snapshot must not stay readable in fallback feed.
+      await posts.adoptAccount(null);
+      expect(
+        (await posts.getPosts(spaceKey: 'general_chat')).map((p) => p.id),
+        isNot(contains(psOnly.id)),
+      );
+      final watched = await posts.watchPosts(spaceKey: 'general_chat').first;
+      expect(watched.map((p) => p.id), isNot(contains(psOnly.id)));
+    });
+
+    test(
+      'synced rows with incompatible JSON field types are skipped without breaking reads',
+      () async {
+        final validPost = Post(
+          id: 'post-valid',
+          authorName: 'Community member',
+          spaceKey: 'general_chat',
+          toneTag: 'Support',
+          content: 'Valid reflection',
+          timestamp: DateTime.utc(2026, 12, 27, 21),
+          reactions: const {},
+          authorId: 'member-a',
+        );
+        await database.execute(
+          'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+          ['post-bad', 'member-a', 'general_chat', '{"id":"post-bad","content":17}', ''],
+        );
+        await database.execute(
+          'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+          [validPost.id, 'member-a', 'general_chat', jsonEncode(validPost.toJson()), ''],
+        );
+        final posts = PowerSyncPostRepository(
+          database: database,
+          fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+          currentUid: () => 'member-a',
+        );
+        expect((await posts.getPosts(spaceKey: 'general_chat')).map((p) => p.id), ['post-valid']);
+        expect(
+          (await posts.watchPosts(spaceKey: 'general_chat').firstWhere((l) => l.isNotEmpty))
+              .map((p) => p.id),
+          ['post-valid'],
+        );
+
+        final validComment = Comment(
+          id: 'comment-valid',
+          postId: 'post-valid',
+          authorName: 'Community member',
+          content: 'Valid comment',
+          timestamp: DateTime.utc(2026, 12, 27, 21, 5),
+        );
+        await database.execute(
+          'INSERT INTO belong_comments (id, author_id, post_id, parent_comment_id, data, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          ['comment-bad', 'member-a', 'post-valid', null, '{"id":"comment-bad","content":17}', ''],
+        );
+        await database.execute(
+          'INSERT INTO belong_comments (id, author_id, post_id, parent_comment_id, data, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [validComment.id, 'member-a', 'post-valid', null, jsonEncode(validComment.toJson()), ''],
+        );
+        final comments = PowerSyncCommentRepository(
+          database: database,
+          isDevMode: false,
+          initialComments: [],
+          currentUid: () => 'member-a',
+        );
+        expect((await comments.getComments(postId: 'post-valid')).map((c) => c.id), [
+          'comment-valid',
+        ]);
+        expect(
+          (await comments.watchComments(postId: 'post-valid').firstWhere((l) => l.isNotEmpty))
+              .map((c) => c.id),
+          ['comment-valid'],
+        );
+      },
+    );
   });
 }
 

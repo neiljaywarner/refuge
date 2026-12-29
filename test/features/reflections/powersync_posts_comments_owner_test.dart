@@ -190,12 +190,45 @@ void main() {
     expect(await ids('belong_posts'), containsAll(['post-a', 'post-b']));
     expect(await ids('belong_comments'), containsAll(['comment-a', 'comment-b']));
 
-    // Once the queue belongs to member-a again, the self-erase deletes only their rows.
+    // Once the queue belongs to member-a again, the self-erase deletes only their
+    // local rows and still fails closed so offline or HTTP 403 uploads cannot mark
+    // server-side PowerSync erase complete.
     await claim('member-a');
-    await posts.deleteByAuthor(authorName: 'Community member', authorId: 'member-a');
-    await comments.deleteByAuthor(authorName: 'Community member', authorId: 'member-a');
+    await expectLater(
+      posts.deleteByAuthor(authorName: 'Community member', authorId: 'member-a'),
+      throwsA(isA<PowerSyncEraseUnconfirmedException>()),
+    );
+    await expectLater(
+      comments.deleteByAuthor(authorName: 'Community member', authorId: 'member-a'),
+      throwsA(isA<PowerSyncEraseUnconfirmedException>()),
+    );
     expect(await ids('belong_posts'), {'post-b'});
     expect(await ids('belong_comments'), {'comment-b'});
+  });
+
+  test('an unclaimed write stamps sync_owner so member B first claim clears it', () async {
+    final posts = PowerSyncPostRepository(
+      database: database,
+      fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+      currentUid: () => 'member-a',
+    );
+    await posts.createPost(_post('post-unclaimed', 'member-a'));
+    final ownerRow = await database.getOptional('SELECT uid FROM sync_owner');
+    expect(ownerRow?['uid'], 'member-a');
+    expect(await database.getNextCrudTransaction(), isNotNull);
+
+    // Member B runs the same _claimQueue transaction as FeatureVotesPowerSyncHandle.
+    await database.writeTransaction((tx) async {
+      final owner = (await tx.getOptional('SELECT uid FROM sync_owner'))?['uid'];
+      if (owner != null && owner != 'member-b') {
+        await tx.execute('SELECT powersync_clear(0)');
+      }
+      await tx.execute('DELETE FROM sync_owner');
+      await tx.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-b']);
+    });
+
+    expect(await database.getNextCrudTransaction(), isNull);
+    expect(await ids('belong_posts'), isEmpty);
   });
 }
 

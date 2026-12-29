@@ -105,26 +105,19 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   Future<int> deleteByAuthor({required String authorName, String? authorId}) async {
     final uid = authorId?.trim() ?? '';
     final viewer = _viewerUid;
-    if (uid.isEmpty || viewer.isEmpty || viewer != uid) {
-      // Display names are not unique, and the owner-scoped gateway refuses a
-      // moderator's DELETE of another member's rows. Leave shared rows alone and
-      // report the PowerSync erase as unconfirmed so Circle Ban keeps it pending.
-      await fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
-      throw const PowerSyncEraseUnconfirmedException('posts');
+    if (uid.isNotEmpty && viewer.isNotEmpty && viewer == uid) {
+      // Self-erase removes local SQLite rows only when this member still owns the
+      // shared queue. Queuing a local DELETE is not server confirmation (uploads
+      // may be offline or rejected with HTTP 403), so fail closed below.
+      await enqueueIfQueueOwnedBy(database, uid, 'DELETE FROM belong_posts WHERE author_id = ?', [
+        uid,
+      ]);
     }
-    // The viewer is this repository's account, not the shared queue owner. Another
-    // tab can claim the queue, so check sync_owner inside the DELETE transaction.
-    final owned = await enqueueIfQueueOwnedBy(
-      database,
-      uid,
-      'DELETE FROM belong_posts WHERE author_id = ?',
-      [uid],
-    );
-    if (!owned) {
-      await fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
-      throw const PowerSyncEraseUnconfirmedException('posts');
-    }
-    return fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
+    await fallback.deleteByAuthor(authorName: authorName, authorId: authorId);
+    // Neither a moderator client (refused by the owner-scoped gateway) nor an
+    // offline/queued self-erase can confirm server-side PowerSync deletion.
+    // Keep Circle Ban pending until a privileged server-side erase confirms it.
+    throw const PowerSyncEraseUnconfirmedException('posts');
   }
 
   @override
@@ -203,19 +196,21 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
 
   @override
   Future<void> toggleSavePost({required String postId}) async {
-    final localFallback = fallback;
-    if (localFallback is ReflectionsPostRepository) {
-      final row = await database.getOptional('SELECT data FROM belong_posts WHERE id = ?', [
-        postId,
-      ]);
-      final local = row == null ? null : _postFromData(row['data']);
-      if (local != null) localFallback.absorbLocalSnapshot(local);
-    } else if (localFallback is LocalPostRepository) {
-      final row = await database.getOptional('SELECT data FROM belong_posts WHERE id = ?', [
-        postId,
-      ]);
-      final local = row == null ? null : _postFromData(row['data']);
-      if (local != null) localFallback.absorbCloudPosts([local]);
+    if (_signedIn) {
+      final localFallback = fallback;
+      if (localFallback is ReflectionsPostRepository || localFallback is LocalPostRepository) {
+        final row = await database.getOptional('SELECT data FROM belong_posts WHERE id = ?', [
+          postId,
+        ]);
+        final local = row == null ? null : _postFromData(row['data']);
+        if (local != null) {
+          if (localFallback is ReflectionsPostRepository) {
+            localFallback.absorbLocalSnapshot(local);
+          } else if (localFallback is LocalPostRepository) {
+            localFallback.absorbPrivateSnapshot(local);
+          }
+        }
+      }
     }
     await fallback.toggleSavePost(postId: postId);
   }
@@ -250,7 +245,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
       return Post.fromJson(Map<String, dynamic>.from(decoded));
-    } on FormatException {
+    } on Object {
       return null;
     }
   }

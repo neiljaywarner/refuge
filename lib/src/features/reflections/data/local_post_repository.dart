@@ -17,6 +17,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
   final SavedPostsStore _savedPostsStore;
   final List<Post> _store = [];
   final Set<String> _savedPostIds = {};
+  final Set<String> _privateSnapshotIds = {};
   final StreamController<List<Post>> _controller = StreamController<List<Post>>.broadcast();
   late final Future<void> _hydrationFuture;
   String? _adoptedAccount;
@@ -69,6 +70,9 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
         .toList();
 
     if (missingPosts.isNotEmpty) {
+      if (_adoptedAccount != null) {
+        _privateSnapshotIds.addAll(missingPosts.map((post) => post.id));
+      }
       _store.addAll(missingPosts);
       changed = true;
     }
@@ -100,6 +104,10 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     _adoptedAccount = normalized;
     _savedPostsStore.adoptAccount(normalized);
     _savedPostIds.clear();
+    if (_privateSnapshotIds.isNotEmpty) {
+      _store.removeWhere((post) => _privateSnapshotIds.contains(post.id));
+      _privateSnapshotIds.clear();
+    }
     for (var i = 0; i < _store.length; i++) {
       if (_store[i].isSaved) {
         _store[i] = _store[i].copyWith(isSaved: false);
@@ -148,6 +156,16 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
       return !cloudIds.contains(post.id);
     });
     if (_store.length != before) _notify();
+  }
+
+  /// Inserts a signed-in-only snapshot (such as a PowerSync post being
+  /// bookmarked) without applying cloud-merge semantics; dropped on sign-out or
+  /// account switch.
+  void absorbPrivateSnapshot(Post post) {
+    if (_store.any((existing) => existing.id == post.id)) return;
+    _privateSnapshotIds.add(post.id);
+    _store.add(post);
+    _notify();
   }
 
   /// Merges cloud rows into the local feed, preserving a local bookmark.
