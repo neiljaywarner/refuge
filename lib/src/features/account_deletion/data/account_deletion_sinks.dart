@@ -45,7 +45,7 @@ class InMemoryAccountDeletionSink implements AccountDeletionSink {
 }
 
 /// Writes `self_deleted_accounts/{flavor}_{userId}` and merges the profile.
-class FirestoreAccountDeletionSink implements AccountDeletionSink {
+class FirestoreAccountDeletionSink implements AccountDeletionSink, PartialAccountDeletionSink {
   FirestoreAccountDeletionSink({this.injectedFirestore, this.firebaseReady});
 
   static const tombstoneCollection = 'self_deleted_accounts';
@@ -95,10 +95,23 @@ class FirestoreAccountDeletionSink implements AccountDeletionSink {
       final snapshot = await fs.collection(tombstoneCollection).doc('${flavor}_$userId').get();
       final data = snapshot.data();
       final tombstoned = data != null && data['softDeleted'] == true && data['flavor'] == flavor;
-      if (!tombstoned) return false;
-      // softDelete writes the tombstone first, then the profile patch. A tombstone
-      // without the profile patch is a partial delete, so report it as not done
-      // and let the member retry both writes.
+      // The per-flavor tombstone alone blocks sign-in and allows restore.
+      // users/{userId} is shared by every flavor, so its fields cannot decide
+      // whether this flavor's account is deleted.
+      return tombstoned;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> isDeletionComplete({required String userId, required String flavor}) async {
+    if (!await isSoftDeleted(userId: userId, flavor: flavor)) return false;
+    final fs = firestore;
+    if (fs == null) return false;
+    try {
+      // softDelete writes the tombstone first, then the profile patch. Without
+      // the profile patch the member must be able to retry both writes.
       final profile = await fs.collection(usersCollection).doc(userId).get();
       final profileData = profile.data();
       return profileData != null &&

@@ -77,7 +77,7 @@ class AccountDeletionRecord {
   );
 }
 
-/// One place that can record a soft delete (memory, Firestore, or Appwrite).
+/// One place that can record a soft delete (memory or Firestore).
 abstract interface class AccountDeletionSink {
   String get name;
 
@@ -91,6 +91,12 @@ abstract interface class AccountDeletionSink {
     required String flavor,
     required DateTime restoredAt,
   });
+}
+
+/// A sink that can have blocked sign-in before every deletion write finished.
+abstract interface class PartialAccountDeletionSink {
+  /// True only when no deletion write remains to be retried.
+  Future<bool> isDeletionComplete({required String userId, required String flavor});
 }
 
 /// Coordinates confirmation, tombstones, and sign-in blocking.
@@ -175,7 +181,13 @@ class AccountDeletionRepository {
     if (sinks.isEmpty) return false;
     for (final sink in sinks) {
       try {
-        final deleted = await sink.isSoftDeleted(userId: userId, flavor: flavor);
+        final deleted = switch (sink) {
+          final PartialAccountDeletionSink partial => await partial.isDeletionComplete(
+            userId: userId,
+            flavor: flavor,
+          ),
+          _ => await sink.isSoftDeleted(userId: userId, flavor: flavor),
+        };
         if (!deleted) return false;
       } catch (_) {
         return false;

@@ -90,35 +90,67 @@ void main() {
     });
   });
 
-  test(
-    'a tombstone without the profile patch is a partial delete and reads as not deleted',
-    () async {
-      final firestore = MockFirebaseFirestore();
-      final tombstones = MockCollection();
-      final users = MockCollection();
-      final tombstoneDoc = MockDocument();
-      final userDoc = MockDocument();
-      final tombstoneSnap = MockSnapshot();
-      final userSnap = MockSnapshot();
-      when(() => firestore.collection(FirestoreAccountDeletionSink.tombstoneCollection))
-          .thenReturn(tombstones);
-      when(() => firestore.collection(FirestoreAccountDeletionSink.usersCollection))
-          .thenReturn(users);
-      when(() => tombstones.doc(any())).thenReturn(tombstoneDoc);
-      when(() => users.doc(any())).thenReturn(userDoc);
-      when(() => tombstoneDoc.get()).thenAnswer((_) async => tombstoneSnap);
-      when(() => userDoc.get()).thenAnswer((_) async => userSnap);
-      when(() => tombstoneSnap.data()).thenReturn({'softDeleted': true, 'flavor': 'dev'});
-      when(() => userSnap.data()).thenReturn({'softDeleted': false});
+  test('a tombstone without the profile patch blocks sign-in and still allows a retry', () async {
+    final firestore = MockFirebaseFirestore();
+    final tombstones = MockCollection();
+    final users = MockCollection();
+    final tombstoneDoc = MockDocument();
+    final userDoc = MockDocument();
+    final tombstoneSnap = MockSnapshot();
+    final userSnap = MockSnapshot();
+    when(() => firestore.collection(FirestoreAccountDeletionSink.tombstoneCollection))
+        .thenReturn(tombstones);
+    when(() => firestore.collection(FirestoreAccountDeletionSink.usersCollection))
+        .thenReturn(users);
+    when(() => tombstones.doc(any())).thenReturn(tombstoneDoc);
+    when(() => users.doc(any())).thenReturn(userDoc);
+    when(() => tombstoneDoc.get()).thenAnswer((_) async => tombstoneSnap);
+    when(() => userDoc.get()).thenAnswer((_) async => userSnap);
+    when(() => tombstoneSnap.data()).thenReturn({'softDeleted': true, 'flavor': 'dev'});
+    when(() => userSnap.data()).thenReturn({'softDeleted': false});
 
-      final sink = FirestoreAccountDeletionSink(injectedFirestore: firestore);
+    final sink = FirestoreAccountDeletionSink(injectedFirestore: firestore);
 
-      expect(await sink.isSoftDeleted(userId: 'member-1', flavor: 'dev'), isFalse);
+    final repo = AccountDeletionRepository(sinks: [sink], flavor: 'dev');
+    Future<AccountDeletionRecord> retryDelete() => repo.softDeleteSelf(
+      userId: 'member-1',
+      displayName: 'Fellow Member',
+      email: 'tester@example.com',
+      confirmed: true,
+    );
 
-      when(() => userSnap.data()).thenReturn({'softDeleted': true, 'flavor': 'dev'});
-      expect(await sink.isSoftDeleted(userId: 'member-1', flavor: 'dev'), isTrue);
-    },
-  );
+    expect(await sink.isSoftDeleted(userId: 'member-1', flavor: 'dev'), isTrue);
+    expect(await repo.isSignInBlocked('member-1'), isTrue);
+    expect(await repo.isFullySoftDeleted('member-1'), isFalse);
+
+    when(() => tombstoneDoc.set(any(), any())).thenAnswer((_) async {});
+    when(() => userDoc.set(any(), any())).thenAnswer((_) async {});
+    await retryDelete();
+    verify(() => tombstoneDoc.set(any(), any())).called(1);
+    verify(() => userDoc.set(any(), any())).called(1);
+
+    when(() => userSnap.data()).thenReturn({'softDeleted': true, 'flavor': 'dev'});
+    expect(await repo.isFullySoftDeleted('member-1'), isTrue);
+    await expectLater(
+      retryDelete(),
+      throwsA(
+        isA<AccountDeletionException>().having((error) => error.code, 'code', 'already-deleted'),
+      ),
+    );
+
+    // Another flavor shares users/{userId}. Its state must not unblock this flavor.
+    when(() => userSnap.data()).thenReturn({'softDeleted': true, 'flavor': 'prod'});
+    expect(await repo.isSignInBlocked('member-1'), isTrue);
+    expect(await repo.isFullySoftDeleted('member-1'), isFalse);
+
+    when(() => userSnap.data()).thenReturn({'softDeleted': false});
+    await repo.restoreSelf(userId: 'member-1', confirmed: true);
+    verify(() => tombstoneDoc.set(any(), any())).called(1);
+    verify(() => userDoc.set(any(), any())).called(1);
+
+    when(() => tombstoneSnap.data()).thenReturn({'softDeleted': false, 'flavor': 'dev'});
+    expect(await repo.isSignInBlocked('member-1'), isFalse);
+  });
 
   group('AccountDeletionRepository with more than one sink', () {
     test('a later sink failure leaves the member able to retry', () async {

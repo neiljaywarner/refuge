@@ -11,7 +11,7 @@ final softDeleteSignInNoticeProvider = StateProvider<String?>((ref) => null);
 
 /// Active self-service deletion backend for the signed-in member.
 ///
-/// Firebase and Appwrite targets write Cloud Firestore, which is the only
+/// Signed-in cloud accounts write Cloud Firestore, which is the only
 /// deletion record. Memory is used for tests and the offline auth adapters.
 final accountDeletionRepositoryProvider = Provider<AccountDeletionRepository>((ref) {
   final flavor = ref.watch(appFlavorProvider).slug;
