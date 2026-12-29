@@ -1,0 +1,16 @@
+# bdd_widget_test (#926): generate only the opted-in feature for this first slice.
+# Other test/features/**/*.feature files stay readable specs until a later step.
+# customHeaders keep generated tests on package:flutter/material.dart. This
+# Flutter SDK still ships Material in the framework; material_ui is not a
+# dependency of the app.
+targets:
+  $default:
+    builders:
+      bdd_widget_test|featureBuilder:
+        generate_for:
+          - test/features/feedback/feedback_sheet_safe_area.feature
+        options:
+          stepFolderName: features/step
+          customHeaders:
+            - "import 'package:flutter/material.dart';"
+            - "import 'package:flutter_test/flutter_test.dart';"

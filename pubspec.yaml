@@ -92,6 +92,12 @@ dev_dependencies:
   nock: ^1.2.3
   path_provider_platform_interface: ^2.1.2
   url_launcher_platform_interface: ^2.3.2
+  # Gherkin widget tests (#926). Generate with:
+  # dart run build_runner build
+  # 3.1.0 needs build_runner 2.17 / analyzer 14, which conflict with
+  # belong_lints and pyramid_lint on analyzer 13. 3.0.5 + 2.16.1 resolve.
+  build_runner: 2.16.1
+  bdd_widget_test: 3.0.5
 
 # Project Script Automation (rps runner):
 # Evaluated against derry (Issue #835) and native Dart CLI tools (tool/*.dart) for Milestone 1.2:
