@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   sync-wiki:
+    # Only main publishes the wiki. A manual run from another branch does nothing.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
