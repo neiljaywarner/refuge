@@ -164,6 +164,13 @@ void main() {
     expect($.tester.takeException(), isNull);
   }
 
+  Future<void> drainSystemFontFrame(PatrolTester $) async {
+    // FontLoader.load can schedule a system-font relayout frame after the
+    // awaited load returns. Pump it before the widget tree is disposed.
+    await $.tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await $.tester.pump();
+  }
+
   group('Sort and filter popups stay up (#485, #671)', () {
     patrolWidgetTest('every sort option, rapid retap, and popup on the demo feed', ($) async {
       await pumpFeed($, repo: LocalPostRepository(isDevMode: false, initialPosts: samplePosts()));
@@ -186,6 +193,7 @@ void main() {
       await $.pumpAndSettle();
       expect(find.textContaining('For you'), findsOneWidget);
       expect($.tester.takeException(), isNull);
+      await drainSystemFontFrame($);
     });
 
     patrolWidgetTest('every tone filter then every sort on a narrow dark phone', ($) async {
@@ -204,6 +212,7 @@ void main() {
       }
 
       expect(find.byKey(const Key('feed_sort_popup_button')), findsOneWidget);
+      await drainSystemFontFrame($);
     });
 
     patrolWidgetTest('light theme empty feed survives every sort and filter', ($) async {
@@ -223,6 +232,7 @@ void main() {
         await tapToneFilter($, filter);
         expect(find.byKey(const Key('empty_reflections_placeholder')), findsOneWidget);
       }
+      await drainSystemFontFrame($);
     });
 
     patrolWidgetTest('failed comment metadata does not red-screen a sort tap', ($) async {
@@ -253,6 +263,7 @@ void main() {
         expect(find.textContaining('Quiet waters', skipOffstage: false), findsOneWidget);
       }
       expect($.tester.takeException(), isNull);
+      await drainSystemFontFrame($);
     });
 
     patrolWidgetTest('signed-in feed hides demo posts while sorts stay tappable', ($) async {
@@ -271,6 +282,7 @@ void main() {
         await tapSort($, option);
         expect(find.textContaining('Quiet waters'), findsOneWidget);
       }
+      await drainSystemFontFrame($);
     });
 
     patrolWidgetTest('captures dark and light sort-strip frames', ($) async {
@@ -305,6 +317,7 @@ void main() {
       await tapToneFilter($, '[Comfort Only]');
       await save('issue_485_after_light_comfort');
       expect($.tester.takeException(), isNull);
+      await drainSystemFontFrame($);
     });
   });
 }
