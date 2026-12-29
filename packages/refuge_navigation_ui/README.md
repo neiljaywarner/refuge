@@ -14,6 +14,8 @@ space filters, and the post composer stay in the host app.
 
 `BelongBottomNavBar` renders four tabs: Home, Notifications, Messages, Search.
 Pass `unreadNotificationsCount` from the host. Guest mode should pass `0`.
+Custom destination ids use `RefugeBottomNavBar`, which selects and reports
+taps by string id.
 
 `LargeFontHomeDrawer` is the large-text home menu. Pass a `spaceNavigation`
 widget for the open room's filters. `showVote` hides Vote & Feedback when a
@@ -37,5 +39,7 @@ BelongBottomNavBar(
 );
 ```
 
-A tenant can pass `destinations` to replace the Belong 1.0 tab set while
-keeping the same bar layout, contrast colors, and 48dp tap targets.
+A tenant can use `RefugeBottomNavBar` with its own destinations. Selection
+and taps use string ids. When those tabs would shrink below 48dp on a narrow
+bar, the row scrolls and each tab stays at least 48dp wide. The Belong 1.0
+four-tab layout stays equal-width.

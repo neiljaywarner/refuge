@@ -94,7 +94,10 @@ const List<RefugeNavDestination> belongBottomNavDestinations = [
   ),
 ];
 
-/// Adaptive bottom bar. Defaults to the Belong 1.0 destinations.
+/// Belong 1.0 bottom bar. Selection stays on [BelongBottomTab].
+///
+/// Custom destination ids belong on [RefugeBottomNavBar], which selects and
+/// reports taps by string id.
 class BelongBottomNavBar extends StatelessWidget {
   const BelongBottomNavBar({
     super.key,
@@ -102,7 +105,6 @@ class BelongBottomNavBar extends StatelessWidget {
     required this.onSelectTab,
     required this.isContrast,
     this.unreadNotificationsCount = 0,
-    this.destinations,
   });
 
   final BelongBottomTab currentTab;
@@ -110,12 +112,9 @@ class BelongBottomNavBar extends StatelessWidget {
   final bool isContrast;
   final int unreadNotificationsCount;
 
-  /// Optional tenant destinations. When omitted, Belong 1.0 tabs are used.
-  final List<RefugeNavDestination>? destinations;
-
   @override
   Widget build(BuildContext context) => RefugeBottomNavBar(
-    destinations: destinations ?? belongBottomNavDestinations,
+    destinations: belongBottomNavDestinations,
     currentDestinationId: currentTab.name,
     onSelectDestination: (id) {
       final tab = BelongBottomTab.values.asNameMap()[id];
@@ -172,12 +171,14 @@ class RefugeBottomNavBar extends StatelessWidget {
         // still fills its quarter of the width so the tap target stays large.
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              for (final destination in destinations)
-                Expanded(
-                  child: _BottomNavItem(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const minTapWidth = 48.0;
+              final fits =
+                  destinations.isEmpty || constraints.maxWidth / destinations.length >= minTapWidth;
+              final items = [
+                for (final destination in destinations)
+                  _BottomNavItem(
                     destination: destination,
                     isSelected: destination.id == currentDestinationId,
                     isContrast: isContrast,
@@ -186,8 +187,23 @@ class RefugeBottomNavBar extends StatelessWidget {
                     disableAnimations: disableAnimations,
                     onTap: () => onSelectDestination(destination.id),
                   ),
+              ];
+              // Belong 1.0 keeps four equal Expanded tabs. Extra destinations
+              // that would shrink below 48dp scroll instead of shrinking.
+              if (fits) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [for (final item in items) Expanded(child: item)],
+                );
+              }
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [for (final item in items) SizedBox(width: minTapWidth, child: item)],
                 ),
-            ],
+              );
+            },
           ),
         ),
       ),

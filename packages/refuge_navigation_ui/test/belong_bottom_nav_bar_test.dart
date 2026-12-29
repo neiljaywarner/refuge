@@ -182,6 +182,107 @@ void main() {
     await tester.pump();
     expect(selectedId, 'inbox');
   });
+
+  testWidgets('custom destination ids outside BelongBottomTab can select and receive taps', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    String? selectedId;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: RefugeBottomNavBar(
+            destinations: const [
+              RefugeNavDestination(
+                id: 'home',
+                label: 'Home',
+                icon: Icons.home_rounded,
+                semanticsIdentifier: 'bottom_nav_tab_home',
+              ),
+              RefugeNavDestination(
+                id: 'events',
+                label: 'Events',
+                icon: Icons.event_outlined,
+                semanticsIdentifier: 'bottom_nav_tab_events',
+              ),
+            ],
+            currentDestinationId: 'events',
+            onSelectDestination: (id) => selectedId = id,
+            isContrast: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('bottom_nav_tab_events')), findsOneWidget);
+    final selected = tester.getSemantics(find.bySemanticsIdentifier('bottom_nav_tab_events'));
+    expect(selected.flagsCollection.isSelected, Tristate.isTrue);
+    expect(selected.label, contains('Events tab, active'));
+
+    await tester.tap(find.byKey(const Key('bottom_nav_tab_events')));
+    await tester.pump();
+    expect(selectedId, 'events');
+    handle.dispose();
+  });
+
+  testWidgets('Belong 1.0 four tabs stay equal-width on a 360dp bar', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await _pumpNavBar(tester);
+
+    final widths = [
+      for (final tab in BelongBottomTab.values)
+        tester.getSize(find.byKey(Key('bottom_nav_tab_${tab.name}'))).width,
+    ];
+    expect(widths, everyElement(closeTo(90, 0.5)));
+    expect(find.byType(SingleChildScrollView), findsNothing);
+  });
+
+  testWidgets('narrow bar keeps each custom destination at least 48dp wide', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final destinations = [
+      for (var i = 0; i < 8; i++)
+        RefugeNavDestination(
+          id: 'tab_$i',
+          label: 'Tab $i',
+          icon: Icons.circle_outlined,
+          semanticsIdentifier: 'bottom_nav_tab_custom_$i',
+        ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: RefugeBottomNavBar(
+            destinations: destinations,
+            currentDestinationId: 'tab_0',
+            onSelectDestination: (_) {},
+            isContrast: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    for (var i = 0; i < 8; i++) {
+      final size = tester.getSize(find.byKey(Key('bottom_nav_tab_tab_$i')));
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+    }
+  });
 }
 
 Future<void> _pumpNavBar(
