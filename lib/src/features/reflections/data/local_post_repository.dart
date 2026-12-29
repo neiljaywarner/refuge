@@ -181,6 +181,7 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
         continue;
       }
       final incoming = _withReadableWeeklyBody(raw);
+      _privateSnapshotIds.remove(incoming.id);
       final saved = _savedPostIds.contains(incoming.id) || incoming.isSaved;
       if (saved) _savedPostIds.add(incoming.id);
       final index = _store.indexWhere((existing) => existing.id == incoming.id);

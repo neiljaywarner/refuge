@@ -32,6 +32,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   /// signed-in Firebase user decides whether cached rows are readable.
   String? _adoptedUid;
   var _adopted = false;
+  var _sessionGeneration = 0;
   final _sessionChanges = StreamController<void>.broadcast();
 
   static String? _firebaseUid() {
@@ -57,8 +58,9 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     _adopted = true;
     _adoptedUid = next;
     // Keep the previous member's queued writes; only hide them while signed out.
-    if (changed && !_sessionChanges.isClosed) {
-      _sessionChanges.add(null);
+    if (changed) {
+      _sessionGeneration++;
+      if (!_sessionChanges.isClosed) _sessionChanges.add(null);
     }
     await fallback.adoptSignedInAccount(accountId);
   }
@@ -196,12 +198,14 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
 
   @override
   Future<void> toggleSavePost({required String postId}) async {
+    final generation = _sessionGeneration;
     if (_signedIn) {
       final localFallback = fallback;
       if (localFallback is ReflectionsPostRepository || localFallback is LocalPostRepository) {
         final row = await database.getOptional('SELECT data FROM belong_posts WHERE id = ?', [
           postId,
         ]);
+        if (generation != _sessionGeneration || !_signedIn) return;
         final local = row == null ? null : _postFromData(row['data']);
         if (local != null) {
           if (localFallback is ReflectionsPostRepository) {
@@ -212,6 +216,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
         }
       }
     }
+    if (generation != _sessionGeneration) return;
     await fallback.toggleSavePost(postId: postId);
   }
 
@@ -222,10 +227,12 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   Stream<List<Post>> watchSavedPosts() => fallback.watchSavedPosts();
 
   Future<List<Post>> _localPosts({required String spaceKey}) async {
+    final generation = _sessionGeneration;
     if (!_signedIn) return const [];
     final rows = await database.getAll('SELECT data FROM belong_posts WHERE space_key = ?', [
       canonicalSpaceKey(spaceKey),
     ]);
+    if (generation != _sessionGeneration || !_signedIn) return const [];
     return [for (final row in rows) ?_postFromData(row['data'])];
   }
 

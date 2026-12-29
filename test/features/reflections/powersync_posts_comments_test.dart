@@ -454,6 +454,43 @@ void main() {
         );
       },
     );
+
+    test(
+      'stale toggleSavePost does not import snapshot or mutate bookmarks after sign-out',
+      () async {
+        final psOnly = Post(
+          id: 'ps-race-bookmark',
+          authorName: 'Member A',
+          spaceKey: 'general_chat',
+          toneTag: 'Support',
+          content: 'Race-condition PowerSync reflection',
+          timestamp: DateTime.utc(2026, 12, 27, 22),
+          reactions: const {},
+          authorId: 'member-a',
+        );
+        await database.execute(
+          'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+          [psOnly.id, 'member-a', 'general_chat', jsonEncode(psOnly.toJson()), ''],
+        );
+        final fallback = LocalPostRepository(isDevMode: false, initialPosts: []);
+        final posts = PowerSyncPostRepository(
+          database: database,
+          fallback: fallback,
+          currentUid: () => 'member-a',
+        );
+        await posts.adoptAccount('member-a');
+
+        final toggleFuture = posts.toggleSavePost(postId: psOnly.id);
+        await posts.adoptAccount(null);
+        await toggleFuture;
+
+        expect(
+          (await posts.getPosts(spaceKey: 'general_chat')).map((p) => p.id),
+          isNot(contains(psOnly.id)),
+        );
+        expect(fallback.isPostSaved(psOnly.id), isFalse);
+      },
+    );
   });
 }
 
