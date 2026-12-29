@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main, develop]
   workflow_dispatch:
 
 concurrency:
@@ -14,6 +16,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history so the format check can always find a merge base.
+          fetch-depth: 0
 
       - uses: subosito/flutter-action@v2
         with:
@@ -64,10 +69,23 @@ jobs:
           dart test
 
       - name: Check formatting
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          BASE_REF="${{ github.base_ref || 'main' }}"
-          git fetch origin "$BASE_REF" --depth=1 || true
-          CHANGED_FILES=$(git diff --name-only --diff-filter=d "origin/$BASE_REF"...HEAD | grep '\.dart$' || true)
+          set -euo pipefail
+          # PRs compare against their base branch. Pushes compare against the
+          # previous head. A missing base fails the step instead of skipping it.
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            RANGE="origin/$BASE_REF...HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            RANGE="$BEFORE...HEAD"
+          else
+            RANGE="HEAD^...HEAD"
+          fi
+          echo "Format check range: $RANGE"
+          CHANGED_FILES=$(git diff --name-only --diff-filter=d "$RANGE" | grep '\.dart$' || true)
           if [ -n "$CHANGED_FILES" ]; then
             echo "Checking formatting on changed Dart files:"
             echo "$CHANGED_FILES"
