@@ -215,6 +215,8 @@ test/core/presentation/belong_beta_label_test.dart
 test/features/admin/admin_ban_sociable_test.dart
 test/features/auth/demo_mode_vs_real_data_test.dart
 test/features/auth/sign_in_wall_title_test.dart
+test/features/auth/preprod_demo_account_test.dart
+test/features/reflections/preprod_sample_content_panel_test.dart
 test/features/auth/stage_1_auth_test.dart
 test/features/belong_icons_and_manifest_test.dart
 test/features/bema_weekly/bema_weekly_study_test.dart
@@ -272,3 +274,7 @@ test/tool/dev_yopmail_e2e_test.dart
 test/tool/scrub_and_seed_reflections_test.dart
 test/widget_test.dart
 test/features/reflections/powersync_posts_comments_owner_test.dart
+test/scripts/seed_belong_preprod_sample_test.dart
+test/core/sync/preprod_demo_connector_test.dart
+test/core/sync/preprod_demo_expiry_test.dart
+test/features/auth/preprod_demo_firebase_guard_test.dart

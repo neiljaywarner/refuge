@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+
+import '../../auth/domain/preprod_demo_account.dart';
+
 import 'package:firebase_core/firebase_core.dart';
 
 import '../../../core/logging/app_logger.dart';
@@ -57,6 +60,8 @@ class ReflectionsPostRepository implements PostRepository, AccountScopedCache {
   String get collectionName => isDevMode ? 'reflections_dev' : 'reflections';
 
   FirebaseFirestore? get firestore {
+    // A pre-prod demo session has no Firebase user. Stay on the local list.
+    if (preProdDemoSessionStore.isActive) return null;
     if (customFirestore != null) return customFirestore;
     try {
       if (Firebase.apps.isNotEmpty) return FirebaseFirestore.instance;
@@ -69,6 +74,7 @@ class ReflectionsPostRepository implements PostRepository, AccountScopedCache {
   /// Firebase uid of the signed-in member, or `null` when Firebase is absent
   /// (widget tests) or nobody is signed in.
   String? get _authorUid {
+    if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;
     try {
       if (Firebase.apps.isEmpty) return null;
       return FirebaseAuth.instance.currentUser?.uid;
