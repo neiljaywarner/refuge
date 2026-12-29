@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:refuge4serverpod/main.dart';
 import 'package:refuge4serverpod/src/features/bema_weekly/bema_this_week_card.dart';
 import 'package:refuge4serverpod/src/features/bema_weekly/bema_weekly_study.dart';
 import 'package:refuge4serverpod/src/features/events/presentation/actually_autistic_events_view.dart';
@@ -25,35 +26,78 @@ StreamVideoConfig get _configured => StreamVideoConfig.fromMap({
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('events view exposes cards, detail, and local RSVP identifiers', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(const MaterialApp(home: ActuallyAutisticEventsView()));
+  testWidgets('Actually Autistic Events shows the Coming Soon placeholder', (tester) async {
+    await tester.pumpWidget(RefugeApp(repository: LocalPostRepository()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('subnav_spaces_tab')));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsIdentifier('actually_autistic_events_view'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('events_coming_soon_banner'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('event_card_event-weekly-online'), findsOneWidget);
-    expect(find.bySemanticsIdentifier('event_rsvp_event-weekly-online'), findsOneWidget);
-    expect(find.byTooltip('RSVP on this device'), findsWidgets);
-
-    await tester.tap(find.bySemanticsIdentifier('event_open_event-weekly-online'));
+    final item = find.byKey(const Key('space_tile_actually_autistic_events'));
+    await tester.scrollUntilVisible(
+      item,
+      300,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('belong_spaces_directory_list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.bySemanticsIdentifier('event_detail_event-weekly-online'), findsOneWidget);
-    expect(find.text('Quiet room available'), findsOneWidget);
-
-    await tester.tap(find.bySemanticsIdentifier('event_rsvp_event-weekly-online'));
+    await tester.ensureVisible(item);
+    await tester.tap(item);
     await tester.pumpAndSettle();
-    expect(find.text('Cancel RSVP'), findsWidgets);
 
-    await tester.tap(find.bySemanticsIdentifier('event_rsvp_event-weekly-online'));
-    await tester.pumpAndSettle();
-    expect(find.text('RSVP'), findsWidgets);
+    expect(find.byType(ComingSoonView), findsOneWidget);
+    expect(find.bySemanticsIdentifier('coming_soon_view'), findsOneWidget);
+    expect(find.bySemanticsIdentifier('coming_soon_back_to_spaces'), findsOneWidget);
+    expect(find.bySemanticsIdentifier('actually_autistic_events_view'), findsNothing);
+    expect(find.bySemanticsIdentifier('event_card_event-weekly-online'), findsNothing);
+    expect(find.bySemanticsIdentifier('event_rsvp_event-weekly-online'), findsNothing);
+    expect(
+      find.descendant(of: find.byType(ComingSoonView), matching: find.text('Coming Soon')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ComingSoonView),
+        matching: find.text('Actually Autistic Events'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(ComingSoonView), matching: find.text('🗓️')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ComingSoonView),
+        matching: find.text('Upcoming sensory-friendly meetups & gatherings'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ComingSoonView),
+        matching: find.text('Tracked on GitHub Roadmap • Issue #28'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(ComingSoonView), matching: find.text('Back to spaces')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('coming_soon_back_to_spaces')), findsOneWidget);
+    expect(find.byType(ActuallyAutisticEventsView), findsNothing);
+    expect(find.text('Actually Autistic Weekly Online Fellowship'), findsNothing);
+    expect(find.text('Sensory-Friendly Board Game Night'), findsNothing);
+    expect(find.text('Friday, Oct 24'), findsNothing);
+    expect(find.text('RSVP'), findsNothing);
+    expect(find.text('Cancel RSVP'), findsNothing);
+    expect(find.byKey(const Key('rsvp-button-event-weekly-online')), findsNothing);
 
-    await tester.tap(find.bySemanticsIdentifier('event_detail_back_button'));
+    await tester.tap(find.byKey(const Key('coming_soon_back_to_spaces')));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsIdentifier('event_card_event-weekly-online'), findsOneWidget);
+    expect(find.byType(ComingSoonView), findsNothing);
+    expect(find.byKey(const Key('belong_spaces_directory_list')), findsOneWidget);
   });
 
   testWidgets('bema this week card exposes join and source-link identifiers', (tester) async {
