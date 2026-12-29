@@ -44,12 +44,20 @@ class PreProdDemoSession {
 /// In-memory holder for the active demo session. Never persisted.
 class PreProdDemoSessionStore extends ChangeNotifier {
   PreProdDemoSession? _session;
+  int _generation = 0;
 
   PreProdDemoSession? get session => _session;
+
+  /// Increments whenever a demo session starts or is cleared.
+  ///
+  /// A renewal captures this before its request and applies the result only if
+  /// it is unchanged, so a late response cannot revive or overwrite a session.
+  int get generation => _generation;
 
   bool get isActive => _session != null;
 
   void start(PreProdDemoSession session) {
+    _generation++;
     _session = session;
     notifyListeners();
   }
@@ -64,6 +72,7 @@ class PreProdDemoSessionStore extends ChangeNotifier {
 
   void clear() {
     if (_session == null) return;
+    _generation++;
     _session = null;
     notifyListeners();
   }

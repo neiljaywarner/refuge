@@ -1,3 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
@@ -17,9 +19,21 @@ Future<void> requestPreProdDemoSession(AppFlavor flavor) async {
   }
   final client = PreProdDemoTokenClient(gatewayBaseUrl: endpoints.gatewayBaseUrl);
   try {
-    preProdDemoSessionStore.start(await client.fetchSession());
+    final session = await client.fetchSession();
+    // A member who signed in with Firebase while this request was pending keeps
+    // that identity, so the gate and PowerSync do not disagree.
+    if (_firebaseMemberSignedIn()) return;
+    preProdDemoSessionStore.start(session);
   } finally {
     client.close();
+  }
+}
+
+bool _firebaseMemberSignedIn() {
+  try {
+    return Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;
+  } catch (_) {
+    return false;
   }
 }
 

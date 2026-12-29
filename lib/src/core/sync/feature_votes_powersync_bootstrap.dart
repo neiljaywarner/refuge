@@ -87,12 +87,17 @@ class FeatureVotesPowerSyncHandle {
   /// Does not notify listeners, so a renewal does not reconnect PowerSync.
   Future<String?> _renewDemoSession() async {
     if (!preProdDemoSessionStore.isActive) return null;
+    final generation = preProdDemoSessionStore.generation;
     final client = PreProdDemoTokenClient(
       gatewayBaseUrl: endpoints.gatewayBaseUrl,
       httpClient: _httpClient,
     );
     try {
       final session = await client.fetchSession();
+      // The demo session ended or restarted while the request was in flight.
+      if (!preProdDemoSessionStore.isActive || preProdDemoSessionStore.generation != generation) {
+        return null;
+      }
       preProdDemoSessionStore.replace(session);
       return session.token;
     } on Exception {
@@ -127,6 +132,9 @@ class FeatureVotesPowerSyncHandle {
 
     _demoListener = onChange;
     preProdDemoSessionStore.addListener(onChange);
+    // A demo session that started before this listener was attached would
+    // otherwise never connect, because auth events skip while it is active.
+    if (preProdDemoSessionStore.isActive) onChange();
   }
 
   /// Cancels auth listeners and closes the local database and HTTP client.

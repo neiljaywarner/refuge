@@ -177,11 +177,13 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     if (now.isBefore(refreshAt)) return demo;
 
     final renewed = await _renewDemoToken();
+    // Renewal takes time, so judge expiry by the clock after it completes.
+    final checkedAt = (demoClock ?? DateTime.now)().toUtc();
     if (renewed != null && renewed.isNotEmpty) {
       final renewedExpiry = PowerSyncCredentials.getExpiryDate(renewed);
-      if (renewedExpiry == null || renewedExpiry.toUtc().isAfter(now)) return renewed;
+      if (renewedExpiry == null || renewedExpiry.toUtc().isAfter(checkedAt)) return renewed;
     }
-    if (now.isBefore(expiresAt.toUtc())) return demo;
+    if (checkedAt.isBefore(expiresAt.toUtc())) return demo;
     onDemoSessionExpired?.call();
     return null;
   }
