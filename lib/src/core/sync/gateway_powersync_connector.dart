@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:powersync/powersync.dart';
 
+import 'secure_origin.dart';
+
 /// Token exchange failed. Messages never include credential values.
 class const GatewayAuthException(final int statusCode, final String message) implements Exception {
   @override
@@ -82,11 +84,9 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   }
 
   void _requireSecureGateway() {
-    final uri = Uri.parse(gatewayBaseUrl);
-    final host = uri.host.toLowerCase();
-    final loopback = host == 'localhost' || host == '127.0.0.1' || host == '::1';
-    if (uri.scheme == 'https' || (uri.scheme == 'http' && loopback)) return;
-    throw const GatewayAuthException(400, 'Gateway origin must use HTTPS');
+    if (!isSecureSyncOrigin(gatewayBaseUrl)) {
+      throw const GatewayAuthException(400, 'Gateway origin must use HTTPS');
+    }
   }
 
   @override

@@ -13,6 +13,7 @@ import '../logging/app_logger.dart';
 import 'feature_votes_sync_schema.dart';
 import 'gateway_powersync_connector.dart';
 import 'saved_posts_sync_schema.dart';
+import 'secure_origin.dart';
 
 /// Factory for opening a [PowerSyncDatabase]. Overridden in unit tests.
 typedef PowerSyncDatabaseOpener = PowerSyncDatabase Function({
@@ -109,12 +110,12 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
   final powerSync = powerSyncUrlDefine.trim();
   if (gateway.isNotEmpty || powerSync.isNotEmpty) {
     if (gateway.isEmpty || powerSync.isEmpty) return null;
-    if (!_isSecureOrigin(gateway) || !_isSecureOrigin(powerSync)) return null;
+    if (!isSecureSyncOrigin(gateway) || !isSecureSyncOrigin(powerSync)) return null;
     return RefugeSyncEndpointConfig(gatewayBaseUrl: gateway, powerSyncUrl: powerSync);
   }
 
   final origin = webOrigin ?? (kIsWeb ? Uri.base : null);
-  if (origin == null || !_isSecureOriginUri(origin)) return null;
+  if (origin == null || !isSecureSyncOriginUri(origin)) return null;
   final resolved = origin.origin;
   return RefugeSyncEndpointConfig(gatewayBaseUrl: resolved, powerSyncUrl: resolved);
 }
@@ -200,15 +201,3 @@ Future<String?> _defaultGetIdToken(String uid) async {
 Stream<String?>? _defaultAuthUids() => Firebase.apps.isEmpty
     ? null
     : FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
-
-bool _isSecureOrigin(String value) {
-  final uri = Uri.tryParse(value);
-  return uri != null && _isSecureOriginUri(uri);
-}
-
-bool _isSecureOriginUri(Uri uri) {
-  if (uri.host.isEmpty) return false;
-  final host = uri.host.toLowerCase();
-  final loopback = host == 'localhost' || host == '127.0.0.1' || host == '::1';
-  return uri.scheme == 'https' || (uri.scheme == 'http' && loopback);
-}

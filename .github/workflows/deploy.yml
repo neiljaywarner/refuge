@@ -24,7 +24,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Production means a v* tag push, or a manual run with production=true.
+  # Dry runs never publish, so they skip the guard and the approval.
+  production-guard:
+    name: production-guard
+    if: >-
+      (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.production))
+      && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require a commit on main
+        run: |
+          set -eu
+          git fetch --no-tags origin main
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Commit $GITHUB_SHA is on main."
+          else
+            echo "Production deploys require a commit on main. $GITHUB_SHA is not on main."
+            exit 1
+          fi
+
+  # Waits for the required reviewer on the production environment.
+  production-approval:
+    name: production-approval
+    needs: production-guard
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: echo "Production deploy approved for $GITHUB_SHA."
+
   deploy:
+    needs: [production-guard, production-approval]
+    if: >-
+      always() && !cancelled()
+      && (needs.production-guard.result == 'success' || needs.production-guard.result == 'skipped')
+      && (needs.production-approval.result == 'success' || needs.production-approval.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
