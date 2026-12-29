@@ -90,6 +90,36 @@ void main() {
     });
   });
 
+  test(
+    'a tombstone without the profile patch is a partial delete and reads as not deleted',
+    () async {
+      final firestore = MockFirebaseFirestore();
+      final tombstones = MockCollection();
+      final users = MockCollection();
+      final tombstoneDoc = MockDocument();
+      final userDoc = MockDocument();
+      final tombstoneSnap = MockSnapshot();
+      final userSnap = MockSnapshot();
+      when(() => firestore.collection(FirestoreAccountDeletionSink.tombstoneCollection))
+          .thenReturn(tombstones);
+      when(() => firestore.collection(FirestoreAccountDeletionSink.usersCollection))
+          .thenReturn(users);
+      when(() => tombstones.doc(any())).thenReturn(tombstoneDoc);
+      when(() => users.doc(any())).thenReturn(userDoc);
+      when(() => tombstoneDoc.get()).thenAnswer((_) async => tombstoneSnap);
+      when(() => userDoc.get()).thenAnswer((_) async => userSnap);
+      when(() => tombstoneSnap.data()).thenReturn({'softDeleted': true, 'flavor': 'dev'});
+      when(() => userSnap.data()).thenReturn({'softDeleted': false});
+
+      final sink = FirestoreAccountDeletionSink(injectedFirestore: firestore);
+
+      expect(await sink.isSoftDeleted(userId: 'member-1', flavor: 'dev'), isFalse);
+
+      when(() => userSnap.data()).thenReturn({'softDeleted': true, 'flavor': 'dev'});
+      expect(await sink.isSoftDeleted(userId: 'member-1', flavor: 'dev'), isTrue);
+    },
+  );
+
   group('AccountDeletionRepository with more than one sink', () {
     test('a later sink failure leaves the member able to retry', () async {
       final memory = InMemoryAccountDeletionSink();

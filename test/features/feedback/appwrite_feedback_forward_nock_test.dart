@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('lib/ has no Appwrite client import or function execution request', () {
     final offenders = <String>[];
-    final patterns = ['package:appwrite', r'/functions/$', 'X-Appwrite-Project'];
+    final patterns = ['package:appwrite', '/executions', 'X-Appwrite-Project'];
     for (final entity in Directory('lib').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final source = entity.readAsStringSync();

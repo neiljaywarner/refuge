@@ -94,7 +94,16 @@ class FirestoreAccountDeletionSink implements AccountDeletionSink {
     try {
       final snapshot = await fs.collection(tombstoneCollection).doc('${flavor}_$userId').get();
       final data = snapshot.data();
-      return data != null && data['softDeleted'] == true && data['flavor'] == flavor;
+      final tombstoned = data != null && data['softDeleted'] == true && data['flavor'] == flavor;
+      if (!tombstoned) return false;
+      // softDelete writes the tombstone first, then the profile patch. A tombstone
+      // without the profile patch is a partial delete, so report it as not done
+      // and let the member retry both writes.
+      final profile = await fs.collection(usersCollection).doc(userId).get();
+      final profileData = profile.data();
+      return profileData != null &&
+          profileData['softDeleted'] == true &&
+          profileData['flavor'] == flavor;
     } catch (_) {
       return false;
     }
