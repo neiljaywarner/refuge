@@ -17,6 +17,7 @@ dependencies:
 ## Usage
 
 ```dart
+import 'package:flutter/material.dart';
 import 'package:refuge_search_ui/refuge_search_ui.dart';
 
 CommunitySearchView<CommunitySearchItem>(
