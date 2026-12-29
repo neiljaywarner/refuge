@@ -19,3 +19,10 @@ reviews:
     - "!**/*.pb.dart"
     - "!**/*.pbenum.dart"
     - "!**/*.pbjson.dart"
+  auto_review:
+    enabled: false
+    auto_incremental_review: false
+    drafts: false
+    labels: ["ready-for-review"]
+    base_branches: ["^develop$", "^main$"]
+    ignore_usernames: ["dependabot[bot]"]
