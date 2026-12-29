@@ -1,4 +1,3 @@
-import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -13,8 +12,6 @@ class MockCollection extends Mock implements CollectionReference<Map<String, dyn
 class MockDocument extends Mock implements DocumentReference<Map<String, dynamic>> {}
 
 class MockSnapshot extends Mock implements DocumentSnapshot<Map<String, dynamic>> {}
-
-class MockAccount extends Mock implements Account {}
 
 class _ThrowingSink implements AccountDeletionSink {
   _ThrowingSink(this.name);
@@ -93,24 +90,12 @@ void main() {
     });
   });
 
-  group('AppwriteAccountDeletionSink errors', () {
-    test('surfaces a prefs update failure', () async {
-      final account = MockAccount();
-      when(() => account.updatePrefs(prefs: any(named: 'prefs')))
-          .thenThrow(Exception('appwrite unavailable'));
-      final remote = AppwritePrefsAccountDeletionRemote(account);
-
-      expect(() => remote.markSoftDeleted(record), throwsA(isA<AccountDeletionSinkException>()));
-    });
-
-    test('a mirror failure leaves the member able to retry', () async {
+  group('AccountDeletionRepository with more than one sink', () {
+    test('a later sink failure leaves the member able to retry', () async {
       final memory = InMemoryAccountDeletionSink();
-      final appwrite = _ThrowingSink('appwrite');
+      final later = _ThrowingSink('later');
       final repo = AccountDeletionRepository(
-        sinks: [
-          memory,
-          AppwriteAccountDeletionSink(remote: _RemoteFromSink(appwrite)),
-        ],
+        sinks: [memory, later],
         flavor: 'dev',
         clock: () => deletedAt,
       );
@@ -125,14 +110,14 @@ void main() {
         throwsA(
           isA<AccountDeletionException>()
               .having((error) => error.code, 'code', 'backend-failed')
-              .having((error) => error.backend, 'backend', 'appwrite'),
+              .having((error) => error.backend, 'backend', 'later'),
         ),
       );
       expect(memory.records.containsKey('dev_member-1'), isTrue);
       expect(await repo.isSignInBlocked('member-1'), isTrue);
       expect(await repo.isFullySoftDeleted('member-1'), isFalse);
 
-      appwrite.calls = 0;
+      later.calls = 0;
       await expectLater(
         repo.softDeleteSelf(
           userId: 'member-1',
@@ -142,17 +127,14 @@ void main() {
         ),
         throwsA(isA<AccountDeletionException>()),
       );
-      expect(appwrite.calls, 1);
+      expect(later.calls, 1);
     });
 
     test('does not call later sinks when the primary write fails', () async {
       final primary = _ThrowingSink('firestore');
-      final mirror = _ThrowingSink('appwrite');
+      final later = _ThrowingSink('later');
       final repo = AccountDeletionRepository(
-        sinks: [
-          primary,
-          AppwriteAccountDeletionSink(remote: _RemoteFromSink(mirror)),
-        ],
+        sinks: [primary, later],
         flavor: 'prod',
         clock: () => deletedAt,
       );
@@ -169,54 +151,7 @@ void main() {
         ),
       );
       expect(primary.calls, 1);
-      expect(mirror.calls, 0);
-    });
-
-    test('a missing Appwrite session still keeps the Firestore tombstone', () async {
-      final account = MockAccount();
-      when(() => account.get())
-          .thenThrow(AppwriteException('User (role: guests) missing scope', 401));
-      final memory = InMemoryAccountDeletionSink();
-      final repo = AccountDeletionRepository(
-        sinks: [
-          memory,
-          AppwriteAccountDeletionSink(remote: AppwritePrefsAccountDeletionRemote(account)),
-        ],
-        flavor: 'dev',
-        clock: () => deletedAt,
-      );
-
-      final saved = await repo.softDeleteSelf(
-        userId: 'member-1',
-        displayName: 'Fellow Member',
-        email: 'tester@example.com',
-        confirmed: true,
-      );
-
-      expect(saved.acknowledgedBackends, ['memory', 'appwrite']);
-      expect(memory.records['dev_member-1']?.softDeleted, isTrue);
-      expect(await repo.isSignInBlocked('member-1'), isTrue);
-      verifyNever(() => account.updatePrefs(prefs: any(named: 'prefs')));
+      expect(later.calls, 0);
     });
   });
-}
-
-class _RemoteFromSink implements AppwriteAccountDeletionRemote {
-  _RemoteFromSink(this._sink);
-
-  final AccountDeletionSink _sink;
-
-  @override
-  Future<void> markSoftDeleted(AccountDeletionRecord record) => _sink.softDelete(record);
-
-  @override
-  Future<bool> isSoftDeleted({required String userId, required String flavor}) =>
-      _sink.isSoftDeleted(userId: userId, flavor: flavor);
-
-  @override
-  Future<void> clearSoftDeleted({
-    required String userId,
-    required String flavor,
-    required DateTime restoredAt,
-  }) => _sink.restore(userId: userId, flavor: flavor, restoredAt: restoredAt);
 }
