@@ -40,7 +40,7 @@ tags:
     visible:
       id: "coming_soon_view"
     timeout: 15000
-- assertVisible: "Coming Soon"
+- assertVisible: ".*Coming Soon.*"
 - assertVisible: ".*Upcoming sensory-friendly meetups & gatherings.*"
 - assertVisible: ".*Tracked on GitHub Roadmap • Issue #28.*"
 - assertNotVisible: ".*Actually Autistic Weekly Online Fellowship.*"
