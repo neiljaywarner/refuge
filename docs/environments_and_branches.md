@@ -28,17 +28,16 @@ Evidence for the served commits:
   `"release_tag": "ci-a679f76"`, built 2026-12-27 05:15:59 UTC, matching Deploy run 52061521556.
 - Both Firebase bundles contain the Appwrite endpoint strings. The RackNerd bundle contains PowerSync.
 
-### Firebase pre-production is not the Nov 28 build
+### Firebase pre-production is frozen at the Dec 27 build
 
-About a month ago, on Nov 28, 2026, the last Deploy run to Firebase pre-production was run
-46171948902 from `main` `6ade41e3`. `main` received 40 more commits after `3abfa99c` up to
-`a679f76a`, and each push to `main` redeployed Firebase pre-production. So today
-`dev-belongonthespectrum.web.app` runs newer `main` code than live production (`3abfa99c`), though
-both are Appwrite-era `main` builds.
+By decision of Dec 29, 2026 (12:24 AM CT), Firebase pre-production
+`dev-belongonthespectrum.web.app` stays on the Dec 27 `main` build `a679f76a`, tagged
+`belong-1.0-firebase-preprod-appwrite-baseline-2026-12-28`: frozen at the Dec 27 Appwrite-era build,
+no redeploys without Neil's approval.
 
-Decision for the repository owner: keep Firebase pre-production tracking `main` (current behavior),
-or freeze it, for example by restoring the Nov 28 Hosting release or by stopping `main` pushes from
-deploying it. Nothing was changed on Firebase.
+The Deploy workflow currently still deploys Firebase pre-production on every push to `main`. Before
+merging a hotfix to `main`, get Neil's approval for that redeployment or confirm that the workflow
+will not redeploy this site.
 
 ## 2. Branch policy
 
@@ -86,7 +85,7 @@ Pushing these annotated tags started no workflow runs.
 1. Open an issue in milestone **Belong 1.0 maintenance (main)** describing the live bug.
 2. Branch from `main`, keep the fix minimal, and open a PR into `main`.
 3. CI `analyze-and-test` must pass, and the PR needs one clean review.
-4. Squash-merge. The merge pushes `main`, which redeploys Firebase pre-production.
+4. Squash-merge only with Neil's approval for redeploying Firebase pre-production, unless the workflow will not redeploy it. The merge pushes `main`, which currently redeploys Firebase pre-production.
 5. Production changes only through a `v*` tag on a `main` commit or a manual Deploy run with
    `production=true`, and only with the owner's approval on the `production` environment.
 6. Mobile or web releases follow the existing release steps in `DEPLOYMENT.md`.
@@ -113,7 +112,7 @@ blockers, **Belong v1.1 - Production Cutover** (#19) for cutover-only work, and
 - **Production Hosting:** roll back to the previous Hosting release in the Firebase console, or
   redeploy the baseline tag `belong-1.0-prod-appwrite-baseline-2026-12-28` through the release
   procedure with owner approval. Never move or delete the baseline tags.
-- **Firebase pre-production:** redeploy a known-good `main` commit, or roll back the Hosting release
+- **Firebase pre-production:** only with Neil's approval, redeploy a known-good `main` commit, or roll back the Hosting release
   in the Firebase console.
 - **belong-dev (RackNerd):** restore the previous web build from the backup recorded at the last
   redeploy, then re-run the smoke checks (`version.json`, `/`, sign-in, PowerSync).
@@ -127,5 +126,5 @@ blockers, **Belong v1.1 - Production Cutover** (#19) for cutover-only work, and
 - [ ] Orange: confirm no workflow deploys on a non-`v*` tag.
 - [ ] Product: parity checklist #1263 covers every screen and flow, marked same, better, or gap.
 - [ ] Product: every open Belong 1.1 issue has one milestone (#18, #19, or #20) and one size label.
-- [ ] Owner: decide whether Firebase pre-production should stay on `main` or be frozen.
+- [x] Owner: decide whether Firebase pre-production should stay on `main` or be frozen. Decided Dec 29, 2026: frozen at the Dec 27 Appwrite-era build, no redeploys without Neil's approval.
 - [ ] Owner: decide the live 1.0 Appwrite path (hotfix `main` or backport the `develop` removal).
