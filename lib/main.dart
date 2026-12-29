@@ -7,6 +7,7 @@ import 'package:flutter/semantics.dart';
 
 import 'src/app.dart';
 import 'src/core/appwrite/client_session_audit.dart';
+import 'src/features/notifications/data/direct_message_push_caller.dart';
 import 'src/features/notifications/data/fcm_background_handler.dart';
 import 'src/features/notifications/data/fcm_messaging_service.dart';
 import 'src/core/config/app_flavor.dart';
@@ -95,6 +96,7 @@ Future<void> bootstrapBelongApp({required AppFlavor flavor}) async {
 
 Future<void> runWithFlavor(AppFlavor flavor) async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureDirectMessagePush(flavor);
   enableWebSemanticsForAutomation();
 
   if (!kIsWeb) {
