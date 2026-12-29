@@ -15,7 +15,7 @@ hotfixes, promotion, and rollback work in `neiljaywarner/refuge`. Verified on Mo
 | --- | --- | --- | --- | --- | --- |
 | `belongonthespectrum.web.app` | Live Belong 1.0 production | `3abfa99c` (Dec 4, 2026), tag `belong-1.0-prod-appwrite-baseline-2026-12-28` | Firebase Auth + Firestore, Appwrite for some functions | `v*` tag or manual Deploy run with `production=true` (after this PR merges to `main`: commit must be on `main` and the `production` environment needs approval) | Repository owner |
 | `dev-belongonthespectrum.web.app` | Firebase pre-production, Appwrite era | `a679f76a` (`main` tip, built Dec 27, 2026), tag `belong-1.0-firebase-preprod-appwrite-baseline-2026-12-28` | Firebase Auth + Firestore, Appwrite | Push to `main` (Deploy workflow) | Repository owner |
-| `belong-dev.refugesite.com` | RackNerd pre-production for Belong 1.1 | `develop` (last known `3b706750`) | PowerSync + Serverpod + Postgres | Manual redeploy of merged `develop` only | Green |
+| `belong-dev.refugesite.com` | RackNerd pre-production for Belong 1.1 | `develop` (last known `3b706750`) | PowerSync + the preprod API + Postgres | Manual redeploy of merged `develop` only | Green |
 
 Evidence for the served commits:
 
@@ -44,7 +44,7 @@ deploying it. Nothing was changed on Firebase.
 
 - `main` is the Belong 1.0 production line and stays the GitHub default branch (owner decision,
   Dec 28, 2026). Only Belong 1.0 hotfixes land on `main`, through a PR.
-- `develop` is the Belong 1.1 integration branch (PowerSync + Serverpod + Postgres). It exists so
+- `develop` is the Belong 1.1 integration branch (PowerSync + the preprod API + Postgres). It exists so
   1.1 work can never reach `main` or either Firebase site by accident. All 1.1 PRs target
   `develop` with an explicit `--base develop`.
 - `develop` was deliberately not made the default branch: the default branch is what `gh` and the
@@ -53,7 +53,7 @@ deploying it. Nothing was changed on Firebase.
 
 ### Why `develop` exists
 
-On Dec 26, 2026 the owner approved building the PowerSync + Serverpod work on a separate branch so
+On Dec 26, 2026 the owner approved building the PowerSync + preprod API work on a separate branch so
 `main`, live Belong, and the Firebase pre-production site stay untouched. Pushes to `main` deploy
 Firebase pre-production, and `v*` tags deploy production, so `develop` keeps 1.1 work away from both.
 
