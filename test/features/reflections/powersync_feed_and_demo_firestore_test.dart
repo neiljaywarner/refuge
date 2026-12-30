@@ -215,10 +215,7 @@ void main() {
       await database.close();
       await tempDir.delete(recursive: true);
     });
-    await database.execute(
-      'INSERT INTO sync_owner (id, uid) VALUES (?, ?)',
-      ['owner', 'member-b'],
-    );
+    await database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-b']);
     final fallback = LocalPostRepository(isDevMode: false, initialPosts: []);
     final repo = PowerSyncPostRepository(
       database: database,
