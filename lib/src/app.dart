@@ -123,7 +123,9 @@ class _RefugeAppContent extends ConsumerWidget {
     return MaterialApp(
       scaffoldMessengerKey: rootScaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
-      title: kIsBemaBrand ? 'BEMA Discussion Group' : flavor.launcherTitle,
+      title: kIsBemaBrand
+          ? 'BEMA Discussion Group'
+          : (flavor.isProduction ? flavor.launcherTitle : AppFlavor.productionMarketingName),
       theme: kIsBemaBrand ? bemaDiscussionTheme() : SensoryThemeData.getTheme(themeNotifier.mode),
       builder: (context, child) {
         final riverpodFontScale = ref.watch(sensoryFontScaleProvider);

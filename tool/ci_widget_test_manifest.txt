@@ -278,3 +278,4 @@ test/scripts/seed_belong_preprod_sample_test.dart
 test/core/sync/preprod_demo_connector_test.dart
 test/core/sync/preprod_demo_expiry_test.dart
 test/features/auth/preprod_demo_firebase_guard_test.dart
+test/features/demo/belong_demo_polish_test.dart

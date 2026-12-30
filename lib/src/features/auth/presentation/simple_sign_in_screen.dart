@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/config/app_flavor.dart';
+import '../../../core/presentation/demo_session_banner.dart';
 import '../../../core/presentation/flavor_environment_chip.dart';
 import '../../branding/domain/community_brand_config.dart';
+import '../domain/preprod_demo_account.dart';
 import '../../branding/presentation/brand_config_provider.dart';
 import 'bema_password_reset_dialog.dart';
 import 'preprod_demo_account_button.dart';
@@ -68,8 +70,7 @@ Widget signInWallTitleText(BuildContext context, String title, {String? environm
 ///
 /// This is the whole route: no wrapper, no logo. Theme comes from the app's
 /// [Theme]; [AuthGate] swaps to home (or the prod verify-email wall) when the
-/// Firebase auth stream signs in. Belong shows a small flavor badge outside
-/// production.
+/// Firebase auth stream signs in.
 class SimpleSignInScreen extends ConsumerWidget {
   const SimpleSignInScreen({super.key, this.firebaseReady = true});
 
@@ -81,12 +82,8 @@ class SimpleSignInScreen extends ConsumerWidget {
     final flavor = ref.watch(appFlavorProvider);
     final brand = ref.watch(communityBrandConfigProvider);
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-    final environmentTag = brand.showEnvironmentBadge ? flavor.environmentTag : null;
-    final titleText = signInWallTitleText(
-      context,
-      signInWallTitle(brand: brand),
-      environmentTag: environmentTag,
-    );
+    final titleText = signInWallTitleText(context, signInWallTitle(brand: brand));
+    final showDemoBanner = preProdDemoAccountConfig.enabledFor(flavor);
 
     if (!firebaseReady) {
       return Scaffold(
@@ -101,6 +98,7 @@ class SimpleSignInScreen extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       titleText,
+                      if (showDemoBanner) const DemoSessionBanner(forceVisible: true),
                       const Text(
                         'Sign-in requires a connection to our authentication service.',
                         key: Key('sign_in_unavailable'),
@@ -138,7 +136,6 @@ class SimpleSignInScreen extends ConsumerWidget {
       subtitleBuilder: (context, action) => signInWallTitleText(
         context,
         signInWallTitle(registering: action == AuthAction.signUp, brand: brand),
-        environmentTag: environmentTag,
       ),
       footerBuilder: (context, action) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
@@ -149,6 +146,7 @@ class SimpleSignInScreen extends ConsumerWidget {
               canUseAppWhileWaiting: !flavor.isProduction,
               bema: brand.isBema,
             ),
+            if (showDemoBanner) const DemoSessionBanner(forceVisible: true),
             PreProdDemoAccountButton(flavor: flavor),
           ],
         ),

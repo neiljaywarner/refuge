@@ -80,11 +80,11 @@ class PreProdDemoAccountButton extends HookWidget {
             key: const Key('preprod_demo_account_button'),
             onPressed: busy.value ? null : onPressed,
             icon: const Icon(Icons.play_circle_outline),
-            label: const Text('Try Pre-Prod Demo Account'),
+            label: const Text('Try the demo'),
           ),
           const SizedBox(height: 4),
           const Text(
-            'Opens a disposable pre-prod demo session with sample content only.',
+            'Look around with sample posts. Changes stay on this device.',
             textAlign: TextAlign.center,
           ),
           if (failed.value)

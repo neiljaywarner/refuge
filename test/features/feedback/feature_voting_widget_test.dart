@@ -76,14 +76,15 @@ void main() {
       );
 
       await $.tester.dragUntilVisible(
-        find.text('Tracked in GitHub #45 and #46'),
+        find.text('On the community roadmap').first,
         find.byType(ListView).first,
         const Offset(0, -200),
       );
       await $.pumpAndSettle();
 
-      expect($('Tracked in GitHub #33'), findsOneWidget);
-      expect($('Tracked in GitHub #45 and #46'), findsOneWidget);
+      expect($('On the community roadmap'), findsWidgets);
+      expect(find.textContaining('GitHub #'), findsNothing);
+      expect(find.textContaining('#33'), findsNothing);
 
       await $(const Key('vote_button_planned-google-sign-in')).tap();
       expect(

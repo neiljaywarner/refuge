@@ -104,7 +104,8 @@ void main() {
 
         expect(find.byKey(const Key('auth_gate_sign_in_wall')), findsOneWidget);
         expect(find.text('Sign in to Belong on the Spectrum'), findsOneWidget);
-        expect(find.byKey(const Key('flavor_environment_chip_DEV')), findsOneWidget);
+        expect(find.byKey(const Key('flavor_environment_chip_DEV')), findsNothing);
+        expect(find.text('[DEV]'), findsNothing);
         expect(find.byKey(const Key('sign_in_recovery_panel')), findsOneWidget);
         expect(find.text('Forgot your password?'), findsOneWidget);
         expect(

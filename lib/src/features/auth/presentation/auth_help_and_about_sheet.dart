@@ -15,11 +15,7 @@ import '../../about/presentation/about_refuge_dialog.dart';
 /// 3. One-tap cross-environment navigation link to switch between Dev and Prod web apps.
 /// 4. Direct access to comprehensive About Refuge / Sensory & Feedback dialog.
 class AuthHelpAndAboutButton extends StatelessWidget {
-  const AuthHelpAndAboutButton({
-    super.key,
-    this.flavor,
-    this.loadVersion,
-  });
+  const AuthHelpAndAboutButton({super.key, this.flavor, this.loadVersion});
 
   final AppFlavor? flavor;
   final Future<AppVersionLabel> Function()? loadVersion;
@@ -29,11 +25,7 @@ class AuthHelpAndAboutButton extends StatelessWidget {
     key: const Key('auth_help_and_about_button'),
     tooltip: 'Need Help & About Belong',
     icon: const Icon(Icons.help_outline_rounded, size: 20),
-    onPressed: () => showAuthHelpAndAboutDialog(
-      context,
-      flavor: flavor,
-      loadVersion: loadVersion,
-    ),
+    onPressed: () => showAuthHelpAndAboutDialog(context, flavor: flavor, loadVersion: loadVersion),
   );
 }
 
@@ -116,9 +108,7 @@ void showAuthHelpAndAboutDialog(
                           const Gap(6),
                           Expanded(
                             child: Text(
-                              activeFlavor.isProduction
-                                  ? 'Production Environment'
-                                  : 'Development / Pre-Prod Environment',
+                              activeFlavor.isProduction ? 'Public community' : 'Preview community',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
@@ -138,10 +128,7 @@ void showAuthHelpAndAboutDialog(
                           return Text(
                             'Belong on the Spectrum ($versionLabel)',
                             key: const Key('auth_help_version_label'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                           );
                         },
                       ),
@@ -162,14 +149,14 @@ void showAuthHelpAndAboutDialog(
                 Text(
                   activeFlavor.isProduction
                       ? 'Looking for the latest preview features?'
-                      : 'Looking for the stable production community?',
+                      : 'Looking for the public community?',
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
                 ),
                 const Gap(4),
                 Text(
                   activeFlavor.isProduction
-                      ? 'You are currently on the stable public release. Pre-release testing and new features update continuously on the Development site.'
-                      : 'You are currently on the development preview. The stable public site receives curated milestone releases.',
+                      ? 'You are currently on the stable public release. Preview features update continuously on the preview site.'
+                      : 'You are currently on a preview of Belong. The public community receives curated milestone releases.',
                   style: const TextStyle(fontSize: 11.5, height: 1.35),
                 ),
                 const Gap(8),
@@ -187,15 +174,13 @@ void showAuthHelpAndAboutDialog(
                       }
                     },
                     icon: Icon(
-                      activeFlavor.isProduction
-                          ? Icons.open_in_new_rounded
-                          : Icons.public_rounded,
+                      activeFlavor.isProduction ? Icons.open_in_new_rounded : Icons.public_rounded,
                       size: 16,
                     ),
                     label: Text(
                       activeFlavor.isProduction
-                          ? 'Open Development Site (dev-belongonthespectrum.web.app)'
-                          : 'Open Public Community (belongonthespectrum.web.app)',
+                          ? 'Open the preview community'
+                          : 'Open the public community',
                       style: const TextStyle(fontSize: 11.5),
                     ),
                   ),

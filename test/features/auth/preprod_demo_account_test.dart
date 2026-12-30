@@ -153,6 +153,7 @@ void main() {
           ),
         ),
       );
+      expect(find.text('Try the demo'), findsNothing);
       expect(find.text('Try Pre-Prod Demo Account'), findsNothing);
       expect(find.byKey(const Key('preprod_demo_account_button')), findsNothing);
       expect(calls, 0);
@@ -168,6 +169,7 @@ void main() {
           ),
         ),
       );
+      expect(find.text('Try the demo'), findsNothing);
       expect(find.text('Try Pre-Prod Demo Account'), findsNothing);
     });
 
@@ -182,7 +184,9 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Try Pre-Prod Demo Account'), findsOneWidget);
+      expect(find.text('Try the demo'), findsOneWidget);
+      expect(find.textContaining('pre-prod'), findsNothing);
+      expect(find.textContaining('Pre-Prod'), findsNothing);
       await tester.tap(find.byKey(const Key('preprod_demo_account_button')));
       await tester.pumpAndSettle();
       expect(calls, 1);

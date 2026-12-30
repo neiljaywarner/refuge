@@ -110,7 +110,7 @@ class ComingSoonView extends StatelessWidget {
                     if (trackedIssueNumber != null) ...[
                       const SizedBox(height: 12),
                       Text(
-                        'Tracked on GitHub Roadmap • Issue #$trackedIssueNumber',
+                        'This space is still being prepared.',
                         style: TextStyle(
                           fontSize: 11,
                           fontStyle: FontStyle.italic,
