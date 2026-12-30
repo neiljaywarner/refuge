@@ -141,7 +141,7 @@ class SimpleAuthScreen extends StatelessWidget {
           child: ProfileScreen(
             auth: effectiveAuth,
             providers: providers,
-            avatar: const Center(child: BelongEditableAvatar(radius: 36)),
+            avatar: const Center(child: RefugeEditableAvatar(radius: 36)),
             showDeleteConfirmationDialog: true,
             actions: [
               AccountDeletedAction((context, _) {

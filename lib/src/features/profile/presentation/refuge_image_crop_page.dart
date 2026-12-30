@@ -8,8 +8,8 @@ import 'package:flutter/material.dart';
 /// The frame stays still. The member pinches to zoom and drags to reposition
 /// the photo, then confirms. Avatar uses a circle. Memes use a square.
 /// Very small byte strings skip the editor and return unchanged.
-class BelongImageCropPage extends StatefulWidget {
-  const BelongImageCropPage({super.key, required this.bytes, required this.circular});
+class RefugeImageCropPage extends StatefulWidget {
+  const RefugeImageCropPage({super.key, required this.bytes, required this.circular});
 
   final Uint8List bytes;
   final bool circular;
@@ -25,16 +25,16 @@ class BelongImageCropPage extends StatefulWidget {
     return Navigator.of(context).push<Uint8List>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => BelongImageCropPage(bytes: bytes, circular: circular),
+        builder: (_) => RefugeImageCropPage(bytes: bytes, circular: circular),
       ),
     );
   }
 
   @override
-  State<BelongImageCropPage> createState() => _BelongImageCropPageState();
+  State<RefugeImageCropPage> createState() => _RefugeImageCropPageState();
 }
 
-class _BelongImageCropPageState extends State<BelongImageCropPage> {
+class _RefugeImageCropPageState extends State<RefugeImageCropPage> {
   final CropController _controller = CropController();
   var _ready = false;
 
