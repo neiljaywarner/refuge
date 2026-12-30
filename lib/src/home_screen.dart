@@ -24,7 +24,7 @@ import 'features/group_call/presentation/group_call_flow.dart';
 import 'features/auth/presentation/unverified_email_banner.dart';
 import 'features/branding/domain/community_brand_config.dart';
 import 'features/branding/presentation/brand_config_provider.dart';
-import 'features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 import 'features/feedback/presentation/feedback_drawing_canvas.dart';
 import 'features/group_call/data/belong_qa_stream_environment.dart';
 import 'features/group_call/data/stream_video_config.dart';
@@ -236,7 +236,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
+        unawaited(RefugeFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 
@@ -1374,7 +1374,7 @@ class _RefugeSubHeaderBar extends StatelessWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
+        unawaited(RefugeFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 

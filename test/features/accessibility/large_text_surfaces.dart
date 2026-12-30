@@ -161,7 +161,7 @@ Future<TextScaleSession> pumpFeedbackAtScale(WidgetTester tester, double scale) 
         builder: (context) => Center(
           child: TextButton(
             key: const Key('open_feedback'),
-            onPressed: () => BelongFeedbackAndVotingSheet.show(context),
+            onPressed: () => RefugeFeedbackAndVotingSheet.show(context),
             child: const Text('Feedback'),
           ),
         ),

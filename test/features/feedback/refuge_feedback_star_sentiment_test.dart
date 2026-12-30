@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 void main() {
   group('Feedback star rating and sentiment independence (#492)', () {
@@ -22,7 +22,7 @@ void main() {
             featureVotingRepositoryProvider.overrideWithValue(InMemoryFeatureVotingRepository()),
           ],
           child: const MaterialApp(
-            home: Scaffold(body: BelongFeedbackAndVotingSheet(initialTabIndex: 1)),
+            home: Scaffold(body: RefugeFeedbackAndVotingSheet(initialTabIndex: 1)),
           ),
         ),
       );
@@ -44,7 +44,7 @@ void main() {
             featureVotingRepositoryProvider.overrideWithValue(InMemoryFeatureVotingRepository()),
           ],
           child: const MaterialApp(
-            home: Scaffold(body: BelongFeedbackAndVotingSheet(initialTabIndex: 1)),
+            home: Scaffold(body: RefugeFeedbackAndVotingSheet(initialTabIndex: 1)),
           ),
         ),
       );

@@ -127,7 +127,7 @@ class SimpleAuthScreen extends StatelessWidget {
       builder: (context, snapshot) {
         final user = snapshot.data ?? effectiveAuth.currentUser;
         if (user == null) {
-          return _BelongFirebaseSignIn(
+          return _RefugeFirebaseSignIn(
             auth: effectiveAuth,
             providers: providers,
             onAuthenticated: onAuthenticated,
@@ -169,8 +169,8 @@ class SimpleAuthScreen extends StatelessWidget {
 }
 
 /// FirebaseUI sign-in that undoes the session when the account is soft-deleted.
-class _BelongFirebaseSignIn extends HookConsumerWidget {
-  const _BelongFirebaseSignIn({
+class _RefugeFirebaseSignIn extends HookConsumerWidget {
+  const _RefugeFirebaseSignIn({
     required this.auth,
     required this.providers,
     required this.onAuthenticated,

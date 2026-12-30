@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 void main() {
   setUp(() {
@@ -16,7 +16,7 @@ void main() {
     VoteStorageService.instance.clear();
   });
 
-  group('BelongFeedbackAndVotingSheet Draft Protection Tests (#525)', () {
+  group('RefugeFeedbackAndVotingSheet Draft Protection Tests (#525)', () {
     patrolWidgetTest('empty feedback closes immediately without discard dialog', ($) async {
       $.tester.view.physicalSize = const Size(1000, 1600);
       $.tester.view.devicePixelRatio = 1.0;
@@ -29,7 +29,7 @@ void main() {
               body: Builder(
                 builder: (context) => ElevatedButton(
                   key: const Key('open_sheet_button'),
-                  onPressed: () => BelongFeedbackAndVotingSheet.show(context, initialTabIndex: 1),
+                  onPressed: () => RefugeFeedbackAndVotingSheet.show(context, initialTabIndex: 1),
                   child: const Text('Open'),
                 ),
               ),
@@ -64,7 +64,7 @@ void main() {
                 body: Builder(
                   builder: (context) => ElevatedButton(
                     key: const Key('open_sheet_button'),
-                    onPressed: () => BelongFeedbackAndVotingSheet.show(context, initialTabIndex: 1),
+                    onPressed: () => RefugeFeedbackAndVotingSheet.show(context, initialTabIndex: 1),
                     child: const Text('Open'),
                   ),
                 ),
@@ -113,7 +113,7 @@ void main() {
               body: Builder(
                 builder: (context) => ElevatedButton(
                   key: const Key('open_sheet_button'),
-                  onPressed: () => BelongFeedbackAndVotingSheet.show(context, initialTabIndex: 1),
+                  onPressed: () => RefugeFeedbackAndVotingSheet.show(context, initialTabIndex: 1),
                   child: const Text('Open'),
                 ),
               ),
@@ -152,7 +152,7 @@ void main() {
               body: Builder(
                 builder: (context) => ElevatedButton(
                   key: const Key('open_sheet_button'),
-                  onPressed: () => BelongFeedbackAndVotingSheet.show(
+                  onPressed: () => RefugeFeedbackAndVotingSheet.show(
                     context,
                     initialTabIndex: 1,
                     screenshotBytes: Uint8List.fromList([1, 2, 3]),

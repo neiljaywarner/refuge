@@ -48,7 +48,7 @@ Belong regression (CI list unless noted):
 - `test/core/config/app_flavor_hosting_urls_test.dart`
 - `test/features/profile/member_profile_test.dart` (Belong brand options)
 - `test/features/accessibility/system_text_scale_app_test.dart` (pumps `RefugeApp`)
-- `test/features/auth/belong_auth_sheet_widget_test.dart`
+- `test/features/auth/refuge_auth_sheet_widget_test.dart`
 - `test/features/auth/soft_verify_banner_widget_test.dart`
 
 ## PR 2 â€” Weekly study library
@@ -120,7 +120,7 @@ Title swap is already gated (`brand.isBema` skips the flavor tag). Keep Belongâ€
 Belong regression:
 
 - `test/features/accessibility/large_text_sign_in_test.dart`
-- `test/features/auth/belong_auth_sheet_widget_test.dart`
+- `test/features/auth/refuge_auth_sheet_widget_test.dart`
 - `test/features/about/about_build_stamp_test.dart`
 - `test/features/profile/member_profile_widget_test.dart`
 - `test/features/admin/admin_remote_config_and_soft_delete_test.dart`
