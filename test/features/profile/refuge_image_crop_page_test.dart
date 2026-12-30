@@ -4,7 +4,7 @@ import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:refuge4serverpod/src/features/profile/presentation/belong_image_crop_page.dart';
+import 'package:refuge4serverpod/src/features/profile/presentation/refuge_image_crop_page.dart';
 
 Uint8List _twoTonePhoto() {
   final image = img.Image(width: 128, height: 96);
@@ -20,7 +20,7 @@ Future<void> _openCrop(WidgetTester tester, {required bool circular}) async {
         builder: (context) {
           return TextButton(
             onPressed: () async {
-              final result = await BelongImageCropPage.show(
+              final result = await RefugeImageCropPage.show(
                 context,
                 bytes: _twoTonePhoto(),
                 circular: circular,

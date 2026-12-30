@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 /// Sensory font scale still applies through the app [TextScaler].
 /// Contrast mode is baked in when the theme is built, so a widget does not
 /// repeat yellow-on-black colors.
-class BelongTextStyles extends ThemeExtension<BelongTextStyles> {
-  const BelongTextStyles({
+class RefugeTextStyles extends ThemeExtension<RefugeTextStyles> {
+  const RefugeTextStyles({
     required this.title,
     required this.body,
     required this.caption,
@@ -26,20 +26,20 @@ class BelongTextStyles extends ThemeExtension<BelongTextStyles> {
   /// Names and short labels that should stand out from body text.
   final TextStyle emphasis;
 
-  static BelongTextStyles of(BuildContext context) {
+  static RefugeTextStyles of(BuildContext context) {
     final theme = Theme.of(context);
-    return theme.extension<BelongTextStyles>() ?? forTheme(theme);
+    return theme.extension<RefugeTextStyles>() ?? forTheme(theme);
   }
 
   /// Styles for a theme that does not already carry this extension.
-  static BelongTextStyles forTheme(ThemeData theme, {bool contrast = false}) {
+  static RefugeTextStyles forTheme(ThemeData theme, {bool contrast = false}) {
     final scheme = theme.colorScheme;
     final titleColor = contrast ? const Color(0xFFFFEB3B) : scheme.primary;
     final bodyColor = contrast ? Colors.white : scheme.onSurface;
     final captionColor = contrast
         ? Colors.white70
         : (theme.textTheme.bodySmall?.color ?? scheme.onSurface);
-    return BelongTextStyles(
+    return RefugeTextStyles(
       title: TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.bold, color: titleColor),
       body: TextStyle(fontSize: 14, height: 1.4, fontWeight: FontWeight.w400, color: bodyColor),
       caption: TextStyle(
@@ -53,12 +53,12 @@ class BelongTextStyles extends ThemeExtension<BelongTextStyles> {
   }
 
   @override
-  BelongTextStyles copyWith({
+  RefugeTextStyles copyWith({
     TextStyle? title,
     TextStyle? body,
     TextStyle? caption,
     TextStyle? emphasis,
-  }) => BelongTextStyles(
+  }) => RefugeTextStyles(
     title: title ?? this.title,
     body: body ?? this.body,
     caption: caption ?? this.caption,
@@ -66,9 +66,9 @@ class BelongTextStyles extends ThemeExtension<BelongTextStyles> {
   );
 
   @override
-  BelongTextStyles lerp(ThemeExtension<BelongTextStyles>? other, double t) {
-    if (other is! BelongTextStyles) return this;
-    return BelongTextStyles(
+  RefugeTextStyles lerp(ThemeExtension<RefugeTextStyles>? other, double t) {
+    if (other is! RefugeTextStyles) return this;
+    return RefugeTextStyles(
       title: TextStyle.lerp(title, other.title, t)!,
       body: TextStyle.lerp(body, other.body, t)!,
       caption: TextStyle.lerp(caption, other.caption, t)!,

@@ -85,7 +85,7 @@ class BelongFirebaseProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ProfileScreen(
     providers: [EmailAuthProvider()],
-    avatar: const Center(child: BelongEditableAvatar(radius: 36)),
+    avatar: const Center(child: RefugeEditableAvatar(radius: 36)),
     showDeleteConfirmationDialog: true,
     actions: [
       AccountDeletedAction((context, _) {

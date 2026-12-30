@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:refuge4serverpod/src/core/theme/belong_text_styles.dart';
+import 'package:refuge4serverpod/src/core/theme/refuge_text_styles.dart';
 
 void main() {
   testWidgets('contrast theme title is yellow and caption stays quiet', (tester) async {
-    final contrast = BelongTextStyles.forTheme(ThemeData.dark(), contrast: true);
+    final contrast = RefugeTextStyles.forTheme(ThemeData.dark(), contrast: true);
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData.dark().copyWith(extensions: [contrast]),
         home: Builder(
           builder: (context) {
-            final styles = BelongTextStyles.of(context);
+            final styles = RefugeTextStyles.of(context);
             return Column(
               children: [
                 Text('Title', style: styles.title),
@@ -37,7 +37,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
-          builder: (context) => Text('Hello', style: BelongTextStyles.of(context).body),
+          builder: (context) => Text('Hello', style: RefugeTextStyles.of(context).body),
         ),
       ),
     );

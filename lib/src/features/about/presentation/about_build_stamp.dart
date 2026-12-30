@@ -3,7 +3,7 @@ import 'package:refuge_about_ui/refuge_about_ui.dart' as about_ui;
 import 'package:refuge_about_ui/refuge_about_ui.dart' show AppVersionLabel;
 
 import '../../../core/build/build_identity.dart';
-import '../../../core/theme/belong_text_styles.dart';
+import '../../../core/theme/refuge_text_styles.dart';
 
 export 'package:refuge_about_ui/refuge_about_ui.dart'
     show AboutDialogTitle, AppVersionLabel, loadPackageVersion;
@@ -19,10 +19,10 @@ about_ui.AboutBuildIdentity aboutBuildIdentityFrom(BuildIdentity identity) =>
 
 /// Copies Belong text roles into the About package theme extension.
 about_ui.AboutTextStyles aboutTextStylesFrom(BuildContext context) => about_ui.AboutTextStyles(
-  title: BelongTextStyles.of(context).title,
-  body: BelongTextStyles.of(context).body,
-  caption: BelongTextStyles.of(context).caption,
-  emphasis: BelongTextStyles.of(context).emphasis,
+  title: RefugeTextStyles.of(context).title,
+  body: RefugeTextStyles.of(context).body,
+  caption: RefugeTextStyles.of(context).caption,
+  emphasis: RefugeTextStyles.of(context).emphasis,
 );
 
 /// Calm, literal build identity under the scripture quote.

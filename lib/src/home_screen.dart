@@ -9,7 +9,7 @@ import 'core/config/app_flavor.dart';
 import 'core/firebase/community_analytics_service.dart';
 import 'core/config/preview_mode_provider.dart';
 import 'core/presentation/flavor_environment_chip.dart';
-import 'core/theme/belong_text_styles.dart';
+import 'core/theme/refuge_text_styles.dart';
 import 'core/firebase/organizer_remote_config_service.dart';
 import 'core/presentation/coming_soon_view.dart';
 import 'core/presentation/system_insets.dart';
@@ -883,7 +883,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                                   brand.shortName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: BelongTextStyles.of(context).emphasis
+                                  style: RefugeTextStyles.of(context).emphasis
                                       .copyWith(fontSize: 15),
                                 ),
                               ),
@@ -895,7 +895,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                                   'Refuge',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: BelongTextStyles.of(context).emphasis
+                                  style: RefugeTextStyles.of(context).emphasis
                                       .copyWith(fontSize: 12, fontWeight: FontWeight.w500),
                                 ),
                               ),
