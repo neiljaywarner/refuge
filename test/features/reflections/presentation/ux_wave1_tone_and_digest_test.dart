@@ -10,34 +10,28 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     try {
-
-    String? selected;
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: ToneFilterRow(
-              activeFilter: 'All',
-              onSelectFilter: (value) => selected = value,
+      String? selected;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: ToneFilterRow(activeFilter: 'All', onSelectFilter: (value) => selected = value),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    final chipFinder = find.byKey(const Key('tone_filter_chip_all'));
-    expect(tester.getSize(chipFinder).height, greaterThanOrEqualTo(36));
-    final labelText = tester.widget<Text>(find.text('All'));
-    expect(labelText.style?.fontSize, 12);
+      final chipFinder = find.byKey(const Key('tone_filter_chip_all'));
+      expect(tester.getSize(chipFinder).height, greaterThanOrEqualTo(36));
+      final labelText = tester.widget<Text>(find.text('All'));
+      expect(labelText.style?.fontSize, 12);
 
-    final chipSemantics = tester.getSemantics(
-      find.bySemanticsIdentifier('tone_filter_chip_all'),
-    );
-    expect(chipSemantics.hint, contains('Filters reflections by All'));
+      final chipSemantics = tester.getSemantics(find.bySemanticsIdentifier('tone_filter_chip_all'));
+      expect(chipSemantics.hint, contains('Filters reflections by All'));
 
-    await tester.tap(find.byKey(const Key('tone_filter_chip_prayer_request')));
-    await tester.pumpAndSettle();
-    expect(selected, '[Prayer Request]');
+      await tester.tap(find.byKey(const Key('tone_filter_chip_prayer_request')));
+      await tester.pumpAndSettle();
+      expect(selected, '[Prayer Request]');
     } finally {
       semantics.dispose();
     }

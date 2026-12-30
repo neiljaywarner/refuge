@@ -47,12 +47,18 @@ class QuietDigestBanner extends ConsumerWidget {
               ? Colors.yellow.withValues(alpha: 0.1)
               : primaryColor.withValues(alpha: 0.08),
           borderRadius: .circular(8),
-          border: Border.all(color: isContrast ? Colors.yellow : primaryColor.withValues(alpha: 0.2)),
+          border: Border.all(
+            color: isContrast ? Colors.yellow : primaryColor.withValues(alpha: 0.2),
+          ),
         ),
         child: Row(
           children: [
             ExcludeSemantics(
-              child: Icon(Icons.wb_twilight, size: 16, color: isContrast ? Colors.yellow : primaryColor),
+              child: Icon(
+                Icons.wb_twilight,
+                size: 16,
+                color: isContrast ? Colors.yellow : primaryColor,
+              ),
             ),
             const Gap(8),
             Expanded(
