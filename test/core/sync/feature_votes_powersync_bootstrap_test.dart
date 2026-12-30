@@ -50,6 +50,24 @@ void main() {
       expect(config?.powerSyncUrl, 'https://belong-dev.refugesite.com');
     });
 
+    test('auto backend skips a loopback page and keeps an HTTPS page', () {
+      final loopback = resolveFeatureVotesSyncEndpointConfig(
+        flavor: .dev,
+        gatewayBaseUrlDefine: '',
+        powerSyncUrlDefine: '',
+        webOrigin: Uri.parse('http://127.0.0.1:45417/'),
+      );
+      expect(powerSyncAutoBackendActive(endpoints: loopback, explicitDefines: false), isFalse);
+      final hosted = resolveFeatureVotesSyncEndpointConfig(
+        flavor: .dev,
+        gatewayBaseUrlDefine: '',
+        powerSyncUrlDefine: '',
+        webOrigin: Uri.parse('https://belong-dev.refugesite.com/'),
+      );
+      expect(powerSyncAutoBackendActive(endpoints: hosted, explicitDefines: false), isTrue);
+      expect(powerSyncAutoBackendActive(endpoints: loopback, explicitDefines: true), isTrue);
+    });
+
     test('rejects insecure non-loopback HTTP origins', () {
       final config = resolveFeatureVotesSyncEndpointConfig(
         flavor: .dev,

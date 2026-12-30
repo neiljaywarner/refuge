@@ -179,6 +179,21 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
   return RefugeSyncEndpointConfig(gatewayBaseUrl: resolved, powerSyncUrl: resolved);
 }
 
+/// Whether empty backend defines should select PowerSync.
+///
+/// Explicit `GATEWAY_BASE_URL` and `POWERSYNC_URL` activate even on loopback.
+/// A same-origin fallback on loopback HTTP does not, so a local web server
+/// does not open a sync socket against itself. HTTPS hosts do.
+bool powerSyncAutoBackendActive({
+  required RefugeSyncEndpointConfig? endpoints,
+  required bool explicitDefines,
+}) {
+  if (endpoints == null) return false;
+  if (explicitDefines) return true;
+  final host = Uri.tryParse(endpoints.gatewayBaseUrl)?.host.toLowerCase() ?? '';
+  return host != 'localhost' && host != '127.0.0.1' && host != '::1';
+}
+
 /// Opens and connects the non-prod Feature Votes [PowerSyncDatabase].
 ///
 /// Returns `null` when [flavor] is production, [backendMode] is Firestore,
