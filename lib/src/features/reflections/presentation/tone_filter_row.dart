@@ -29,11 +29,7 @@ String toneTagLabel(String tag, {required bool bema}) {
 /// Tone menu for the active brand. BEMA hides Belong-only tags.
 List<String> toneFiltersForBrand({required bool bema}) {
   if (!bema) return kToneFilters;
-  const hidden = {
-    '[Special Interest Infodump]',
-    '[Autism & Faith Meme]',
-    '[Autism & Faith Memes]',
-  };
+  const hidden = {'[Special Interest Infodump]', '[Autism & Faith Meme]', '[Autism & Faith Memes]'};
   return [
     for (final filter in kToneFilters)
       if (!hidden.contains(filter)) filter,
@@ -55,11 +51,7 @@ class ToneFilterRow extends ConsumerWidget {
   final String activeFilter;
   final ValueChanged<String> onSelectFilter;
 
-  const ToneFilterRow({
-    super.key,
-    required this.activeFilter,
-    required this.onSelectFilter,
-  });
+  const ToneFilterRow({super.key, required this.activeFilter, required this.onSelectFilter});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,10 +61,7 @@ class ToneFilterRow extends ConsumerWidget {
       padding: const .symmetric(horizontal: 14.0, vertical: 2.0),
       child: Row(
         children: [
-          const Text(
-            'Filter: ',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-          ),
+          const Text('Filter: ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
           const Gap(6),
           Expanded(
             child: SingleChildScrollView(
@@ -89,23 +78,25 @@ class ToneFilterRow extends ConsumerWidget {
                       button: true,
                       selected: isSelected,
                       label: label,
-                      child: ChoiceChip(
-                        key: Key(semanticsId),
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        showCheckmark: false,
-                        label: Text(
-                          label,
-                          style: const TextStyle(fontSize: 10),
+                      hint: 'Filters reflections by $label',
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 36),
+                        child: ChoiceChip(
+                          key: Key(semanticsId),
+                          showCheckmark: false,
+                          side: isSelected
+                              ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)
+                              : null,
+                          label: Text(label, style: const TextStyle(fontSize: 12)),
+                          selected: isSelected,
+                          onSelected: (_) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!context.mounted) return;
+                              ref.read(activeFilterProvider.notifier).state = f;
+                              onSelectFilter(f);
+                            });
+                          },
                         ),
-                        selected: isSelected,
-                        onSelected: (_) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (!context.mounted) return;
-                            ref.read(activeFilterProvider.notifier).state = f;
-                            onSelectFilter(f);
-                          });
-                        },
                       ),
                     ),
                   );
