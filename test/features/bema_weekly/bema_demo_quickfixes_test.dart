@@ -20,7 +20,7 @@ import 'package:refuge4serverpod/src/features/messages/data/direct_message_provi
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/calm_notifications_view.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
@@ -56,9 +56,9 @@ const _belongMessageSnippets = <String>[
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  BelongNotification realNotice() => BelongNotification(
+  RefugeNotification realNotice() => RefugeNotification(
     id: 'bema-note-1',
-    type: BelongNotificationType.reply,
+    type: RefugeNotificationType.reply,
     authorName: 'Fellow Member',
     postTitle: 'Revelation — Let the Games Begin',
     timestamp: DateTime.utc(2026, 11, 28, 18),
@@ -216,7 +216,7 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    expect(container.read(belongNotificationsProvider), isEmpty);
+    expect(container.read(refugeNotificationsProvider), isEmpty);
     expect(container.read(unreadNotificationCountProvider), 0);
     expect(container.read(filteredNotificationsProvider), isEmpty);
   });
@@ -227,8 +227,8 @@ void main() {
       overrides: [
         communityBrandConfigProvider.overrideWithValue(const CommunityBrandConfig.bema()),
         memberProfileProvider.overrideWith(_GuestProfile.new),
-        belongNotificationsProvider.overrideWith(
-          () => BelongNotificationsNotifier(initialList: [...kInitialNotifications, notice]),
+        refugeNotificationsProvider.overrideWith(
+          () => RefugeNotificationsNotifier(initialList: [...kInitialNotifications, notice]),
         ),
       ],
     );
@@ -535,7 +535,7 @@ class _GuestProfile extends MemberProfileNotifier {
 
 Widget _notificationsApp({
   required CommunityBrandConfig brand,
-  List<BelongNotification>? notifications,
+  List<RefugeNotification>? notifications,
 }) => ProviderScope(
   overrides: [
     communityBrandConfigProvider.overrideWithValue(brand),
@@ -543,8 +543,8 @@ Widget _notificationsApp({
     memberProfileProvider.overrideWith(_GuestProfile.new),
     directMessageMailboxOverrideProvider.overrideWithValue(InMemoryDirectMessageMailbox()),
     if (notifications != null)
-      belongNotificationsProvider.overrideWith(
-        () => BelongNotificationsNotifier(initialList: notifications),
+      refugeNotificationsProvider.overrideWith(
+        () => RefugeNotificationsNotifier(initialList: notifications),
       ),
   ],
   child: const MaterialApp(home: CalmNotificationsView()),

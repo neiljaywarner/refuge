@@ -93,7 +93,7 @@ class BelongMessagesView extends HookConsumerWidget {
       if (user == null) return null;
       Future.microtask(() async {
         await ref
-            .read(belongNotificationsProvider.notifier)
+            .read(refugeNotificationsProvider.notifier)
             .syncDirectMessageNotifications(mailbox, user.uid);
       });
       return null;
@@ -242,7 +242,7 @@ class BelongMessagesView extends HookConsumerWidget {
               if (user != null && result.outcome == DirectMessageSendOutcome.delivered) {
                 if (!context.mounted) return result.outcome;
                 await ref
-                    .read(belongNotificationsProvider.notifier)
+                    .read(refugeNotificationsProvider.notifier)
                     .syncDirectMessageNotifications(mailbox, user.uid);
               }
               return result.outcome;

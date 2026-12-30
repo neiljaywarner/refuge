@@ -96,7 +96,7 @@ flowchart TD
 | `TC-NOT-01` | Zero-Startup OS Prompt Guarantee | BDD / Unit | `calm_fcm_notification_opt_in_feature.txt`<br>`circle_parity_release_readiness_bdd_test.dart` | App launches with zero permission dialogs; `NotificationPermissionsService` defaults to `enabled: false`. |
 | `TC-NOT-02` | Calm Notification Ethics Primer | BDD / Hardware | `.maestro/circle_parity_release_flow.yaml`<br>`circle_parity_release_readiness_bdd_test.dart` | Opening Preferences displays explicit ethics explanation ("Belong respects your attention and sensory peace...") before requesting permissions. |
 | `TC-NOT-03` | Delivery Schedules | BDD Widget | `test/features/notifications/notification_preferences_test.dart` | Supports `Twice Daily Digest` (10am & 6pm), `Morning Digest Only` (9am), `Immediate Gentle Cards`, and `Completely Muted`. |
-| `TC-NOT-04` | Filter Chips (Inbox, Mentions, Threads, Following) | BDD Widget | `test/features/notifications/belong_notifications_test.dart` | Tapping filter chips filters notification list cleanly without page reloads. |
+| `TC-NOT-04` | Filter Chips (Inbox, Mentions, Threads, Following) | BDD Widget | `test/features/notifications/refuge_notifications_test.dart` | Tapping filter chips filters notification list cleanly without page reloads. |
 | `TC-NOT-05` | Direct message alerts stay off until asked | Unit | `direct_message_push_policy_test.dart`<br>`appwrite/functions/dm-push/test/decide.test.js` | Off, muted, and a `fcm_token_calm` placeholder do not send. A real token with alerts on does. |
 | `TC-NOT-06` | Message alerts on two phones | Phone | [Direct message push](Direct-Message-Push-Function) | October 25, 2026. Three sends from the app, each ending in **OK, it worked**. In front: banner only. Background and swiped-away: system notification. |
 
@@ -119,7 +119,7 @@ flutter test test/features/circle_parity_release_readiness_bdd_test.dart
 # 2. Run Comprehensive Core Feature Test Suite (26/26 tests green)
 flutter test \
   test/features/circle_parity_release_readiness_bdd_test.dart \
-  test/features/notifications/belong_notifications_test.dart \
+  test/features/notifications/refuge_notifications_test.dart \
   test/features/profile/belong_members_directory_view_test.dart \
   test/features/circle_home_navigation_test.dart \
   test/features/direct_messages_and_events_test.dart

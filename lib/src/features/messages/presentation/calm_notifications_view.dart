@@ -6,7 +6,7 @@ import '../../branding/presentation/brand_config_provider.dart';
 import '../../messages/data/direct_message_providers.dart';
 import '../../navigation/presentation/belong_bottom_nav_bar.dart';
 import '../../notifications/data/notification_sync_service.dart';
-import '../../notifications/domain/belong_notification.dart';
+import '../../notifications/domain/refuge_notification.dart';
 import '../../notifications/presentation/calm_notification_preferences_sheet.dart';
 import '../../notifications/presentation/notifications_controller.dart';
 import '../../profile/domain/member_profile.dart';
@@ -14,7 +14,7 @@ import '../../sensory_themes/domain/sensory_mode.dart';
 import '../../sensory_themes/presentation/sensory_theme_controller.dart';
 
 Widget _notificationFilterChip({
-  required BelongNotificationFilter filter,
+  required RefugeNotificationFilter filter,
   required bool selected,
   required bool isContrast,
   required Color primary,
@@ -53,7 +53,7 @@ class CalmNotificationsView extends HookConsumerWidget {
     final activeFilter = ref.watch(notificationActiveFilterProvider);
     final notifications = ref.watch(filteredNotificationsProvider);
     final keptNotifications = notificationsForBrand(
-      notifications: ref.watch(belongNotificationsProvider),
+      notifications: ref.watch(refugeNotificationsProvider),
       bema: brand.isBema,
     );
     final hideEmptyBemaChrome = brand.isBema && keptNotifications.isEmpty;
@@ -76,7 +76,7 @@ class CalmNotificationsView extends HookConsumerWidget {
       Future.microtask(() async {
         if (cancelled) return;
         await ref
-            .read(belongNotificationsProvider.notifier)
+            .read(refugeNotificationsProvider.notifier)
             .syncDirectMessageNotifications(mailbox, uid);
       });
       return () {
@@ -135,17 +135,17 @@ class CalmNotificationsView extends HookConsumerWidget {
       ),
     );
 
-    Widget notificationTile(BelongNotification item) => _BelongNotificationCard(
+    Widget notificationTile(RefugeNotification item) => _RefugeNotificationCard(
       item: item,
       primaryColor: primary,
       isContrast: isContrast,
       onTap: () {
         if (!item.isRead) {
-          ref.read(belongNotificationsProvider.notifier).markAsRead(item.id);
+          ref.read(refugeNotificationsProvider.notifier).markAsRead(item.id);
         }
 
         NotificationNavigationTarget? target;
-        if (item.type == BelongNotificationType.directMessage) {
+        if (item.type == RefugeNotificationType.directMessage) {
           target = NotificationNavigationTarget(
             tab: BelongBottomTab.msgs,
             conversationId: item.conversationId,
@@ -156,8 +156,8 @@ class CalmNotificationsView extends HookConsumerWidget {
             spaceKey: item.spaceKey ?? 'general_chat',
             postId: item.postId,
             openDiscussion:
-                item.type == BelongNotificationType.reply ||
-                item.type == BelongNotificationType.mention,
+                item.type == RefugeNotificationType.reply ||
+                item.type == RefugeNotificationType.mention,
           );
         } else {
           // Polite fallback when referenced item was archived/deleted
@@ -319,7 +319,7 @@ class CalmNotificationsView extends HookConsumerWidget {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final filter in BelongNotificationFilter.values)
+                        for (final filter in RefugeNotificationFilter.values)
                           _notificationFilterChip(
                             filter: filter,
                             selected: activeFilter == filter,
@@ -356,7 +356,7 @@ class CalmNotificationsView extends HookConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Row(
                     children: [
-                      for (final filter in BelongNotificationFilter.values)
+                      for (final filter in RefugeNotificationFilter.values)
                         Padding(
                           padding: const EdgeInsets.only(right: 8.0),
                           child: _notificationFilterChip(
@@ -389,13 +389,13 @@ class CalmNotificationsView extends HookConsumerWidget {
   }
 }
 
-class _BelongNotificationCard extends StatelessWidget {
-  final BelongNotification item;
+class _RefugeNotificationCard extends StatelessWidget {
+  final RefugeNotification item;
   final Color primaryColor;
   final bool isContrast;
   final VoidCallback onTap;
 
-  const _BelongNotificationCard({
+  const _RefugeNotificationCard({
     required this.item,
     required this.primaryColor,
     required this.isContrast,
@@ -408,19 +408,19 @@ class _BelongNotificationCard extends StatelessWidget {
 
     // Lower-right badge icon and background color
     final (IconData badgeIcon, Color badgeBgColor, Color badgeIconColor) = switch (item.type) {
-      BelongNotificationType.like => (Icons.favorite, const Color(0xFFE91E63), Colors.white),
-      BelongNotificationType.reply => (Icons.reply_rounded, const Color(0xFF2196F3), Colors.white),
-      BelongNotificationType.mention => (
+      RefugeNotificationType.like => (Icons.favorite, const Color(0xFFE91E63), Colors.white),
+      RefugeNotificationType.reply => (Icons.reply_rounded, const Color(0xFF2196F3), Colors.white),
+      RefugeNotificationType.mention => (
         Icons.alternate_email_rounded,
         const Color(0xFF4CAF50),
         Colors.white,
       ),
-      BelongNotificationType.directMessage => (
+      RefugeNotificationType.directMessage => (
         Icons.chat_bubble_outline_rounded,
         const Color(0xFF009688),
         Colors.white,
       ),
-      BelongNotificationType.following => (
+      RefugeNotificationType.following => (
         Icons.person_add_rounded,
         const Color(0xFF9C27B0),
         Colors.white,

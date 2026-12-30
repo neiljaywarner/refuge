@@ -9,7 +9,7 @@
 ---
 
 ## 1. Context & Motivation
-The user requested an evaluation of `pub.dev/packages/freezed` for automatically generating `copyWith`, equality (`==`), `hashCode`, and `toString()` across domain models (such as `MemberProfile`, `Post`, `BelongNotification`).
+The user requested an evaluation of `pub.dev/packages/freezed` for automatically generating `copyWith`, equality (`==`), `hashCode`, and `toString()` across domain models (such as `MemberProfile`, `Post`, `RefugeNotification`).
 
 ---
 
@@ -29,7 +29,7 @@ The user requested an evaluation of `pub.dev/packages/freezed` for automatically
 ## 3. Findings & Recommendation
 
 1. **Current Codebase Strength**:
-   - `MemberProfile`, `Post`, and `BelongNotification` are already cleanly implemented with `copyWith` and `Equatable` (or standard immutability).
+   - `MemberProfile`, `Post`, and `RefugeNotification` are already cleanly implemented with `copyWith` and `Equatable` (or standard immutability).
    - Adding `freezed` and `freezed_annotation` would mandate running `build_runner` across the repository, slowing down our sub-2-second widget test iterations.
    - Dart 3's native pattern matching and switch expressions now deliver the vast majority of Freezed's union benefits without any code generation penalty.
 

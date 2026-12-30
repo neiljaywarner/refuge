@@ -6,7 +6,7 @@ import 'package:refuge4serverpod/src/features/notifications/data/app_launcher_ba
 import 'package:refuge4serverpod/src/features/notifications/data/calm_local_notification_service.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/calm_local_notification_stub.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/notification_sync_service.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/post_repository.dart';
@@ -73,9 +73,9 @@ void main() {
         // 2. Dispatch a simulated real-time cloud webhook notification
         final syncService = capturedRef.read(notificationSyncServiceProvider);
         await syncService.handleIncomingNotification(
-          BelongNotification(
+          RefugeNotification(
             id: 'realtime-mention-999',
-            type: BelongNotificationType.mention,
+            type: RefugeNotificationType.mention,
             authorName: 'Dr. Temple',
             postTitle: 'Sensory Architecture',
             timestamp: DateTime.now(),

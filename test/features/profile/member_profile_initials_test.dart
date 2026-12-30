@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/profile/presentation/belong_members_directory_view.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/reflections/presentation/reflection_card.dart';
 
 MemberProfile _createProfile(String name) => MemberProfile(
@@ -112,11 +112,11 @@ void main() {
     });
   });
 
-  group('BelongNotification.displayMessage Dart 3 Switch Expression', () {
+  group('RefugeNotification.displayMessage Dart 3 Switch Expression', () {
     test('generates mention message', () {
-      final notification = BelongNotification(
+      final notification = RefugeNotification(
         id: 'notif-1',
-        type: BelongNotificationType.mention,
+        type: RefugeNotificationType.mention,
         authorName: 'Marty',
         postTitle: 'Markan Chiasms',
         timestamp: DateTime(2026, 10, 22),
@@ -125,9 +125,9 @@ void main() {
     });
 
     test('generates reply message', () {
-      final notification = BelongNotification(
+      final notification = RefugeNotification(
         id: 'notif-2',
-        type: BelongNotificationType.reply,
+        type: RefugeNotificationType.reply,
         authorName: 'Caleb',
         postTitle: 'Quiet Rooms',
         timestamp: DateTime(2026, 10, 22),
@@ -136,9 +136,9 @@ void main() {
     });
 
     test('generates like message', () {
-      final notification = BelongNotification(
+      final notification = RefugeNotification(
         id: 'notif-3',
-        type: BelongNotificationType.like,
+        type: RefugeNotificationType.like,
         authorName: 'Sarah',
         postTitle: 'Sensory Safety',
         timestamp: DateTime(2026, 10, 22),
@@ -147,9 +147,9 @@ void main() {
     });
 
     test('generates following space message', () {
-      final notification = BelongNotification(
+      final notification = RefugeNotification(
         id: 'notif-4',
-        type: BelongNotificationType.following,
+        type: RefugeNotificationType.following,
         authorName: 'David',
         postTitle: 'Fellowship Hall',
         timestamp: DateTime(2026, 10, 22),
