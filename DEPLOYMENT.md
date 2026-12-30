@@ -218,7 +218,7 @@ Two workflows live in `.github/workflows/`.
 On every pull request and `workflow_dispatch`:
 
 1. `dart format --output=none --set-exit-if-changed` on the files this pipeline owns. The rest of the tree is not format-clean yet ([#519](https://github.com/neiljaywarner/refuge/issues/519)). Page width stays at the SDK default until that sweep.
-2. `dart analyze packages/belong_lints` and `dart test packages/belong_lints`, then `dart analyze` for the whole package. The job fails if any `belong_lints` diagnostic or pyramid_lint `dispose_controllers` appears. Older analyzer errors already on `main` do not fail this step. `dart analyze` is the command that loads these plugins.
+2. `dart analyze packages/refuge_lints` and `dart test packages/refuge_lints`, then `dart analyze` for the whole package. The job fails if any `refuge_lints` diagnostic or pyramid_lint `dispose_controllers` appears. Older analyzer errors already on `main` do not fail this step. `dart analyze` is the command that loads these plugins.
 3. `flutter test --coverage` on the compiling slice: build identity, text tokens, About, and the coverage tool. The whole `flutter test` tree does not compile until `home_screen.dart` matches the widgets it calls.
 4. Line coverage floor of 40% on the lines that slice loads, via `dart run tool/check_line_coverage.dart --min 40`.
 
@@ -248,7 +248,7 @@ Dry run from the Actions tab does not need the secrets.
 
 ### Dependabot
 
-[`.github/dependabot.yml`](.github/dependabot.yml) opens weekly pull requests for the root pub package, `packages/belong_lints`, the Firebase client and server packages, and GitHub Actions. Minor and patch updates are grouped. Nothing auto-merges. CI on the dependency PR must pass.
+[`.github/dependabot.yml`](.github/dependabot.yml) opens weekly pull requests for the root pub package, `packages/refuge_lints`, the Firebase client and server packages, and GitHub Actions. Minor and patch updates are grouped. Nothing auto-merges. CI on the dependency PR must pass.
 
 Troubleshooting: [docs/wiki/CI-CD-FAQ.md](docs/wiki/CI-CD-FAQ.md).
 
