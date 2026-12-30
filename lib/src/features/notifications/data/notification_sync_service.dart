@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../domain/belong_notification.dart';
+import '../domain/refuge_notification.dart';
 import '../domain/calm_notification_preferences.dart';
 import '../domain/calm_push_payload.dart';
 import '../presentation/notifications_controller.dart';
@@ -25,25 +25,25 @@ class NotificationSyncService {
   final CalmLocalNotificationService _localNotifications;
   final AppLauncherBadgeService _badgeService;
 
-  final _incomingStreamController = StreamController<BelongNotification>.broadcast();
+  final _incomingStreamController = StreamController<RefugeNotification>.broadcast();
 
-  Stream<BelongNotification> get onNotificationReceived => _incomingStreamController.stream;
+  Stream<RefugeNotification> get onNotificationReceived => _incomingStreamController.stream;
 
   /// Handles an incoming notification from a push or local source,
   /// FCM data payload, or cloud webhook invalidation (#530).
   Future<void> handleIncomingNotification(
-    BelongNotification notification, {
+    RefugeNotification notification, {
     bool postSystemNotification = true,
   }) async {
     // 1. Add to local notifications collection
-    final notifier = ref.read(belongNotificationsProvider.notifier);
+    final notifier = ref.read(refugeNotificationsProvider.notifier);
     notifier.addNotification(notification);
 
     // 2. Broadcast on stream
     _incomingStreamController.add(notification);
 
     // 3. Update native launcher badge
-    final currentList = ref.read(belongNotificationsProvider);
+    final currentList = ref.read(refugeNotificationsProvider);
     final unreadCount = currentList.where((n) => !n.isRead).length;
     await _badgeService.setBadgeCount(unreadCount);
 
@@ -53,7 +53,7 @@ class NotificationSyncService {
       final quiet =
           prefs.schedule == CalmDigestSchedule.immediateGentle ||
           prefs.schedule == CalmDigestSchedule.muted;
-      if (notification.type == BelongNotificationType.directMessage && !quiet) {
+      if (notification.type == RefugeNotificationType.directMessage && !quiet) {
         await _localNotifications.showMessageNotification(
           title: 'Belong',
           body: notification.displayMessage,
@@ -72,17 +72,17 @@ class NotificationSyncService {
   bool _alreadyPostedByFcm(Map<String, dynamic> data) =>
       data['type'] == 'direct_message' || data['category'] == 'direct_message';
 
-  /// Parses raw cloud data map and processes it as a BelongNotification.
+  /// Parses raw cloud data map and processes it as a RefugeNotification.
   Future<void> handleIncomingCloudPayload(Map<String, dynamic> data) async {
     try {
-      final notif = BelongNotification.fromJson(data);
+      final notif = RefugeNotification.fromJson(data);
       await handleIncomingNotification(notif, postSystemNotification: !_alreadyPostedByFcm(data));
     } catch (_) {
       // Fallback: extract title and body using calmPushDisplayFromParts
       final display = calmPushDisplayFromParts(data: data);
-      final fallbackNotif = BelongNotification(
+      final fallbackNotif = RefugeNotification(
         id: data['id']?.toString() ?? 'cloud-${DateTime.now().millisecondsSinceEpoch}',
-        type: BelongNotificationType.mention,
+        type: RefugeNotificationType.mention,
         authorName: data['authorName']?.toString() ?? 'Fellow Member',
         postTitle: display.title,
         commentSnippet: display.body,
@@ -98,7 +98,7 @@ class NotificationSyncService {
 
   /// Synchronizes "mark all read" across devices, updating local state and launcher badge.
   Future<void> syncMarkAllAsRead() async {
-    final notifier = ref.read(belongNotificationsProvider.notifier);
+    final notifier = ref.read(refugeNotificationsProvider.notifier);
     notifier.markAllAsRead();
     await _badgeService.clearBadge();
   }

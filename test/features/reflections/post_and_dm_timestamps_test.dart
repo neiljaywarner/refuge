@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/post.dart';
 import 'package:refuge4serverpod/src/features/reflections/presentation/reflection_card.dart';
 
@@ -80,7 +80,7 @@ void main() {
         ProviderScope(
           child: MaterialApp(
             theme: ThemeData.light(),
-            home: BelongMessagesView(initialThreads: [thread]),
+            home: RefugeMessagesView(initialThreads: [thread]),
           ),
         ),
       );

@@ -6,7 +6,7 @@ import 'package:refuge4serverpod/main.dart';
 import 'package:refuge4serverpod/src/features/events/domain/sensory_event.dart';
 import 'package:refuge4serverpod/src/features/events/presentation/actually_autistic_events_view.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/calm_notifications_view.dart';
 
 void main() {
@@ -53,7 +53,7 @@ void main() {
     ($) async {
       await $.pumpWidgetAndSettle(
         const ProviderScope(
-          child: MaterialApp(home: Scaffold(body: BelongMessagesView())),
+          child: MaterialApp(home: Scaffold(body: RefugeMessagesView())),
         ),
       );
 

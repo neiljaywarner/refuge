@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 import 'package:refuge4serverpod/src/features/navigation/presentation/belong_bottom_nav_bar.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/profile/presentation/member_profile_sheet.dart';
@@ -379,7 +379,7 @@ void main() {
     final session = await pumpWithTextScale(
       tester,
       Scaffold(
-        body: BelongMessagesView(initialThreads: threads),
+        body: RefugeMessagesView(initialThreads: threads),
         bottomNavigationBar: BelongBottomNavBar(
           currentTab: BelongBottomTab.msgs,
           isContrast: false,

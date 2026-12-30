@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../profile/data/member_directory_store.dart';
-import '../../profile/presentation/belong_members_directory_view.dart';
+import '../../profile/presentation/refuge_members_directory_view.dart';
 
 /// A member row in the New Message recipient picker (#441).
 @immutable
