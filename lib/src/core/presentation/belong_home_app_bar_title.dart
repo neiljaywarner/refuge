@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/belong_text_styles.dart';
+import '../theme/refuge_text_styles.dart';
 import '../../features/branding/domain/community_brand_config.dart';
 
 /// Home app-bar wordmark that stays readable on a 360dp phone.
@@ -53,7 +53,7 @@ class BelongHomeAppBarTitle extends StatelessWidget {
     }
 
     final narrow = MediaQuery.sizeOf(context).width < 380;
-    final titleStyle = BelongTextStyles.of(context).emphasis.copyWith(fontSize: 15);
+    final titleStyle = RefugeTextStyles.of(context).emphasis.copyWith(fontSize: 15);
     return Column(
       crossAxisAlignment: .start,
       mainAxisSize: .min,
@@ -81,7 +81,7 @@ class BelongHomeAppBarTitle extends StatelessWidget {
                   'Refuge',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: BelongTextStyles.of(context).emphasis
+                  style: RefugeTextStyles.of(context).emphasis
                       .copyWith(fontSize: 12, fontWeight: FontWeight.w500),
                 ),
               ],

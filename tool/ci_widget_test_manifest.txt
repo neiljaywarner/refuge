@@ -31,7 +31,7 @@ test/core/sync/feature_votes_powersync_bootstrap_test.dart
 test/core/sync/preprod_demo_connector_test.dart
 test/core/sync/preprod_demo_expiry_test.dart
 test/core/sync/secure_origin_test.dart
-test/core/theme/belong_text_styles_test.dart
+test/core/theme/refuge_text_styles_test.dart
 test/features/about/about_build_stamp_test.dart
 test/features/accessibility/large_font_feed_viewport_test.dart
 test/features/accessibility/large_text_bdd_test.dart
@@ -191,7 +191,7 @@ test/features/parity/dual_backend_darkbox_parity_patrol_test.dart
 test/features/parity/slice5_events_calls_media_semantics_test.dart
 test/features/patrol_hello_world_widget_test.dart
 test/features/profile/avatar_upload_test.dart
-test/features/profile/belong_image_crop_page_test.dart
+test/features/profile/refuge_image_crop_page_test.dart
 test/features/profile/belong_members_directory_view_test.dart
 test/features/profile/delete_account_contrast_test.dart
 test/features/profile/experimental_preview_dialog_test.dart

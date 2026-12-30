@@ -17,8 +17,8 @@ import 'avatar_picker_sheet.dart';
 ///
 /// Can be embedded in [MemberProfileDialog] or passed as `avatar:` to
 /// `firebase_ui_auth`'s [ProfileScreen].
-class BelongEditableAvatar extends ConsumerWidget {
-  const BelongEditableAvatar({super.key, this.radius = 20});
+class RefugeEditableAvatar extends ConsumerWidget {
+  const RefugeEditableAvatar({super.key, this.radius = 20});
 
   final double radius;
 
@@ -226,7 +226,7 @@ class MemberProfileDialog extends HookConsumerWidget {
       actionsPadding: const .fromLTRB(16, 0, 16, 12),
       title: Row(
         children: [
-          const BelongEditableAvatar(radius: 20),
+          const RefugeEditableAvatar(radius: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

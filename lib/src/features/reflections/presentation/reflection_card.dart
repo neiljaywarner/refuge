@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/firebase/community_analytics_service.dart';
 import '../../../core/presentation/async_action_button.dart';
 import '../../../core/presentation/unbroken_body_text.dart';
-import '../../../core/theme/belong_text_styles.dart';
+import '../../../core/theme/refuge_text_styles.dart';
 
 import '../../bema_weekly/bema_weekly_post_body.dart';
 import '../../branding/presentation/brand_config_provider.dart';
@@ -50,7 +50,7 @@ class ReflectionCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = ref.watch(communityBrandConfigProvider);
     final isMeme = post.toneTag.contains('Meme');
-    final text = BelongTextStyles.of(context);
+    final text = RefugeTextStyles.of(context);
 
     String? currentUserId;
     try {
