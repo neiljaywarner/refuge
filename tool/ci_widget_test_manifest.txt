@@ -94,7 +94,7 @@ test/features/goldens/sociable_golden_widgets_test.dart
 test/features/memes/attach_media_turns_test.dart
 test/features/memes/calm_meme_and_gif_test.dart
 test/features/memes/giphy_search_test.dart
-test/features/messages/belong_messages_search_and_compose_test.dart
+test/features/messages/refuge_messages_search_and_compose_test.dart
 test/features/messages/direct_message_mailbox_test.dart
 test/features/messages/direct_message_mirror_test.dart
 test/features/messages/direct_message_recipient_search_test.dart
@@ -117,7 +117,7 @@ test/features/observability/in_app_messaging_service_test.dart
 test/features/observability/observability_easter_egg_widget_test.dart
 test/features/patrol_hello_world_widget_test.dart
 test/features/soft_launch/soft_launch_critical_path_patrol_test.dart
-test/features/profile/belong_members_directory_view_test.dart
+test/features/profile/refuge_members_directory_view_test.dart
 test/features/profile/delete_account_contrast_test.dart
 test/features/profile/experimental_preview_dialog_test.dart
 test/features/profile/first_visit_welcome_card_test.dart

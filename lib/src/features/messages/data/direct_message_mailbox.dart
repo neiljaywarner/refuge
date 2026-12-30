@@ -10,7 +10,7 @@ import '../../../core/logging/app_logger.dart';
 import '../../notifications/data/direct_message_push_caller.dart';
 import '../../notifications/domain/refuge_notification.dart';
 import '../../profile/data/member_directory_store.dart';
-import '../../profile/presentation/belong_members_directory_view.dart';
+import '../../profile/presentation/refuge_members_directory_view.dart';
 import '../domain/message_recipient.dart';
 import '../domain/message_thread.dart';
 import '../domain/stored_direct_message.dart';

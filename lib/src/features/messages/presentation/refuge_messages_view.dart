@@ -21,8 +21,8 @@ double _messagesListBottomClearance(BuildContext context) =>
 /// Direct Messages View featuring calm, asynchronous communication (Issue #288, #330, #818).
 /// Supports message searching, thread list with avatars, dates, subjects,
 /// and "Who's Here" compose modal with multi-recipient selection and named groups.
-class BelongMessagesView extends HookConsumerWidget {
-  const BelongMessagesView({
+class RefugeMessagesView extends HookConsumerWidget {
+  const RefugeMessagesView({
     super.key,
     this.initialThreads,
     this.onBackToHome,

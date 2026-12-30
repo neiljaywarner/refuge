@@ -8,7 +8,7 @@ import 'package:refuge4serverpod/src/features/admin/domain/ban_standing.dart';
 import 'package:refuge4serverpod/src/features/admin/presentation/account_paused_banner.dart';
 import 'package:refuge4serverpod/src/features/branding/domain/community_brand_config.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
-import 'package:refuge4serverpod/src/features/profile/presentation/belong_members_directory_view.dart';
+import 'package:refuge4serverpod/src/features/profile/presentation/refuge_members_directory_view.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
@@ -59,7 +59,7 @@ void main() {
     await $.pumpWidgetAndSettle(
       UncontrolledProviderScope(
         container: admin,
-        child: const MaterialApp(home: Scaffold(body: BelongMembersDirectoryView())),
+        child: const MaterialApp(home: Scaffold(body: RefugeMembersDirectoryView())),
       ),
     );
 
@@ -149,7 +149,7 @@ void main() {
     await $.pumpWidgetAndSettle(
       UncontrolledProviderScope(
         container: admin,
-        child: const MaterialApp(home: Scaffold(body: BelongMembersDirectoryView())),
+        child: const MaterialApp(home: Scaffold(body: RefugeMembersDirectoryView())),
       ),
     );
     expect($(const Key('dev_member_card_caleb_stone')), findsNothing);

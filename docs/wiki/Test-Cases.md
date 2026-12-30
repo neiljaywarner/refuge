@@ -56,8 +56,8 @@ flowchart TD
 
 | Test ID | Title | Level | Automations & Specifications | Expected Outcome |
 | :--- | :--- | :--- | :--- | :--- |
-| `TC-MEM-01` | Member Directory Navigation | BDD Patrol | `belong_members_directory_view_test.dart`<br>`circle_parity_release_readiness_bdd_test.dart` | Tapping `Members Section & Directory` navigates to directory with search bar, filter chips (`All`, `ICOC Affiliated`, `Organizers`), and member cards. |
-| `TC-MEM-02` | Filter Members by Church & Role | BDD Widget | `belong_members_directory_view_test.dart` | Selecting `Organizers` chip isolates organizer cards (e.g. `Marty (Organizer)`); selecting `ICOC Affiliated` filters church partners. |
+| `TC-MEM-01` | Member Directory Navigation | BDD Patrol | `refuge_members_directory_view_test.dart`<br>`circle_parity_release_readiness_bdd_test.dart` | Tapping `Members Section & Directory` navigates to directory with search bar, filter chips (`All`, `ICOC Affiliated`, `Organizers`), and member cards. |
+| `TC-MEM-02` | Filter Members by Church & Role | BDD Widget | `refuge_members_directory_view_test.dart` | Selecting `Organizers` chip isolates organizer cards (e.g. `Marty (Organizer)`); selecting `ICOC Affiliated` filters church partners. |
 | `TC-MEM-03` | Rich Autistic Profile Indicators | Unit / BDD | `member_profile_activity_counters_test.dart` | Displays neurodivergent comfort indicators (e.g., "Literal communication appreciated", "No small talk please", "Soundscapes & calm lighting"). |
 | `TC-MEM-04` | Return to Spaces Cleanly | Hardware | `.maestro/circle_parity_release_flow.yaml` | Tapping on-screen `Back to Spaces` button smoothly pops back to Spaces hierarchy without minimizing app. |
 
@@ -120,7 +120,7 @@ flutter test test/features/circle_parity_release_readiness_bdd_test.dart
 flutter test \
   test/features/circle_parity_release_readiness_bdd_test.dart \
   test/features/notifications/refuge_notifications_test.dart \
-  test/features/profile/belong_members_directory_view_test.dart \
+  test/features/profile/refuge_members_directory_view_test.dart \
   test/features/circle_home_navigation_test.dart \
   test/features/direct_messages_and_events_test.dart
 

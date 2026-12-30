@@ -18,7 +18,7 @@ import 'package:refuge4serverpod/src/features/branding/presentation/brand_config
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_mailbox.dart';
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_providers.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/calm_notifications_view.dart';
 import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
@@ -317,7 +317,7 @@ void main() {
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(BelongMessagesView), findsOneWidget);
+    expect(find.byType(RefugeMessagesView), findsOneWidget);
     expect(find.textContaining('No messages yet'), findsOneWidget);
     for (final snippet in _belongMessageSnippets) {
       expect(find.textContaining(snippet), findsNothing, reason: snippet);
@@ -558,6 +558,6 @@ Widget _messagesApp({required CommunityBrandConfig brand, List<MessageThread>? t
         directMessageMailboxOverrideProvider.overrideWithValue(InMemoryDirectMessageMailbox()),
       ],
       child: MaterialApp(
-        home: Scaffold(body: BelongMessagesView(initialThreads: threads)),
+        home: Scaffold(body: RefugeMessagesView(initialThreads: threads)),
       ),
     );

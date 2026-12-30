@@ -16,10 +16,10 @@ import '../../admin/domain/circle_ban.dart';
 import '../../admin/domain/soft_deleted_user.dart';
 import '../../messages/data/direct_message_providers.dart';
 import '../../messages/domain/message_recipient.dart';
-import '../../messages/presentation/belong_messages_view.dart';
+import '../../messages/presentation/refuge_messages_view.dart';
 import '../../reflections/data/comment_repository.dart';
 import '../../profile/domain/member_profile.dart';
-import 'belong_members_directory_view.dart';
+import 'refuge_members_directory_view.dart';
 
 /// Modal dialog/sheet displaying another member's profile, including:
 /// - Activity metrics: Posts Count & Comments Count
@@ -530,7 +530,7 @@ class OtherMemberProfileDialog extends HookConsumerWidget {
               Navigator.of(context).pop();
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (ctx) => BelongMessagesView(
+                  builder: (ctx) => RefugeMessagesView(
                     onBackToHome: () => Navigator.of(ctx).pop(),
                     initialComposeRecipients: [recipient],
                   ),

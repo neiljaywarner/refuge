@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/member_notification_store.dart';
 import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/profile/data/member_directory_store.dart';
-import 'package:refuge4serverpod/src/features/profile/presentation/belong_members_directory_view.dart';
+import 'package:refuge4serverpod/src/features/profile/presentation/refuge_members_directory_view.dart';
 
 void main() {
   test('public handle is the plus-tag and never the full address', () {
