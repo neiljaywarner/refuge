@@ -11,10 +11,21 @@ class const GatewayAuthException(final int statusCode, final String message) imp
   String toString() => 'GatewayAuthException($statusCode): $message';
 }
 
-/// Terminal gateway refusal of a queued Feature Votes upload.
+/// One queued row inside a refused `/batch` transaction.
+class const GatewayUploadCrud({
+  required final String table,
+  required final String id,
+  required final String op,
+});
+
+/// Terminal gateway refusal of a queued upload.
+///
+/// [featureIds] keeps the historical name. It lists every refused row id,
+/// including posts and comments, not only feature votes.
 class const GatewayUploadFailure({
   required final int statusCode,
   required final List<String> featureIds,
+  final List<GatewayUploadCrud> entries = const [],
 });
 
 /// Raised after a terminal `/batch` refusal so callers can tell it from 2xx delivery.
@@ -247,6 +258,14 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         final failure = GatewayUploadFailure(
           statusCode: response.statusCode,
           featureIds: [for (final item in crud) item['id']! as String],
+          entries: [
+            for (final item in crud)
+              GatewayUploadCrud(
+                table: item['table']! as String,
+                id: item['id']! as String,
+                op: item['op']! as String,
+              ),
+          ],
         );
         lastUploadConfirmed = false;
         lastUploadFailure = failure;

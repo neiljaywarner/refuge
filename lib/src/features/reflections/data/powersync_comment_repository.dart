@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:powersync/powersync.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/sync/powersync_upload_rejection.dart';
 import '../../auth/domain/preprod_demo_account.dart';
 import '../domain/comment.dart';
 import 'local_comment_repository.dart';
@@ -25,6 +26,9 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
   }) : _currentUid = currentUid ?? _firebaseUid {
     _watchAccounts(accountChanges);
     _watchDemoSession();
+    _rejectionSub = powerSyncUploadRejectionBus.events.listen((write) {
+      if (write.table == 'belong_comments') dropUnsavedComment(write.id);
+    });
   }
 
   /// PowerSync comments never open Firestore. The local thread plus
@@ -40,6 +44,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
   String? _adoptedUid;
   var _adopted = false;
   final _absorbedIds = <String>{};
+  StreamSubscription<PowerSyncRejectedWrite>? _rejectionSub;
 
   static String? _firebaseUid() {
     if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;
@@ -109,6 +114,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     final demoListener = _demoListener;
     if (demoListener != null) preProdDemoSessionStore.removeListener(demoListener);
     _demoListener = null;
+    await _rejectionSub?.cancel();
     await _accountSubscription?.cancel();
     await _sessionChanges.close();
   }

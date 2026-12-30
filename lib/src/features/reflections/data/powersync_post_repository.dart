@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:powersync/powersync.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/sync/powersync_upload_rejection.dart';
 import '../../auth/domain/preprod_demo_account.dart';
 import '../domain/post.dart';
 import 'local_post_repository.dart';
@@ -22,7 +23,9 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     required this.database,
     required this.fallback,
     String? Function()? currentUid,
-  }) : _currentUid = currentUid ?? _firebaseUid;
+  }) : _currentUid = currentUid ?? _firebaseUid {
+    _rejectionSub = powerSyncUploadRejectionBus.events.listen(_onRejectedWrite);
+  }
 
   final PowerSyncDatabase database;
   final PostRepository fallback;
@@ -35,6 +38,17 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   var _sessionGeneration = 0;
   final _sessionChanges = StreamController<void>.broadcast();
   final _absorbedIds = <String>{};
+  StreamSubscription<PowerSyncRejectedWrite>? _rejectionSub;
+
+  /// Stops listening for gateway refusals.
+  Future<void> disposeRejections() async => _rejectionSub?.cancel();
+
+  void _onRejectedWrite(PowerSyncRejectedWrite write) {
+    if (write.table != 'belong_posts') return;
+    final localFallback = fallback;
+    if (localFallback is LocalPostRepository) localFallback.dropPostsById({write.id});
+    _absorbedIds.remove(write.id);
+  }
 
   static String? _firebaseUid() {
     if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;

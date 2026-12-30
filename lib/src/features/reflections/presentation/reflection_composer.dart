@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/presentation/async_action_button.dart';
+import '../../../core/sync/powersync_upload_rejection.dart';
 import '../../../core/widgets/calm_media_image.dart';
 import '../../branding/presentation/brand_config_provider.dart';
 import '../domain/post.dart';
@@ -85,6 +86,33 @@ class ReflectionComposer extends HookWidget {
     final imageUrlController = useTextEditingController();
     final altTextController = useTextEditingController();
     final customImageUrl = useState<String>('');
+
+    useEffect(() {
+      final subscription = powerSyncUploadRejectionBus.events.listen((write) {
+        if (write.table != 'belong_posts' || !context.mounted) return;
+        final draft = write.content.trim();
+        if (draft.isEmpty) return;
+        final current = contentController.text.trim();
+        final restored = current.isEmpty || current == draft;
+        if (restored && current.isEmpty) {
+          contentController.text = draft;
+          isExpanded.value = true;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            key: const Key('reflection_publish_failed_snackbar'),
+            content: Text(
+              restored
+                  ? 'This reflection was not saved. Your words are still here.'
+                  : 'This reflection was not saved.',
+              style: const TextStyle(fontSize: 12),
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      });
+      return subscription.cancel;
+    }, [contentController]);
 
     useEffect(() {
       void listener() {

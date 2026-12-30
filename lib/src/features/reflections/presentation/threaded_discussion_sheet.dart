@@ -6,6 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/presentation/async_action_button.dart';
+import '../../../core/sync/powersync_upload_rejection.dart';
 import '../../../core/presentation/system_insets.dart';
 import '../../../core/presentation/unbroken_body_text.dart';
 import '../../admin/data/admin_banning_repository.dart';
@@ -67,6 +68,21 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
     final sendAttempt = useRef(0);
     final pendingSend = useRef<_PendingCommentSend?>(null);
     final isPaused = ref.watch(isCurrentMemberBannedProvider);
+
+    useEffect(() {
+      final subscription = powerSyncUploadRejectionBus.events.listen((write) {
+        if (write.table != 'belong_comments' || write.postId != post.id) return;
+        if (!context.mounted) return;
+        final draft = write.content.trim();
+        final restored = draft.isNotEmpty && textController.text.trim().isEmpty;
+        if (restored) textController.text = draft;
+        sendNoticePending.value = false;
+        sendNotice.value = restored
+            ? 'This reply was not saved. Your words are still here.'
+            : 'This reply was not saved.';
+      });
+      return subscription.cancel;
+    }, [post.id, textController]);
 
     useEffect(() {
       final repository = ref.read(commentRepositoryProvider);
