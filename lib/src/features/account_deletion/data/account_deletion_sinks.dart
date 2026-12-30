@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import '../domain/account_deletion_exception.dart';
 import '../domain/account_deletion_record.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 
 /// Deterministic sink for unit tests and offline sessions.
 class InMemoryAccountDeletionSink implements AccountDeletionSink {
@@ -59,6 +60,7 @@ class FirestoreAccountDeletionSink implements AccountDeletionSink {
   String get name => 'firestore';
 
   FirebaseFirestore? get firestore {
+    if (preProdDemoSkipsFirestore) return null;
     if (injectedFirestore != null) return injectedFirestore;
     try {
       final ready = firebaseReady?.call() ?? Firebase.apps.isNotEmpty;

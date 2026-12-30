@@ -141,29 +141,37 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
   //
   // Non-PII session post for ops telemetry. Fail-soft and not awaited.
   // The phone does not write the Appwrite table, and the post is not a keepalive.
+  final syncEndpoints = resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
+  final powerSyncAvailable = syncEndpoints != null;
+  refugePowerSyncBackendConfigured = powerSyncAvailable;
   final featureVotesBackendMode = resolveFeatureVotesBackendMode(
     define: kFeatureVotesBackendDefine,
     isProduction: flavor.isProduction,
+    powerSyncAvailable: powerSyncAvailable,
   );
   final postsBackendMode = resolvePostsBackendMode(
     define: kPostsBackendDefine,
     isProduction: flavor.isProduction,
+    powerSyncAvailable: powerSyncAvailable,
   );
   final commentsBackendMode = resolveCommentsBackendMode(
     define: kCommentsBackendDefine,
     isProduction: flavor.isProduction,
-  );
-  final openSyncDatabase =
-      featureVotesBackendMode == .powersync ||
-      postsBackendMode == .powersync ||
-      commentsBackendMode == .powersync;
-  final featureVotesSync = await bootstrapFeatureVotesPowerSync(
-    flavor: flavor,
-    backendMode: openSyncDatabase ? .powersync : featureVotesBackendMode,
+    powerSyncAvailable: powerSyncAvailable,
   );
   final savedPostsBackendMode = resolveSavedPostsBackendMode(
     define: kSavedPostsBackendDefine,
     isProduction: flavor.isProduction,
+    powerSyncAvailable: powerSyncAvailable,
+  );
+  final openSyncDatabase =
+      featureVotesBackendMode == .powersync ||
+      postsBackendMode == .powersync ||
+      commentsBackendMode == .powersync ||
+      savedPostsBackendMode == .powersync;
+  final featureVotesSync = await bootstrapFeatureVotesPowerSync(
+    flavor: flavor,
+    backendMode: openSyncDatabase ? .powersync : featureVotesBackendMode,
   );
   // PostRepositoryFactory.create below reads bookmarks, so bind first.
   if (featureVotesSync != null && savedPostsBackendMode == .powersync) {

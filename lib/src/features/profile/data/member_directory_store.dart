@@ -1,6 +1,12 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:powersync/powersync.dart';
+
+import '../../auth/domain/preprod_demo_account.dart';
+import '../../reflections/data/posts_sync_providers.dart';
 
 /// Public fellowship directory entry. The full email address is never stored.
 class DirectoryMember {
@@ -85,6 +91,7 @@ class MemberDirectoryStore {
   final FirebaseFirestore? customFirestore;
 
   FirebaseFirestore? get firestore {
+    if (preProdDemoSkipsFirestore || powerSyncFeedActive) return null;
     if (customFirestore != null) return customFirestore;
     try {
       if (Firebase.apps.isEmpty) return null;
@@ -128,11 +135,7 @@ class MemberDirectoryStore {
         for (final doc in snapshot.docs) {
           final data = doc.data();
           final uid = (data['uid'] as String?) ?? doc.id;
-          if (!isMemberEligibleForDirectory(
-            uid: uid,
-            userData: data,
-            excludedUids: excludedUids,
-          )) {
+          if (!isMemberEligibleForDirectory(uid: uid, userData: data, excludedUids: excludedUids)) {
             continue;
           }
           members.add(
@@ -159,6 +162,74 @@ final memberDirectoryStoreProvider = Provider<MemberDirectoryStore>(
   (ref) => MemberDirectoryStore(),
 );
 
-final directoryMembersProvider = StreamProvider<List<DirectoryMember>>(
-  (ref) => ref.watch(memberDirectoryStoreProvider).watchDirectoryMembers(),
-);
+/// Rebuilds directory readers when a demo session starts or ends.
+final preProdDemoActiveProvider = Provider<bool>((ref) {
+  void listener() => ref.invalidateSelf();
+  preProdDemoSessionStore.addListener(listener);
+  ref.onDispose(() => preProdDemoSessionStore.removeListener(listener));
+  return preProdDemoSessionStore.isActive;
+});
+
+final directoryMembersProvider = StreamProvider<List<DirectoryMember>>((ref) {
+  final demo = ref.watch(preProdDemoActiveProvider);
+  if (demo || powerSyncFeedActive) {
+    return watchSyncedDirectoryMembers(boundPostsSyncDatabase);
+  }
+  return ref.watch(memberDirectoryStoreProvider).watchDirectoryMembers();
+});
+
+/// Authors already present in the synced pre-prod post and comment tables.
+Stream<List<DirectoryMember>> watchSyncedDirectoryMembers(PowerSyncDatabase? database) {
+  if (database == null) return Stream.value(const []);
+  return database.watch('SELECT id FROM belong_posts').asyncMap((_) async {
+    final byUid = <String, DirectoryMember>{};
+    Future<void> absorb(String sql) async {
+      for (final row in await database.getAll(sql)) {
+        final uid = (row['author_id'] as String?)?.trim() ?? '';
+        if (uid.isEmpty || uid == kPreProdDemoUserId) continue;
+        final name = _authorName(row);
+        byUid.putIfAbsent(
+          uid,
+          () => DirectoryMember(
+            uid: uid,
+            displayName: name.isEmpty ? 'Fellowship Member' : name,
+            handle: '',
+            tagline: '',
+          ),
+        );
+      }
+    }
+
+    for (final sql in [
+      "SELECT author_id, json_extract(data, '\$.authorName') AS author_name FROM belong_posts",
+      "SELECT author_id, json_extract(data, '\$.authorName') AS author_name FROM belong_comments",
+      'SELECT author_id, author_name FROM sanctuary_reflections',
+      'SELECT author_id, author_name FROM sanctuary_comments',
+    ]) {
+      try {
+        await absorb(sql);
+      } on Object {
+        // A table that has not synced yet must not blank the directory.
+      }
+    }
+    final members = byUid.values.toList()..sort((a, b) => a.displayName.compareTo(b.displayName));
+    return members;
+  });
+}
+
+String _authorName(Map<String, Object?> row) {
+  final raw = row['author_name'];
+  if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+  final data = row['data'];
+  if (data is String && data.isNotEmpty) {
+    try {
+      final decoded = jsonDecode(data);
+      if (decoded is Map && decoded['authorName'] is String) {
+        return (decoded['authorName'] as String).trim();
+      }
+    } on Object {
+      return '';
+    }
+  }
+  return '';
+}

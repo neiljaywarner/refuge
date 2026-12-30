@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/domain/preprod_demo_account.dart';
 import '../../profile/data/member_directory_store.dart';
 import '../domain/belong_notification.dart';
 
@@ -61,6 +62,7 @@ class MemberNotificationStore {
   final FirebaseFirestore? customFirestore;
 
   FirebaseFirestore? get firestore {
+    if (preProdDemoSkipsFirestore) return null;
     if (customFirestore != null) return customFirestore;
     try {
       if (Firebase.apps.isEmpty) return null;

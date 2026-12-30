@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:powersync/powersync.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 import '../domain/comment.dart';
 import 'local_comment_repository.dart';
 import 'powersync_queue_owner.dart';
@@ -12,8 +14,7 @@ import 'powersync_queue_owner.dart';
 /// PowerSync adapter for Belong comments and replies.
 ///
 /// Extends [LocalCommentRepository] so the discussion sheet still sees the
-/// Firestore write-settlement stream. Reads merge that Firestore thread with
-/// rows in `belong_comments`. New comments are written to both.
+/// write-settlement stream. Reads and writes use `belong_comments` only.
 class PowerSyncCommentRepository extends LocalCommentRepository {
   PowerSyncCommentRepository({
     required this.database,
@@ -23,21 +24,42 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     Stream<String?>? accountChanges,
   }) : _currentUid = currentUid ?? _firebaseUid {
     _watchAccounts(accountChanges);
+    _watchDemoSession();
   }
+
+  /// PowerSync comments never open Firestore. The local thread plus
+  /// `belong_comments` is the source of truth while this adapter is selected.
+  @override
+  FirebaseFirestore? get firestore => null;
 
   final PowerSyncDatabase database;
   final String? Function() _currentUid;
   final _sessionChanges = StreamController<void>.broadcast();
   StreamSubscription<String?>? _accountSubscription;
+  void Function()? _demoListener;
   String? _adoptedUid;
   var _adopted = false;
+  final _absorbedIds = <String>{};
 
   static String? _firebaseUid() {
+    if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;
     try {
       return FirebaseAuth.instance.currentUser?.uid;
     } catch (_) {
       return null;
     }
+  }
+
+  void _watchDemoSession() {
+    void sync() {
+      if (preProdDemoSessionStore.isActive) {
+        adoptAccount(kPreProdDemoUserId);
+      }
+    }
+
+    _demoListener = sync;
+    preProdDemoSessionStore.addListener(sync);
+    sync();
   }
 
   void _watchAccounts(Stream<String?>? accountChanges) {
@@ -63,9 +85,19 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     final changed = !_adopted || next != _adoptedUid;
     _adopted = true;
     _adoptedUid = next;
-    if (changed && !_sessionChanges.isClosed) {
-      _sessionChanges.add(null);
+    if (changed) {
+      dropCommentsById(_absorbedIds);
+      _absorbedIds.clear();
+      if (!_sessionChanges.isClosed) _sessionChanges.add(null);
     }
+  }
+
+  @override
+  void absorbSyncedComments(Iterable<Comment> comments) {
+    if (!_signedIn) return;
+    final incoming = comments.toList();
+    _absorbedIds.addAll(incoming.map((comment) => comment.id));
+    super.absorbSyncedComments(incoming);
   }
 
   String get _viewerUid => ((_adopted ? _adoptedUid : _currentUid()) ?? '').trim();
@@ -74,24 +106,30 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
 
   /// Stops following account changes.
   Future<void> disposeSync() async {
+    final demoListener = _demoListener;
+    if (demoListener != null) preProdDemoSessionStore.removeListener(demoListener);
+    _demoListener = null;
     await _accountSubscription?.cancel();
     await _sessionChanges.close();
   }
 
   @override
   Future<List<Comment>> getComments({required String postId}) async {
+    final local = await _localComments(postId: postId);
+    absorbSyncedComments(local);
     final remote = await super.getComments(postId: postId);
-    return _merge(remote, await _localComments(postId: postId));
+    return _merge(remote, local);
   }
 
   @override
   Future<Comment> addComment(Comment comment) async {
     // Capture the author before the awaited write so an account switch cannot reassign it.
-    final uid = (_currentUid() ?? '').trim();
+    final uid = _viewerUid;
     final saved = await super.addComment(comment);
     if (uid.isEmpty || saved.id.trim().isEmpty) return saved;
+    var queued = false;
     try {
-      await enqueueIfQueueOwnedBy(
+      queued = await enqueueIfQueueOwnedBy(
         database,
         uid,
         'INSERT OR REPLACE INTO belong_comments '
@@ -107,9 +145,11 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
         ],
       );
     } catch (error, stack) {
-      // The superclass already published the comment. Returning it keeps the
-      // sheet from reporting "not saved" and retrying under a new id.
-      AppLogger.warning('PowerSync comment mirror failed for an accepted comment', error, stack);
+      AppLogger.warning('PowerSync comment write failed', error, stack);
+    }
+    if (!queued) {
+      dropUnsavedComment(saved.id);
+      throw StateError('Comment was not stored in belong_comments');
     }
     return saved;
   }
@@ -139,6 +179,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
             .watch('SELECT data FROM belong_comments WHERE post_id = ?', parameters: [postId])
             .listen((rows) {
               local = [for (final row in rows) ?_commentFromData(row['data'])];
+              absorbSyncedComments(local);
               emit();
             }),
       );
@@ -164,10 +205,14 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
 
   Future<List<Comment>> _localComments({required String postId}) async {
     if (!_signedIn) return const [];
-    final rows = await database.getAll('SELECT data FROM belong_comments WHERE post_id = ?', [
-      postId,
-    ]);
-    return [for (final row in rows) ?_commentFromData(row['data'])];
+    try {
+      final rows = await database.getAll('SELECT data FROM belong_comments WHERE post_id = ?', [
+        postId,
+      ]);
+      return [for (final row in rows) ?_commentFromData(row['data'])];
+    } on Object {
+      return const [];
+    }
   }
 
   List<Comment> _merge(List<Comment> remote, List<Comment> local) {

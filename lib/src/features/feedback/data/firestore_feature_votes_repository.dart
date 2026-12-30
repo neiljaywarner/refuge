@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../domain/feature_votes_repository.dart';
 import '../domain/feedback_and_voting_models.dart';
 import '../domain/vote_tally.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 
 /// Firestore adapter for `feature_votes`. Default production path.
 ///
@@ -26,6 +27,7 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
   final InMemoryFeatureVotesRepository? _memory;
 
   FirebaseFirestore? get _firestore {
+    if (preProdDemoSkipsFirestore) return null;
     if (customFirestore != null) return customFirestore;
     try {
       return FirebaseFirestore.instance;
@@ -38,6 +40,7 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
   Future<List<FeatureVoteRecord>> listVotes() async {
     final memory = _memory;
     if (memory != null) return memory.listVotes();
+    if (preProdDemoSkipsFirestore) return const [];
     final fs = _requireFirestore();
     final snapshot = await fs.collection(collectionPath).get();
     return [for (final doc in snapshot.docs) _recordFromDoc(doc.id, doc.data())];
@@ -47,6 +50,7 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
   Future<FeatureVoteRecord?> readVote(String featureId) async {
     final memory = _memory;
     if (memory != null) return memory.readVote(featureId);
+    if (preProdDemoSkipsFirestore) return null;
     final fs = _requireFirestore();
     final snap = await fs.collection(collectionPath).doc(featureId).get();
     final data = snap.data();
@@ -63,6 +67,9 @@ class FirestoreFeatureVotesRepository implements FeatureVotesRepository {
     final memory = _memory;
     if (memory != null) {
       return memory.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
+    }
+    if (preProdDemoSkipsFirestore) {
+      return FeatureVoteRecord(featureId: featureId, votes: 0, voterIds: const []);
     }
     final fs = _requireFirestore();
     VoteTallyResult? committedTally;

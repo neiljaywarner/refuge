@@ -9,6 +9,7 @@ import '../../../core/config/app_flavor.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../notifications/data/direct_message_push_caller.dart';
 import '../../notifications/domain/belong_notification.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 import '../../profile/data/member_directory_store.dart';
 import '../../profile/presentation/belong_members_directory_view.dart';
 import '../domain/message_recipient.dart';
@@ -244,6 +245,7 @@ class FirestoreDirectMessageMailbox implements DirectMessageMailbox {
   static const sendTimeout = Duration(seconds: 8);
 
   FirebaseFirestore? get _db {
+    if (preProdDemoSkipsFirestore) return null;
     if (_firestore != null) return _firestore;
     try {
       if (Firebase.apps.isNotEmpty) return FirebaseFirestore.instance;
