@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/belong_text_styles.dart';
+import '../core/theme/refuge_text_styles.dart';
 import '../features/sensory_themes/domain/sensory_mode.dart';
 
 /// Calm Monastic Dark colors for feed filter, sort, and bottom-nav chrome.
@@ -105,7 +105,7 @@ class SensoryThemeData {
       ),
     };
     return theme.copyWith(
-      extensions: [BelongTextStyles.forTheme(theme, contrast: mode == SensoryMode.contrast)],
+      extensions: [RefugeTextStyles.forTheme(theme, contrast: mode == SensoryMode.contrast)],
     );
   }
 }
