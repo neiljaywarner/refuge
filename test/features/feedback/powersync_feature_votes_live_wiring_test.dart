@@ -26,22 +26,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('PowerSync Feature Votes fallback', () {
-    test('no endpoint defines keep BackendMode.powersync on the in-memory adapter', () async {
+    test('PowerSync without a bound database falls back to Firestore', () {
       expect(RefugeSyncEndpointConfig.fromEnvironment(), isNull);
       final container = ProviderContainer(
         overrides: [backendModeProvider.overrideWithValue(BackendMode.powersync)],
       );
       addTearDown(container.dispose);
-      final repo = container.read(featureVotesRepositoryProvider);
-      expect(repo, isA<PowerSyncFeatureVotesRepository>());
-      expect((repo as PowerSyncFeatureVotesRepository).usesLocalSyncStore, isFalse);
-      final voted = await repo.vote(
-        featureId: 'planned-google-sign-in',
-        voterId: 'tester',
-        wantVoted: true,
+      expect(
+        container.read(featureVotesRepositoryProvider),
+        isA<FirestoreFeatureVotesRepository>(),
       );
-      expect(voted.votes, 1);
-      expect(voted.voterIds, ['tester']);
     });
 
     test('production flavor keeps Firestore even when PowerSync is requested', () {

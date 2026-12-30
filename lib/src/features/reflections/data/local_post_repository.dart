@@ -168,6 +168,12 @@ class LocalPostRepository implements PostRepository, AccountScopedCache {
     _notify();
   }
 
+  /// Post currently held in the in-memory feed, if any.
+  Post? cachedPost(String id) {
+    final index = _store.indexWhere((post) => post.id == id);
+    return index == -1 ? null : _store[index];
+  }
+
   /// Removes PowerSync rows copied into this fallback so sign-out hides them.
   void dropPostsById(Set<String> ids) {
     if (ids.isEmpty) return;

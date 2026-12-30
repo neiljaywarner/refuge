@@ -179,14 +179,17 @@ final directoryMembersProvider = StreamProvider<List<DirectoryMember>>((ref) {
 });
 
 /// Authors already present in the synced pre-prod post and comment tables.
-Stream<List<DirectoryMember>> watchSyncedDirectoryMembers(PowerSyncDatabase? database) {
+Stream<List<DirectoryMember>> watchSyncedDirectoryMembers(
+  PowerSyncDatabase? database, {
+  Set<String> excludedUids = const {},
+}) {
   if (database == null) return Stream.value(const []);
   return database.watch('SELECT id FROM belong_posts').asyncMap((_) async {
     final byUid = <String, DirectoryMember>{};
     Future<void> absorb(String sql) async {
       for (final row in await database.getAll(sql)) {
         final uid = (row['author_id'] as String?)?.trim() ?? '';
-        if (uid.isEmpty || uid == kPreProdDemoUserId) continue;
+        if (uid.isEmpty || uid == kPreProdDemoUserId || excludedUids.contains(uid)) continue;
         final name = _authorName(row);
         byUid.putIfAbsent(
           uid,
@@ -212,9 +215,49 @@ Stream<List<DirectoryMember>> watchSyncedDirectoryMembers(PowerSyncDatabase? dat
         // A table that has not synced yet must not blank the directory.
       }
     }
+    await _dropIneligibleSyncedAuthors(byUid);
     final members = byUid.values.toList()..sort((a, b) => a.displayName.compareTo(b.displayName));
     return members;
   });
+}
+
+/// Drops synced authors whose user row opts out, is banned, or is soft-deleted.
+///
+/// A missing or unreadable user row stays listed so a permission error cannot
+/// blank the directory. Demo sessions do not open Firestore.
+Future<void> _dropIneligibleSyncedAuthors(Map<String, DirectoryMember> byUid) async {
+  if (preProdDemoSkipsFirestore || byUid.isEmpty) return;
+  FirebaseFirestore? fs;
+  try {
+    if (Firebase.apps.isEmpty) return;
+    fs = FirebaseFirestore.instance;
+  } on Object {
+    return;
+  }
+  for (final uid in byUid.keys.toList()) {
+    try {
+      final doc = await fs.collection(MemberDirectoryStore.collectionPath).doc(uid).get();
+      if (!doc.exists) continue;
+      final data = doc.data() ?? const <String, dynamic>{};
+      if (!isMemberEligibleForDirectory(uid: uid, userData: data)) {
+        byUid.remove(uid);
+      }
+    } on Object {
+      // Keep the synced author when the user row cannot be read.
+    }
+  }
+  try {
+    final bans = await fs
+        .collection('soft_deleted_users')
+        .where('softDeleted', isEqualTo: true)
+        .get();
+    for (final doc in bans.docs) {
+      final uid = (doc.data()['userId'] as String?)?.trim() ?? doc.id;
+      byUid.remove(uid);
+    }
+  } on Object {
+    // Ban reads that fail must not blank the directory.
+  }
 }
 
 String _authorName(Map<String, Object?> row) {

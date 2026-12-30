@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/presentation/async_action_button.dart';
 import '../../../core/sync/powersync_upload_rejection.dart';
 import '../../../core/widgets/calm_media_image.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 import '../../branding/presentation/brand_config_provider.dart';
 import '../domain/post.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
@@ -20,6 +22,15 @@ import '../../memes/presentation/meme_gallery_modal.dart';
 String collapsedComposerHint({required bool bema, required String spaceSlug}) {
   if (bema) return 'Share an unhurried thought in this group...';
   return 'Share an unhurried thought in the ${getBelongSpaceInfo(spaceSlug).title} space...';
+}
+
+String _composerAccountId() {
+  if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;
+  try {
+    return FirebaseAuth.instance.currentUser?.uid ?? '';
+  } on Object {
+    return '';
+  }
 }
 
 bool _composerIsBema(BuildContext context) {
@@ -87,17 +98,26 @@ class ReflectionComposer extends HookWidget {
     final altTextController = useTextEditingController();
     final customImageUrl = useState<String>('');
 
+    final lastSubmitted = useRef<String?>(null);
+
     useEffect(() {
-      final subscription = powerSyncUploadRejectionBus.events.listen((write) {
+      void handle(PowerSyncRejectedWrite write) {
         if (write.table != 'belong_posts' || !context.mounted) return;
+        if (write.spaceKey != null && write.spaceKey != selectedSpace) return;
+        final owner = write.authorId?.trim() ?? '';
+        if (owner.isNotEmpty && owner != _composerAccountId()) return;
         final draft = write.content.trim();
-        if (draft.isEmpty) return;
+        final mine = lastSubmitted.value == draft;
+        final remounted = lastSubmitted.value == null && contentController.text.trim().isEmpty;
+        if (draft.isEmpty || (!mine && !remounted)) return;
         final current = contentController.text.trim();
         final restored = current.isEmpty || current == draft;
         if (restored && current.isEmpty) {
           contentController.text = draft;
           isExpanded.value = true;
         }
+        lastSubmitted.value = null;
+        powerSyncUploadRejectionBus.consume(write);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             key: const Key('reflection_publish_failed_snackbar'),
@@ -110,9 +130,14 @@ class ReflectionComposer extends HookWidget {
             duration: const Duration(seconds: 4),
           ),
         );
-      });
+      }
+
+      for (final write in powerSyncUploadRejectionBus.pending) {
+        handle(write);
+      }
+      final subscription = powerSyncUploadRejectionBus.events.listen(handle);
       return subscription.cancel;
-    }, [contentController]);
+    }, [contentController, selectedSpace]);
 
     useEffect(() {
       void listener() {
@@ -187,6 +212,7 @@ class ReflectionComposer extends HookWidget {
         if (!context.mounted) return;
 
         if (status == PostPublishStatus.failed) {
+          lastSubmitted.value = null;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               key: Key('reflection_publish_failed_snackbar'),
@@ -205,6 +231,8 @@ class ReflectionComposer extends HookWidget {
         imageUrlController.clear();
         altTextController.clear();
         attachedMeme.value = null;
+
+        lastSubmitted.value = text;
 
         if (status == PostPublishStatus.pending) {
           ScaffoldMessenger.of(context).showSnackBar(

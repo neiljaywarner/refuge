@@ -8,7 +8,6 @@ import '../../../core/logging/app_logger.dart';
 import '../../auth/domain/preprod_demo_account.dart';
 import '../../profile/data/member_directory_store.dart';
 import '../../profile/domain/member_profile.dart';
-import '../../reflections/data/posts_sync_providers.dart';
 import '../domain/ban_standing.dart';
 import '../domain/soft_deleted_user.dart';
 
@@ -214,7 +213,7 @@ class FirestoreAdminBanningRepository implements AdminBanningRepository {
   static const String bannedUidCollection = 'banned_uids';
 
   FirebaseFirestore? get firestore {
-    if (preProdDemoSkipsFirestore || powerSyncFeedActive) return null;
+    if (preProdDemoSkipsFirestore) return null;
     if (customFirestore != null) return customFirestore;
     try {
       if (Firebase.apps.isNotEmpty) {
@@ -450,7 +449,7 @@ final adminBanningRepositoryProvider = Provider<AdminBanningRepository>((ref) {
 /// Reactive stream provider for all currently soft-deleted / banned users.
 final bannedUsersStreamProvider = StreamProvider<List<SoftDeletedUser>>((ref) {
   final demo = ref.watch(preProdDemoActiveProvider);
-  if (demo || powerSyncFeedActive) return Stream.value(const []);
+  if (demo) return Stream.value(const []);
   final repo = ref.watch(adminBanningRepositoryProvider);
   return repo.watchBannedUsers();
 });

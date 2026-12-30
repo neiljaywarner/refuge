@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:powersync/powersync.dart';
 import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart';
+import 'package:refuge4serverpod/src/core/sync/feature_votes_sync_schema.dart';
 import 'package:refuge4serverpod/src/core/sync/saved_posts_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/admin/data/admin_banning_repository.dart';
 import 'package:refuge4serverpod/src/features/auth/domain/preprod_demo_account.dart';
@@ -16,6 +17,7 @@ import 'package:refuge4serverpod/src/features/reflections/data/post_repository_f
 import 'package:refuge4serverpod/src/features/reflections/data/posts_sync_providers.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_post_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/powersync_queue_owner.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/reflections_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/post.dart';
 
@@ -47,6 +49,23 @@ void main() {
   test('production factory stays on the Firestore reflections repository', () {
     final repo = PostRepositoryFactory.create(flavor: AppFlavor.prod);
     expect(repo, isA<ReflectionsPostRepository>());
+  });
+
+  test('a signed-in member keeps Firestore bans while the PowerSync feed is active', () async {
+    final tempDir = await Directory.systemTemp.createTemp('bans-sync-');
+    final database = PowerSyncDatabase(
+      schema: refugeSyncSchemaFor(),
+      path: '${tempDir.path}/bans.db',
+    );
+    await database.initialize();
+    addTearDown(() async {
+      await database.close();
+      await tempDir.delete(recursive: true);
+    });
+    bindPostsSyncDatabase(database, postsMode: BackendMode.powersync);
+    expect(powerSyncFeedActive, isTrue);
+    final bans = FirestoreAdminBanningRepository(customFirestore: FakeFirebaseFirestore());
+    expect(bans.firestore, isNotNull);
   });
 
   test('demo session keeps directory, bans, and votes off Firestore', () {
@@ -179,5 +198,48 @@ void main() {
     );
     final reacted = await reopened.getPosts(spaceKey: 'notes');
     expect(reacted.singleWhere((post) => post.id == 'post-reload').reactions['Support'], 1);
+
+    await database.execute('DELETE FROM belong_posts WHERE id = ?', ['post-reload']);
+    final afterDelete = await reopened.getPosts(spaceKey: 'notes');
+    expect(afterDelete.map((post) => post.id), isNot(contains('post-reload')));
+  });
+
+  test('a queue-owner mismatch does not leave the refused post in the feed', () async {
+    final tempDir = await Directory.systemTemp.createTemp('posts-owner-feed-');
+    final database = PowerSyncDatabase(
+      schema: Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]),
+      path: '${tempDir.path}/posts.db',
+    );
+    await database.initialize();
+    addTearDown(() async {
+      await database.close();
+      await tempDir.delete(recursive: true);
+    });
+    await database.execute(
+      'INSERT INTO sync_owner (id, uid) VALUES (?, ?)',
+      ['owner', 'member-b'],
+    );
+    final fallback = LocalPostRepository(isDevMode: false, initialPosts: []);
+    final repo = PowerSyncPostRepository(
+      database: database,
+      fallback: fallback,
+      currentUid: () => 'member-a',
+    );
+    await repo.adoptAccount('member-a');
+    final refused = await repo.createPost(
+      Post(
+        id: 'post-refused',
+        authorName: 'Community member',
+        spaceKey: 'notes',
+        toneTag: 'Support',
+        content: 'Please keep these words.',
+        timestamp: DateTime.utc(2026, 12, 30, 3),
+        reactions: const {},
+        authorId: 'member-a',
+      ),
+    );
+    expect(refused.publishStatus, PostPublishStatus.failed);
+    expect(fallback.cachedPost('post-refused'), isNull);
+    expect(await repo.getPosts(spaceKey: 'notes'), isEmpty);
   });
 }

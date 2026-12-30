@@ -75,6 +75,7 @@ void main() {
     expect(seen?.statusCode, 422);
     expect(seen?.entries.single.table, 'belong_posts');
     expect(seen?.entries.single.id, 'post-rejected');
+    expect(seen?.entries.single.content, 'Please keep these words.');
 
     final bus = PowerSyncUploadRejectionBus();
     final events = <PowerSyncRejectedWrite>[];

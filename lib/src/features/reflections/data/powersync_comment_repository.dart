@@ -44,6 +44,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
   String? _adoptedUid;
   var _adopted = false;
   final _absorbedIds = <String>{};
+  final _absorbedPostIds = <String, String>{};
   StreamSubscription<PowerSyncRejectedWrite>? _rejectionSub;
 
   static String? _firebaseUid() {
@@ -93,6 +94,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     if (changed) {
       dropCommentsById(_absorbedIds);
       _absorbedIds.clear();
+      _absorbedPostIds.clear();
       if (!_sessionChanges.isClosed) _sessionChanges.add(null);
     }
   }
@@ -102,6 +104,9 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     if (!_signedIn) return;
     final incoming = comments.toList();
     _absorbedIds.addAll(incoming.map((comment) => comment.id));
+    for (final comment in incoming) {
+      _absorbedPostIds[comment.id] = comment.postId;
+    }
     super.absorbSyncedComments(incoming);
   }
 
@@ -122,6 +127,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
   @override
   Future<List<Comment>> getComments({required String postId}) async {
     final local = await _localComments(postId: postId);
+    _dropMissingSynced(local, postId: postId);
     absorbSyncedComments(local);
     final remote = await super.getComments(postId: postId);
     return _merge(remote, local);
@@ -132,7 +138,10 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     // Capture the author before the awaited write so an account switch cannot reassign it.
     final uid = _viewerUid;
     final saved = await super.addComment(comment);
-    if (uid.isEmpty || saved.id.trim().isEmpty) return saved;
+    if (uid.isEmpty || saved.id.trim().isEmpty) {
+      dropUnsavedComment(saved.id);
+      throw StateError('Comment was not stored in belong_comments');
+    }
     var queued = false;
     var writeFailed = false;
     try {
@@ -155,9 +164,12 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
       writeFailed = true;
       AppLogger.warning('PowerSync comment write failed', error, stack);
     }
-    if (!queued) dropUnsavedComment(saved.id);
-    // A queue owned by another account must not receive this comment, and the
-    // caller still gets the local result. A failed SQLite write is reported.
+    if (!queued) {
+      dropUnsavedComment(saved.id);
+      // A queue owned by another account, or a failed SQLite write, did not
+      // store the comment. The caller must not report it as sent.
+      throw StateError('Comment was not stored in belong_comments');
+    }
     if (writeFailed) throw StateError('Comment was not stored in belong_comments');
     return saved;
   }
@@ -187,6 +199,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
             .watch('SELECT data FROM belong_comments WHERE post_id = ?', parameters: [postId])
             .listen((rows) {
               local = [for (final row in rows) ?_commentFromData(row['data'])];
+              _dropMissingSynced(local, postId: postId);
               absorbSyncedComments(local);
               emit();
             }),
@@ -221,6 +234,18 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     } on Object {
       return const [];
     }
+  }
+
+  void _dropMissingSynced(List<Comment> local, {required String postId}) {
+    final present = {for (final comment in local) comment.id};
+    final missing = {
+      for (final id in _absorbedIds)
+        if (!present.contains(id) && _absorbedPostIds[id] == postId) id,
+    };
+    if (missing.isEmpty) return;
+    dropCommentsById(missing);
+    _absorbedIds.removeAll(missing);
+    _absorbedPostIds.removeWhere((id, _) => missing.contains(id));
   }
 
   List<Comment> _merge(List<Comment> remote, List<Comment> local) {

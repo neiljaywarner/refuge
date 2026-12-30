@@ -60,7 +60,7 @@ final featureVotesRepositoryProvider = Provider<FeatureVotesRepository>((ref) {
         database: database,
         requireSyncOwner: true,
       ),
-      null => PowerSyncFeatureVotesRepository(),
+      null => FirestoreFeatureVotesRepository(),
     },
   };
 });

@@ -69,18 +69,41 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
     final pendingSend = useRef<_PendingCommentSend?>(null);
     final isPaused = ref.watch(isCurrentMemberBannedProvider);
 
+    final lastCommentId = useRef<String?>(null);
+    final lastCommentText = useRef<String?>(null);
+    final lastReplyTarget = useRef<Comment?>(null);
+
     useEffect(() {
-      final subscription = powerSyncUploadRejectionBus.events.listen((write) {
+      void handle(PowerSyncRejectedWrite write) {
         if (write.table != 'belong_comments' || write.postId != post.id) return;
         if (!context.mounted) return;
+        final owner = write.authorId?.trim() ?? '';
+        if (owner.isNotEmpty && owner != currentProfile.userId) return;
+        final expectedId = lastCommentId.value;
+        if (expectedId != null && write.id != expectedId) return;
+        if (expectedId == null && write.content.trim() != (lastCommentText.value ?? '')) {
+          if (textController.text.trim().isNotEmpty) return;
+        }
         final draft = write.content.trim();
-        final restored = draft.isNotEmpty && textController.text.trim().isEmpty;
-        if (restored) textController.text = draft;
+        final restored = restoreFailedCommentComposer(
+          textController: textController,
+          replyingTo: replyingTo,
+          text: draft,
+          replyTarget: lastReplyTarget.value,
+        );
+        pendingSend.value = null;
+        lastCommentId.value = null;
+        powerSyncUploadRejectionBus.consume(write);
         sendNoticePending.value = false;
         sendNotice.value = restored
             ? 'This reply was not saved. Your words are still here.'
             : 'This reply was not saved.';
-      });
+      }
+
+      for (final write in powerSyncUploadRejectionBus.pending) {
+        handle(write);
+      }
+      final subscription = powerSyncUploadRejectionBus.events.listen(handle);
       return subscription.cancel;
     }, [post.id, textController]);
 
@@ -467,6 +490,8 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                         : 'Fellowship Member';
                                     final replyTarget = replyingTo.value;
 
+                                    lastCommentText.value = text;
+                                    lastReplyTarget.value = replyTarget;
                                     final newComment = Comment(
                                       id: 'c_${DateTime.now().millisecondsSinceEpoch}',
                                       postId: post.id,
@@ -478,6 +503,7 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                           : selectedTone.value,
                                       timestamp: DateTime.now(),
                                     );
+                                    lastCommentId.value = newComment.id;
 
                                     // Clear right away so the reply doesn't look unsent
                                     // while the network write is still in flight.

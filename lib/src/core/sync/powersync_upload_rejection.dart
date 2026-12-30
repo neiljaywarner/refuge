@@ -13,24 +13,41 @@ class const PowerSyncRejectedWrite({
   required final String id,
   required final String content,
   final String? postId,
+  final String? authorId,
+  final String? spaceKey,
 });
 
 /// Process-wide notice that a queued post or comment was refused.
 ///
-/// The connector completes the CRUD transaction on a conclusive reject, so the
-/// upload is not retried. Listeners remove the local row and tell the member.
+/// Pending writes stay until a composer for that account consumes them, so a
+/// rejection that arrives with no composer mounted is not lost.
 class PowerSyncUploadRejectionBus extends ChangeNotifier {
   final _events = StreamController<PowerSyncRejectedWrite>.broadcast();
-  PowerSyncRejectedWrite? _latest;
+  final _pending = <PowerSyncRejectedWrite>[];
 
   Stream<PowerSyncRejectedWrite> get events => _events.stream;
 
-  PowerSyncRejectedWrite? get latest => _latest;
+  List<PowerSyncRejectedWrite> get pending => List.unmodifiable(_pending);
 
   void publish(PowerSyncRejectedWrite write) {
-    _latest = write;
+    _pending.removeWhere((existing) => existing.id == write.id && existing.table == write.table);
+    _pending.add(write);
     if (!_events.isClosed) _events.add(write);
     notifyListeners();
+  }
+
+  /// Drops a rejection after the matching composer has restored the draft.
+  void consume(PowerSyncRejectedWrite write) {
+    _pending.removeWhere((existing) => existing.id == write.id && existing.table == write.table);
+  }
+
+  /// Clears refusals that belong to a previous account.
+  void retainAccount(String? accountId) {
+    final uid = accountId?.trim() ?? '';
+    _pending.removeWhere((write) {
+      final owner = write.authorId?.trim() ?? '';
+      return owner.isNotEmpty && owner != uid;
+    });
   }
 }
 
@@ -38,9 +55,8 @@ final powerSyncUploadRejectionBus = PowerSyncUploadRejectionBus();
 
 /// Surfaces a refused post or comment. Demo writes stay local and stay quiet.
 ///
-/// A conclusive reject already completed the queue entry, so this does not
-/// upload again. The local row is removed so the feed does not keep a post the
-/// server never accepted.
+/// Content comes from the refused CRUD payload first, so a row removed by
+/// reconciliation cannot blank the restored draft.
 Future<void> handlePowerSyncUploadRejected(
   PowerSyncDatabase database,
   GatewayUploadFailure failure, {
@@ -54,27 +70,39 @@ Future<void> handlePowerSyncUploadRejected(
     final op = entry.op.toUpperCase();
     if (op != 'PUT' && op != 'PATCH') continue;
     if (entry.table == 'belong_posts') {
-      final content = await _contentOf(database, 'belong_posts', entry.id);
-      await database.execute('DELETE FROM belong_posts WHERE id = ?', [entry.id]);
-      sink.publish(PowerSyncRejectedWrite(table: entry.table, id: entry.id, content: content));
-    } else if (entry.table == 'belong_comments') {
       final row = await database.getOptional(
-        'SELECT data, post_id FROM belong_comments WHERE id = ?',
+        'SELECT data, author_id, space_key FROM belong_posts WHERE id = ?',
         [entry.id],
       );
-      final content = _contentFromData(row?['data']);
-      final postId = row?['post_id'] as String?;
-      await database.execute('DELETE FROM belong_comments WHERE id = ?', [entry.id]);
+      final content = entry.content.isNotEmpty ? entry.content : _contentFromData(row?['data']);
       sink.publish(
-        PowerSyncRejectedWrite(table: entry.table, id: entry.id, content: content, postId: postId),
+        PowerSyncRejectedWrite(
+          table: entry.table,
+          id: entry.id,
+          content: content,
+          authorId: entry.authorId ?? row?['author_id'] as String?,
+          spaceKey: entry.spaceKey ?? row?['space_key'] as String?,
+        ),
       );
+      await database.execute('DELETE FROM belong_posts WHERE id = ?', [entry.id]);
+    } else if (entry.table == 'belong_comments') {
+      final row = await database.getOptional(
+        'SELECT data, post_id, author_id FROM belong_comments WHERE id = ?',
+        [entry.id],
+      );
+      final content = entry.content.isNotEmpty ? entry.content : _contentFromData(row?['data']);
+      sink.publish(
+        PowerSyncRejectedWrite(
+          table: entry.table,
+          id: entry.id,
+          content: content,
+          postId: entry.postId ?? row?['post_id'] as String?,
+          authorId: entry.authorId ?? row?['author_id'] as String?,
+        ),
+      );
+      await database.execute('DELETE FROM belong_comments WHERE id = ?', [entry.id]);
     }
   }
-}
-
-Future<String> _contentOf(PowerSyncDatabase database, String table, String id) async {
-  final row = await database.getOptional('SELECT data FROM $table WHERE id = ?', [id]);
-  return _contentFromData(row?['data']);
 }
 
 String _contentFromData(Object? raw) {

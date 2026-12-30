@@ -87,6 +87,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   @override
   Future<List<Post>> getPosts({required String spaceKey}) async {
     final local = await _localPosts(spaceKey: spaceKey);
+    _dropMissingSynced(local, spaceKey: spaceKey);
     _absorb(local);
     final remote = await fallback.getPosts(spaceKey: spaceKey);
     return _merge(remote, local);
@@ -97,7 +98,11 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     final uid = (post.authorId ?? _viewerUid).trim();
     final authored = uid.isEmpty ? post : post.copyWith(authorId: uid);
     final saved = await fallback.createPost(authored);
-    if (uid.isEmpty || saved.id.trim().isEmpty) return saved;
+    if (uid.isEmpty || saved.id.trim().isEmpty) {
+      final localFallback = fallback;
+      if (localFallback is LocalPostRepository) localFallback.dropPostsById({saved.id});
+      return saved.copyWith(publishStatus: .failed);
+    }
     // A failed fallback result was not saved anywhere; never queue it for upload.
     if (saved.publishStatus == PostPublishStatus.failed) return saved;
     // Local durability is the PowerSync row. Mark confirmed so the composer
@@ -122,7 +127,11 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
       AppLogger.warning('PowerSync post write failed', error, stack);
     }
     // The in-memory fallback is not durable. A reload reads `belong_posts`.
-    if (!queued) return stored.copyWith(publishStatus: .failed);
+    if (!queued) {
+      final localFallback = fallback;
+      if (localFallback is LocalPostRepository) localFallback.dropPostsById({stored.id});
+      return stored.copyWith(publishStatus: .failed);
+    }
     return stored;
   }
 
@@ -197,6 +206,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
             )
             .listen((rows) {
               local = [for (final row in rows) ?_postFromData(row['data'])];
+              _dropMissingSynced(local, spaceKey: spaceKey);
               _absorb(local);
               emit();
             }),
@@ -279,9 +289,38 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     if (!_signedIn) return;
     final localFallback = fallback;
     if (localFallback is! LocalPostRepository) return;
-    final incoming = posts.toList();
+    final incoming = <Post>[];
+    for (final post in posts) {
+      final existing = localFallback.cachedPost(post.id);
+      // Reactions stay on the fallback. A synced row must not rewind a local tap.
+      incoming.add(
+        existing == null
+            ? post
+            : post.copyWith(
+                reactions: existing.reactions,
+                reactionMembers: existing.reactionMembers,
+                isSaved: existing.isSaved || post.isSaved,
+              ),
+      );
+    }
     _absorbedIds.addAll(incoming.map((post) => post.id));
     localFallback.absorbCloudPosts(incoming);
+  }
+
+  void _dropMissingSynced(List<Post> local, {required String spaceKey}) {
+    final present = {for (final post in local) post.id};
+    final space = canonicalSpaceKey(spaceKey);
+    final localFallback = fallback;
+    final missing = <String>{};
+    for (final id in _absorbedIds) {
+      if (present.contains(id)) continue;
+      final cached = localFallback is LocalPostRepository ? localFallback.cachedPost(id) : null;
+      if (cached == null || canonicalSpaceKey(cached.spaceKey) != space) continue;
+      missing.add(id);
+    }
+    if (missing.isEmpty) return;
+    if (localFallback is LocalPostRepository) localFallback.dropPostsById(missing);
+    _absorbedIds.removeAll(missing);
   }
 
   Future<void> _ensurePost(String postId) async {

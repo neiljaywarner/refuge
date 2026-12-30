@@ -289,7 +289,7 @@ void main() {
       );
     });
 
-    test('selects the PowerSync stub when BackendMode.powersync is set', () {
+    test('PowerSync without a database falls back to Firestore', () {
       final container = ProviderContainer(
         overrides: [backendModeProvider.overrideWithValue(BackendMode.powersync)],
       );
@@ -297,7 +297,7 @@ void main() {
       expect(container.read(backendModeProvider), BackendMode.powersync);
       expect(
         container.read(featureVotesRepositoryProvider),
-        isA<PowerSyncFeatureVotesRepository>(),
+        isA<FirestoreFeatureVotesRepository>(),
       );
     });
 

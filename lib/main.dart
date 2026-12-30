@@ -148,6 +148,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     explicitDefines: RefugeSyncEndpointConfig.fromEnvironment() != null,
   );
   refugePowerSyncBackendConfigured = powerSyncAvailable;
+  // Modes below are resolved again if the database fails to open.
   final featureVotesBackendMode = resolveFeatureVotesBackendMode(
     define: kFeatureVotesBackendDefine,
     isProduction: flavor.isProduction,
@@ -177,6 +178,11 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     flavor: flavor,
     backendMode: openSyncDatabase ? .powersync : featureVotesBackendMode,
   );
+  // A failed or timed-out open must not leave Feature Votes on the in-memory
+  // PowerSync repository, which looks saved and disappears on reload.
+  if (openSyncDatabase && featureVotesSync == null) {
+    refugePowerSyncBackendConfigured = false;
+  }
   // PostRepositoryFactory.create below reads bookmarks, so bind first.
   if (featureVotesSync != null && savedPostsBackendMode == .powersync) {
     bindSavedPostsDatabase(featureVotesSync.database);
