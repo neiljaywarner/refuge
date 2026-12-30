@@ -13,6 +13,7 @@ import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_vo
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/posts_sync_providers.dart';
 import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
 
 void main() {
@@ -289,12 +290,25 @@ void main() {
       );
     });
 
-    test('PowerSync without a database falls back to Firestore', () {
+    test('selects the PowerSync stub when BackendMode.powersync is set', () {
       final container = ProviderContainer(
         overrides: [backendModeProvider.overrideWithValue(BackendMode.powersync)],
       );
       addTearDown(container.dispose);
       expect(container.read(backendModeProvider), BackendMode.powersync);
+      expect(
+        container.read(featureVotesRepositoryProvider),
+        isA<PowerSyncFeatureVotesRepository>(),
+      );
+    });
+
+    test('PowerSync startup failure falls back to Firestore', () {
+      refugePowerSyncStartupFailed = true;
+      addTearDown(() => refugePowerSyncStartupFailed = false);
+      final container = ProviderContainer(
+        overrides: [backendModeProvider.overrideWithValue(BackendMode.powersync)],
+      );
+      addTearDown(container.dispose);
       expect(
         container.read(featureVotesRepositoryProvider),
         isA<FirestoreFeatureVotesRepository>(),

@@ -8,6 +8,9 @@ import '../../../core/sync/feature_votes_sync_schema.dart';
 /// Set during startup when a non-prod PowerSync origin resolved.
 bool refugePowerSyncBackendConfigured = false;
 
+/// Set when the app starts but the PowerSync database cannot be opened.
+bool refugePowerSyncStartupFailed = false;
+
 PowerSyncDatabase? _boundDatabase;
 BackendMode? _boundPostsMode;
 BackendMode? _boundCommentsMode;
@@ -35,6 +38,7 @@ void resetPostsSyncSelection() {
   _loggedPostsWarning = false;
   _loggedCommentsWarning = false;
   refugePowerSyncBackendConfigured = false;
+  refugePowerSyncStartupFailed = false;
 }
 
 PowerSyncDatabase? get boundPostsSyncDatabase => _boundDatabase;

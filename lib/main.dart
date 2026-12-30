@@ -180,7 +180,8 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
   );
   // A failed or timed-out open must not leave Feature Votes on the in-memory
   // PowerSync repository, which looks saved and disappears on reload.
-  if (openSyncDatabase && featureVotesSync == null) {
+  refugePowerSyncStartupFailed = openSyncDatabase && featureVotesSync == null;
+  if (refugePowerSyncStartupFailed) {
     refugePowerSyncBackendConfigured = false;
   }
   // PostRepositoryFactory.create below reads bookmarks, so bind first.

@@ -60,7 +60,11 @@ final featureVotesRepositoryProvider = Provider<FeatureVotesRepository>((ref) {
         database: database,
         requireSyncOwner: true,
       ),
-      null => FirestoreFeatureVotesRepository(),
+      // Without a startup failure, offline builds and tests keep the local adapter.
+      null =>
+        refugePowerSyncStartupFailed
+            ? FirestoreFeatureVotesRepository()
+            : PowerSyncFeatureVotesRepository(),
     },
   };
 });
