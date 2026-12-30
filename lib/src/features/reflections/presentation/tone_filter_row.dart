@@ -89,23 +89,28 @@ class ToneFilterRow extends ConsumerWidget {
                       button: true,
                       selected: isSelected,
                       label: label,
-                      child: ChoiceChip(
-                        key: Key(semanticsId),
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        showCheckmark: false,
-                        label: Text(
-                          label,
-                          style: const TextStyle(fontSize: 10),
+                      hint: 'Filters reflections by $label',
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 36),
+                        child: ChoiceChip(
+                          key: Key(semanticsId),
+                          showCheckmark: false,
+                          side: isSelected
+                              ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)
+                              : null,
+                          label: Text(
+                            label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          selected: isSelected,
+                          onSelected: (_) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!context.mounted) return;
+                              ref.read(activeFilterProvider.notifier).state = f;
+                              onSelectFilter(f);
+                            });
+                          },
                         ),
-                        selected: isSelected,
-                        onSelected: (_) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (!context.mounted) return;
-                            ref.read(activeFilterProvider.notifier).state = f;
-                            onSelectFilter(f);
-                          });
-                        },
                       ),
                     ),
                   );

@@ -34,31 +34,42 @@ class QuietDigestBanner extends ConsumerWidget {
     }
     if (message == null || message.isEmpty) return const SizedBox.shrink();
 
-    return Container(
-      margin: const .fromLTRB(12, 4, 12, 6),
-      padding: const .symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: isContrast
-            ? Colors.yellow.withValues(alpha: 0.1)
-            : primaryColor.withValues(alpha: 0.08),
-        borderRadius: .circular(8),
-        border: Border.all(color: isContrast ? Colors.yellow : primaryColor.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.wb_twilight, size: 15, color: isContrast ? Colors.yellow : primaryColor),
-          const Gap(8),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: 12,
-                fontStyle: FontStyle.italic,
-                color: isContrast ? Colors.yellow : null,
+    final theme = Theme.of(context);
+    return Semantics(
+      identifier: 'quiet_digest_banner',
+      container: true,
+      label: message,
+      child: Container(
+        margin: const .fromLTRB(12, 4, 12, 6),
+        padding: const .symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isContrast
+              ? Colors.yellow.withValues(alpha: 0.1)
+              : primaryColor.withValues(alpha: 0.08),
+          borderRadius: .circular(8),
+          border: Border.all(color: isContrast ? Colors.yellow : primaryColor.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Icon(Icons.wb_twilight, size: 16, color: isContrast ? Colors.yellow : primaryColor),
+            ),
+            const Gap(8),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.35,
+                  fontStyle: FontStyle.italic,
+                  color: isContrast
+                      ? Colors.yellow
+                      : theme.colorScheme.onSurface.withValues(alpha: 0.88),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
