@@ -6,10 +6,10 @@ import 'package:refuge4serverpod/src/features/auth/data/auth_repository.dart';
 import 'package:refuge4serverpod/src/features/auth/domain/auth_session.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
-import 'package:refuge4serverpod/src/features/profile/presentation/belong_members_directory_view.dart';
+import 'package:refuge4serverpod/src/features/profile/presentation/refuge_members_directory_view.dart';
 
 void main() {
-  group('BelongMembersDirectoryView BDD Widget Tests (#93)', () {
+  group('RefugeMembersDirectoryView BDD Widget Tests (#93)', () {
     patrolWidgetTest('renders header, dev members, and handles back button', ($) async {
       final container = ProviderContainer(
         overrides: [authBackendTargetProvider.overrideWithValue(BackendTarget.inMemory)],
@@ -25,7 +25,7 @@ void main() {
           container: container,
           child: MaterialApp(
             home: Scaffold(
-              body: BelongMembersDirectoryView(onBackToSpaces: () => backTapped = true),
+              body: RefugeMembersDirectoryView(onBackToSpaces: () => backTapped = true),
             ),
           ),
         ),
@@ -76,7 +76,7 @@ void main() {
       await $.pumpWidgetAndSettle(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(home: Scaffold(body: BelongMembersDirectoryView())),
+          child: const MaterialApp(home: Scaffold(body: RefugeMembersDirectoryView())),
         ),
       );
 

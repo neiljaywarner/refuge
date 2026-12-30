@@ -8,7 +8,7 @@ import '../../admin/domain/ban_standing.dart';
 import '../../admin/domain/soft_deleted_user.dart';
 import '../../branding/presentation/brand_config_provider.dart';
 import '../../messages/domain/message_recipient.dart';
-import '../../messages/presentation/belong_messages_view.dart';
+import '../../messages/presentation/refuge_messages_view.dart';
 import '../data/member_directory_store.dart';
 import '../domain/member_profile.dart';
 import 'member_profile_sheet.dart';
@@ -126,18 +126,18 @@ const List<DevFellowshipMember> kDevFellowshipMembers = [
 
 /// A dedicated member directory view allowing disciples to browse fellow community members,
 /// view church affiliations, comfort badges, and taglines.
-class BelongMembersDirectoryView extends ConsumerStatefulWidget {
-  const BelongMembersDirectoryView({super.key, this.onBackToSpaces});
+class RefugeMembersDirectoryView extends ConsumerStatefulWidget {
+  const RefugeMembersDirectoryView({super.key, this.onBackToSpaces});
 
   final VoidCallback? onBackToSpaces;
 
   @override
-  ConsumerState<BelongMembersDirectoryView> createState() => _BelongMembersDirectoryViewState();
+  ConsumerState<RefugeMembersDirectoryView> createState() => _RefugeMembersDirectoryViewState();
 }
 
 // Legacy State kept until a HookConsumerWidget retrofit. Search controller plus filters.
 // ignore: belong_lints/prefer_hook_widget
-class _BelongMembersDirectoryViewState extends ConsumerState<BelongMembersDirectoryView> {
+class _RefugeMembersDirectoryViewState extends ConsumerState<RefugeMembersDirectoryView> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   String _selectedFilter = 'All';
@@ -334,7 +334,7 @@ class _BelongMembersDirectoryViewState extends ConsumerState<BelongMembersDirect
                           final recipient = MessageRecipient.fromDevMember(member);
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (ctx) => BelongMessagesView(
+                              builder: (ctx) => RefugeMessagesView(
                                 onBackToHome: () => Navigator.of(ctx).pop(),
                                 initialComposeRecipients: [recipient],
                               ),

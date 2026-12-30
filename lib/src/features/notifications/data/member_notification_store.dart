@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/domain/preprod_demo_account.dart';
 import '../../profile/data/member_directory_store.dart';
-import '../domain/belong_notification.dart';
+import '../domain/refuge_notification.dart';
 
 /// Handles written as `@name` in a reflection. The `@` is not included.
 final RegExp mentionHandlePattern = RegExp(r'@([A-Za-z0-9_]+)');
@@ -24,13 +24,13 @@ Map<String, Object?> publicOutboundNotice({
   required String recipientUid,
   required String authorUid,
   required String authorName,
-  required BelongNotificationType type,
+  required RefugeNotificationType type,
   required String postTitle,
   String? commentSnippet,
   String? spaceKey,
   required int createdAtMillis,
 }) {
-  final direct = type == BelongNotificationType.directMessage;
+  final direct = type == RefugeNotificationType.directMessage;
   final snippet = direct ? null : commentSnippet?.trim();
   return {
     'id': id,
@@ -72,14 +72,14 @@ class MemberNotificationStore {
     }
   }
 
-  Stream<List<BelongNotification>> watchForRecipient(String uid) {
+  Stream<List<RefugeNotification>> watchForRecipient(String uid) {
     if (uid.isEmpty || uid == 'guest') return Stream.value(const []);
     final fs = firestore;
     if (fs == null) return Stream.value(const []);
 
-    final controller = StreamController<List<BelongNotification>>();
-    StreamSubscription<List<BelongNotification>>? privateSub;
-    StreamSubscription<List<BelongNotification>>? publicSub;
+    final controller = StreamController<List<RefugeNotification>>();
+    StreamSubscription<List<RefugeNotification>>? privateSub;
+    StreamSubscription<List<RefugeNotification>>? publicSub;
 
     controller.onListen = () {
       privateSub = _watchPrivate(fs, uid).listen(
@@ -108,12 +108,12 @@ class MemberNotificationStore {
     return controller.stream;
   }
 
-  Stream<List<BelongNotification>> _watchPrivate(FirebaseFirestore fs, String uid) => fs
+  Stream<List<RefugeNotification>> _watchPrivate(FirebaseFirestore fs, String uid) => fs
       .collection(collectionPath)
       .where('recipientUid', isEqualTo: uid)
       .snapshots()
       .map((snapshot) {
-        final items = <BelongNotification>[];
+        final items = <RefugeNotification>[];
         for (final doc in snapshot.docs) {
           final parsed = _fromDoc(doc.id, doc.data());
           if (parsed != null) items.add(parsed);
@@ -122,12 +122,12 @@ class MemberNotificationStore {
         return items;
       });
 
-  Stream<List<BelongNotification>> _watchPublic(FirebaseFirestore fs, String uid) => fs
+  Stream<List<RefugeNotification>> _watchPublic(FirebaseFirestore fs, String uid) => fs
       .collection(MemberDirectoryStore.collectionPath)
       .where(outboundRecipientsField, arrayContains: uid)
       .snapshots()
       .map((snapshot) {
-        final items = <BelongNotification>[];
+        final items = <RefugeNotification>[];
         for (final doc in snapshot.docs) {
           final raw = doc.data()[outboundNoticesField];
           if (raw is! List) continue;
@@ -150,7 +150,7 @@ class MemberNotificationStore {
     required String recipientUid,
     required String authorUid,
     required String authorName,
-    required BelongNotificationType type,
+    required RefugeNotificationType type,
     required String postTitle,
     String? commentSnippet,
     String? spaceKey,
@@ -230,7 +230,7 @@ class MemberNotificationStore {
             recipientUid: recipientUid,
             authorUid: authorUid,
             authorName: authorName,
-            type: BelongNotificationType.mention,
+            type: RefugeNotificationType.mention,
             postTitle: content,
             commentSnippet: content,
             spaceKey: spaceKey,
@@ -240,16 +240,16 @@ class MemberNotificationStore {
     } catch (_) {}
   }
 
-  BelongNotification? _fromDoc(String id, Map<String, dynamic> data) {
+  RefugeNotification? _fromDoc(String id, Map<String, dynamic> data) {
     final typeName = data['type'] as String?;
-    final type = BelongNotificationType.values.where((value) => value.name == typeName).firstOrNull;
+    final type = RefugeNotificationType.values.where((value) => value.name == typeName).firstOrNull;
     if (type == null) return null;
     final authorName = (data['authorName'] as String?)?.trim();
     final postTitle = (data['postTitle'] as String?)?.trim();
     if (authorName == null || authorName.isEmpty || postTitle == null || postTitle.isEmpty) {
       return null;
     }
-    return BelongNotification(
+    return RefugeNotification(
       id: id,
       type: type,
       authorName: authorName,

@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
-import 'package:refuge4serverpod/src/features/profile/presentation/belong_members_directory_view.dart';
+import 'package:refuge4serverpod/src/features/profile/presentation/refuge_members_directory_view.dart';
 
 void main() {
   group('MessageThread & MemberProfile Domain Unit Tests', () {
@@ -79,9 +79,9 @@ void main() {
     });
   });
 
-  group('BelongMessagesView Search & Compose BDD Widget Tests', () {
+  group('RefugeMessagesView Search & Compose BDD Widget Tests', () {
     Widget buildMessagesApp({List<MessageThread>? threads}) => ProviderScope(
-      child: MaterialApp(home: BelongMessagesView(initialThreads: threads)),
+      child: MaterialApp(home: RefugeMessagesView(initialThreads: threads)),
     );
 
     patrolWidgetTest('Message threads render avatars, subjects, types, and timestamps', ($) async {

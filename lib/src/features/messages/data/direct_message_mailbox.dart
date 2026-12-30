@@ -8,10 +8,10 @@ import 'package:flutter/foundation.dart';
 import '../../../core/config/app_flavor.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../notifications/data/direct_message_push_caller.dart';
-import '../../notifications/domain/belong_notification.dart';
 import '../../auth/domain/preprod_demo_account.dart';
+import '../../notifications/domain/refuge_notification.dart';
 import '../../profile/data/member_directory_store.dart';
-import '../../profile/presentation/belong_members_directory_view.dart';
+import '../../profile/presentation/refuge_members_directory_view.dart';
 import '../domain/message_recipient.dart';
 import '../domain/message_thread.dart';
 import '../domain/stored_direct_message.dart';
@@ -68,9 +68,9 @@ abstract class DirectMessageMailbox {
     List<DirectMessage>? existingMessages,
   });
 
-  List<BelongNotification> notificationsForUser({
+  List<RefugeNotification> notificationsForUser({
     required String currentUserId,
-    required List<BelongNotification> existing,
+    required List<RefugeNotification> existing,
   });
 
   /// Permanently removes messages this sender wrote. Used by a Circle-style ban.
@@ -189,9 +189,9 @@ class InMemoryDirectMessageMailbox implements DirectMessageMailbox {
   }
 
   @override
-  List<BelongNotification> notificationsForUser({
+  List<RefugeNotification> notificationsForUser({
     required String currentUserId,
-    required List<BelongNotification> existing,
+    required List<RefugeNotification> existing,
   }) {
     final byId = {for (final n in existing) n.id: n};
     for (final msg in _messages.values) {
@@ -199,9 +199,9 @@ class InMemoryDirectMessageMailbox implements DirectMessageMailbox {
       if (msg.senderId == currentUserId) continue;
       final notifId = 'dm-${msg.id}';
       final prior = byId[notifId];
-      byId[notifId] = BelongNotification(
+      byId[notifId] = RefugeNotification(
         id: notifId,
-        type: BelongNotificationType.directMessage,
+        type: RefugeNotificationType.directMessage,
         authorName: msg.senderName,
         postTitle: 'Direct Message',
         commentSnippet: msg.content,
@@ -421,9 +421,9 @@ class FirestoreDirectMessageMailbox implements DirectMessageMailbox {
   }
 
   @override
-  List<BelongNotification> notificationsForUser({
+  List<RefugeNotification> notificationsForUser({
     required String currentUserId,
-    required List<BelongNotification> existing,
+    required List<RefugeNotification> existing,
   }) => _offline.notificationsForUser(currentUserId: currentUserId, existing: existing);
 
   /// Copies the stored message. A down mirror does not undo the Firestore write.

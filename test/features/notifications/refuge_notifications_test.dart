@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/app_launcher_badge_service.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
@@ -38,12 +38,12 @@ class FakeMemberProfileNotifier extends MemberProfileNotifier {
 }
 
 void main() {
-  group('BelongNotification Domain Unit Tests', () {
+  group('RefugeNotification Domain Unit Tests', () {
     test('authorInitials extracts initials correctly', () {
-      final n1 = BelongNotification(
+      final n1 = RefugeNotification(
         id: '1',
         authorName: 'John Doe',
-        type: BelongNotificationType.mention,
+        type: RefugeNotificationType.mention,
         postTitle: 'Study',
         timestamp: DateTime.now(),
       );
@@ -70,42 +70,42 @@ void main() {
 
     test('displayMessage formats interaction strings properly', () {
       final now = DateTime.now();
-      final mention = BelongNotification(
+      final mention = RefugeNotification(
         id: '1',
         authorName: 'John Doe',
-        type: BelongNotificationType.mention,
+        type: RefugeNotificationType.mention,
         postTitle: 'Markan Chiasms',
         timestamp: now,
       );
       expect(mention.displayMessage, 'John Doe mentioned you in a comment on "Markan Chiasms"');
 
       final reply = mention.copyWith(
-        type: BelongNotificationType.reply,
+        type: RefugeNotificationType.reply,
         postTitle: 'Prayer & Healing',
       );
       expect(reply.displayMessage, 'John Doe replied to your comment on "Prayer & Healing"');
 
       final like = mention.copyWith(
-        type: BelongNotificationType.like,
+        type: RefugeNotificationType.like,
         postTitle: 'Sensory Worship',
       );
       expect(like.displayMessage, 'John Doe liked your reflection on "Sensory Worship"');
 
       final dm = mention.copyWith(
-        type: BelongNotificationType.directMessage,
+        type: RefugeNotificationType.directMessage,
         postTitle: 'Direct Message',
         commentSnippet: 'Welcome to Belong!',
       );
       expect(dm.displayMessage, 'John Doe sent you a direct message: "Welcome to Belong!"');
 
       final following = mention.copyWith(
-        type: BelongNotificationType.following,
+        type: RefugeNotificationType.following,
         postTitle: 'Quiet Waters',
       );
       expect(following.displayMessage, 'John Doe posted a new reflection in "Quiet Waters"');
 
       final directMessage = mention.copyWith(
-        type: BelongNotificationType.directMessage,
+        type: RefugeNotificationType.directMessage,
         postTitle: 'Quiet hello',
       );
       expect(directMessage.displayMessage, 'John Doe sent you a direct message: "Quiet hello"');
@@ -115,10 +115,10 @@ void main() {
       final base = DateTime(2026, 10, 22, 12, 0);
 
       // Just now
-      final nJustNow = BelongNotification(
+      final nJustNow = RefugeNotification(
         id: '1',
         authorName: 'Test',
-        type: BelongNotificationType.like,
+        type: RefugeNotificationType.like,
         postTitle: 'Test',
         timestamp: base.subtract(const Duration(seconds: 30)),
       );
@@ -145,13 +145,13 @@ void main() {
     });
   });
 
-  group('BelongNotificationsNotifier Unit Tests', () {
+  group('RefugeNotificationsNotifier Unit Tests', () {
     late FakeLauncherBadgeService badgeService;
-    late BelongNotificationsNotifier notifier;
+    late RefugeNotificationsNotifier notifier;
 
     setUp(() {
       badgeService = FakeLauncherBadgeService();
-      notifier = BelongNotificationsNotifier(badgeService: badgeService);
+      notifier = RefugeNotificationsNotifier(badgeService: badgeService);
     });
 
     test('Initial unread count is 4 and badge is synchronized', () {
@@ -171,7 +171,7 @@ void main() {
       final unread = notifier.state.where((n) => !n.isRead).length;
       expect(unread, 5);
       expect(badgeService.recordedBadge, 5);
-      expect(notifier.state.first.type, BelongNotificationType.mention);
+      expect(notifier.state.first.type, RefugeNotificationType.mention);
       expect(notifier.state.first.authorName, 'Sarah Chen');
     });
 
@@ -184,7 +184,7 @@ void main() {
       final unread = notifier.state.where((n) => !n.isRead).length;
       expect(unread, 5);
       expect(badgeService.recordedBadge, 5);
-      expect(notifier.state.first.type, BelongNotificationType.directMessage);
+      expect(notifier.state.first.type, RefugeNotificationType.directMessage);
       expect(notifier.state.first.commentSnippet, 'Are you available to chat?');
     });
 
@@ -206,7 +206,7 @@ void main() {
   group('Calm Notifications BDD Widget Tests', () {
     Widget buildTestHarness({
       Widget? home,
-      List<BelongNotification>? initialNotifications,
+      List<RefugeNotification>? initialNotifications,
       MemberProfile? profile,
     }) => ProviderScope(
       overrides: [
@@ -225,8 +225,8 @@ void main() {
         postRepositoryProvider.overrideWithValue(LocalPostRepository(isDevMode: true)),
         appLauncherBadgeServiceProvider.overrideWithValue(FakeLauncherBadgeService()),
         if (initialNotifications != null)
-          belongNotificationsProvider.overrideWith(
-            () => BelongNotificationsNotifier(initialList: initialNotifications),
+          refugeNotificationsProvider.overrideWith(
+            () => RefugeNotificationsNotifier(initialList: initialNotifications),
           ),
       ],
       child: MaterialApp(home: home ?? const RefugeHomeScreen()),
