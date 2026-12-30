@@ -43,7 +43,7 @@ export 'src/features/branding/presentation/brand_config_provider.dart';
 export 'src/features/feedback/domain/feedback_and_voting_models.dart';
 export 'src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 export 'src/features/fellowship_spaces/domain/fellowship_space.dart';
-export 'src/features/fellowship_spaces/presentation/belong_spaces_directory_view.dart';
+export 'src/features/fellowship_spaces/presentation/refuge_spaces_directory_view.dart';
 export 'src/features/memes/domain/calm_meme.dart';
 export 'src/features/memes/presentation/meme_gallery_modal.dart';
 export 'src/features/navigation/presentation/belong_bottom_nav_bar.dart';

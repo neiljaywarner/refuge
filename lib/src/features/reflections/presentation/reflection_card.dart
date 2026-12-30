@@ -298,7 +298,7 @@ class ReflectionCard extends ConsumerWidget {
             const SizedBox(height: 6),
             Builder(
               builder: (context) {
-                final spaceInfo = getBelongSpaceInfo(post.spaceKey);
+                final spaceInfo = getRefugeSpaceInfo(post.spaceKey);
                 return Container(
                   key: Key('saved_post_origin_space_${post.id}'),
                   padding: const .symmetric(horizontal: 8.0, vertical: 2.5),

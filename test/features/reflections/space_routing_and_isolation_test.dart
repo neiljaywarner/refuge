@@ -34,8 +34,8 @@ void main() {
       expect(slugs, contains('study'));
       expect(slugs, isNot(contains('general')));
       expect(slugs, isNot(contains('members_directory')));
-      expect(getBelongSpaceInfo('general').title, 'Main Hall');
-      expect(getBelongSpaceInfo('study').title, 'Weekly Study');
+      expect(getRefugeSpaceInfo('general').title, 'Main Hall');
+      expect(getRefugeSpaceInfo('study').title, 'Weekly Study');
       for (final space in kPostableBelongSpaces) {
         expect(space.title.contains('#'), isFalse);
         expect(space.spaceSwitcherLabel.contains('#'), isFalse);

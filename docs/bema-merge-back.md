@@ -9,7 +9,7 @@ Files `main` also changed since the merge-base:
 - `lib/src/core/firebase/organizer_remote_config_service.dart`
 - `lib/src/features/auth/presentation/simple_sign_in_screen.dart`
 - `lib/src/features/fellowship_spaces/domain/fellowship_space.dart`
-- `lib/src/features/fellowship_spaces/presentation/belong_spaces_directory_view.dart`
+- `lib/src/features/fellowship_spaces/presentation/refuge_spaces_directory_view.dart`
 - `lib/src/features/messages/presentation/calm_notifications_view.dart`
 - `lib/src/features/navigation/presentation/large_font_home_layout.dart`
 - `lib/src/features/profile/presentation/member_profile_sheet.dart`
@@ -67,7 +67,7 @@ Belong regression: existing feed tests, because they do not import this library.
 Patch current `main`. `study` is already a Belong room (“Thematic questions and scripture meditations” under WELCOME). Do not move it, do not change that subtitle, and do not remove the Disciples Today link, `isPostableSpace`, or `kPostableBelongSpaces`. Add `bemaFeedSpaces()` and `bemaSpaceTitle()`, and filter the directory / switcher only when `visibleSpaceSlugs` is non-null (Belong passes null and still shows every room).
 
 - `lib/src/features/fellowship_spaces/domain/fellowship_space.dart`
-- `lib/src/features/fellowship_spaces/presentation/belong_spaces_directory_view.dart`
+- `lib/src/features/fellowship_spaces/presentation/refuge_spaces_directory_view.dart`
 - `lib/src/features/reflections/presentation/space_navigation_bar.dart`
 - `lib/src/features/reflections/presentation/reflection_composer.dart` (`collapsedComposerHint` returns today’s hint unless `bema`)
 - `lib/src/features/reflections/presentation/tone_filter_row.dart` (`toneTagLabel` / `toneFiltersForBrand` return the Belong lists unless `bema`)
