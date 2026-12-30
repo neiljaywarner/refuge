@@ -128,6 +128,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     final saved = await super.addComment(comment);
     if (uid.isEmpty || saved.id.trim().isEmpty) return saved;
     var queued = false;
+    var writeFailed = false;
     try {
       queued = await enqueueIfQueueOwnedBy(
         database,
@@ -145,12 +146,13 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
         ],
       );
     } catch (error, stack) {
+      writeFailed = true;
       AppLogger.warning('PowerSync comment write failed', error, stack);
     }
-    if (!queued) {
-      dropUnsavedComment(saved.id);
-      throw StateError('Comment was not stored in belong_comments');
-    }
+    if (!queued) dropUnsavedComment(saved.id);
+    // A queue owned by another account must not receive this comment, and the
+    // caller still gets the local result. A failed SQLite write is reported.
+    if (writeFailed) throw StateError('Comment was not stored in belong_comments');
     return saved;
   }
 
