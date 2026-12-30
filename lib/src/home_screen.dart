@@ -35,7 +35,7 @@ import 'features/group_call/presentation/group_call_preview_banner.dart';
 import 'features/group_call/presentation/preview_join_call_entry.dart';
 import 'features/fellowship_spaces/domain/fellowship_space.dart';
 import 'features/fellowship_spaces/presentation/belong_spaces_directory_view.dart';
-import 'features/messages/presentation/belong_messages_view.dart';
+import 'features/messages/presentation/refuge_messages_view.dart';
 import 'features/messages/presentation/calm_notifications_view.dart';
 import 'features/navigation/presentation/belong_bottom_nav_bar.dart';
 import 'features/navigation/presentation/large_font_home_layout.dart';
@@ -44,7 +44,7 @@ import 'features/notifications/data/member_notification_store.dart';
 import 'features/observability/presentation/observability_easter_egg_dialog.dart';
 import 'features/profile/data/member_directory_store.dart';
 import 'features/profile/domain/member_profile.dart';
-import 'features/profile/presentation/belong_members_directory_view.dart';
+import 'features/profile/presentation/refuge_members_directory_view.dart';
 import 'features/profile/presentation/member_profile_sheet.dart';
 import 'features/reflections/data/appwrite_post_repository.dart';
 import 'features/events/presentation/actually_autistic_events_view.dart';
@@ -101,7 +101,7 @@ void openBemaWeeklyDiscussion({
 }
 
 /// Sub-navigation mode below the Belong logo inside the `Home` bottom tab.
-enum BelongHomeSubView { feed, spaces, comingSoonItem, membersDirectory }
+enum RefugeHomeSubView { feed, spaces, comingSoonItem, membersDirectory }
 
 /// Main screen of **Belong on the Spectrum** (powered by Refuge),
 /// built as a [HookConsumerWidget] following CodeWithAndrea's feature-first
@@ -132,7 +132,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     final activityTimestampsAsync = ref.watch(postActivityTimestampsProvider);
     final commentCountsAsync = ref.watch(allCommentCountsProvider);
     final activeBottomTab = useState<BelongBottomTab>(BelongBottomTab.home);
-    final homeSubView = useState<BelongHomeSubView>(BelongHomeSubView.feed);
+    final homeSubView = useState<RefugeHomeSubView>(RefugeHomeSubView.feed);
     final activeComingSoonItem = useState<BelongSpaceItem?>(null);
     final activeDirectMessageThreadId = useState<String?>(null);
     final highlightedPostId = useState<String?>(null);
@@ -146,7 +146,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
         activeBottomTab.value = target.tab;
         if (target.spaceKey != null) {
           selectedSpace.value = target.spaceKey!;
-          homeSubView.value = BelongHomeSubView.feed;
+          homeSubView.value = RefugeHomeSubView.feed;
         }
         if (target.conversationId != null) {
           activeDirectMessageThreadId.value = target.conversationId;
@@ -217,7 +217,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
 
     void selectSpace(String spaceKey) {
       selectedSpace.value = spaceKey;
-      homeSubView.value = BelongHomeSubView.feed;
+      homeSubView.value = RefugeHomeSubView.feed;
       activeComingSoonItem.value = null;
       analytics.logSpaceViewed(spaceKey);
       scaffoldKey.currentState?.closeDrawer();
@@ -306,23 +306,23 @@ class RefugeHomeScreen extends HookConsumerWidget {
     }
 
     Widget buildHomeBody() {
-      if (homeSubView.value == BelongHomeSubView.membersDirectory) {
-        return BelongMembersDirectoryView(
-          onBackToSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
+      if (homeSubView.value == RefugeHomeSubView.membersDirectory) {
+        return RefugeMembersDirectoryView(
+          onBackToSpaces: () => homeSubView.value = RefugeHomeSubView.spaces,
         );
       }
 
-      if (homeSubView.value == BelongHomeSubView.spaces) {
+      if (homeSubView.value == RefugeHomeSubView.spaces) {
         return BelongSpacesDirectoryView(
           selectedSpaceSlug: selectedSpace.value,
           onSelectSpaceItem: (item) {
             if (item.isComingSoon) {
               activeComingSoonItem.value = item;
-              homeSubView.value = BelongHomeSubView.comingSoonItem;
+              homeSubView.value = RefugeHomeSubView.comingSoonItem;
               return;
             }
             if (item.slug == 'members_directory') {
-              homeSubView.value = BelongHomeSubView.membersDirectory;
+              homeSubView.value = RefugeHomeSubView.membersDirectory;
               return;
             }
             selectSpace(item.slug);
@@ -330,14 +330,14 @@ class RefugeHomeScreen extends HookConsumerWidget {
         );
       }
 
-      if (homeSubView.value == BelongHomeSubView.comingSoonItem &&
+      if (homeSubView.value == RefugeHomeSubView.comingSoonItem &&
           activeComingSoonItem.value != null) {
         final item = activeComingSoonItem.value!;
         // Sample event cards stay hidden until real Events ship (#1269).
         const showSampleEvents = bool.fromEnvironment('SHOW_SAMPLE_AUTISTIC_EVENTS');
         if (showSampleEvents && item.slug == 'actually_autistic_events') {
           return ActuallyAutisticEventsView(
-            onBackToSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
+            onBackToSpaces: () => homeSubView.value = RefugeHomeSubView.spaces,
           );
         }
         return ComingSoonView(
@@ -345,7 +345,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
           emoji: item.emoji,
           description: item.subtitle,
           trackedIssueNumber: item.trackedIssueNumber,
-          onBackToSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
+          onBackToSpaces: () => homeSubView.value = RefugeHomeSubView.spaces,
         );
       }
 
@@ -359,7 +359,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
           final spaceNav = SpaceNavigationBar(
             selectedSpace: selectedSpace.value,
             onSelectSpace: selectSpace,
-            onBackToSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
+            onBackToSpaces: () => homeSubView.value = RefugeHomeSubView.spaces,
             activeFilter: activeFilter.value,
             onSelectFilter: selectFilter,
             activeSort: activeSort.value,
@@ -390,11 +390,11 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   ),
                 if (!largeFont)
                   SliverToBoxAdapter(
-                    child: _BelongSubHeaderBar(
+                    child: _RefugeSubHeaderBar(
                       activeSubView: homeSubView.value,
                       spaceTitle: homeSpaceTitle(brand, selectedSpace.value),
-                      onSelectFeed: () => homeSubView.value = BelongHomeSubView.feed,
-                      onSelectSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
+                      onSelectFeed: () => homeSubView.value = RefugeHomeSubView.feed,
+                      onSelectSpaces: () => homeSubView.value = RefugeHomeSubView.spaces,
                       primaryColor: primaryColor,
                       isContrast: isContrast,
                       showVote: brand.showFeedbackEntry,
@@ -655,17 +655,17 @@ class RefugeHomeScreen extends HookConsumerWidget {
           // Large text keeps both in the drawer so the page itself stays the feed
           // or the directory (#951).
           final largeFont = useLargeFontHomeLayout(MediaQuery.textScalerOf(context).scale(1));
-          final pinChrome = !largeFont && homeSubView.value != BelongHomeSubView.feed;
+          final pinChrome = !largeFont && homeSubView.value != RefugeHomeSubView.feed;
           return Column(
             children: [
               if (pinChrome && remoteConfig.bannerEnabled)
                 CommunityAnchorBanner(primaryColor: primaryColor, isContrast: isContrast),
               if (pinChrome)
-                _BelongSubHeaderBar(
+                _RefugeSubHeaderBar(
                   activeSubView: homeSubView.value,
                   spaceTitle: homeSpaceTitle(brand, selectedSpace.value),
-                  onSelectFeed: () => homeSubView.value = BelongHomeSubView.feed,
-                  onSelectSpaces: () => homeSubView.value = BelongHomeSubView.spaces,
+                  onSelectFeed: () => homeSubView.value = RefugeHomeSubView.feed,
+                  onSelectSpaces: () => homeSubView.value = RefugeHomeSubView.spaces,
                   primaryColor: primaryColor,
                   isContrast: isContrast,
                   showVote: brand.showFeedbackEntry,
@@ -697,7 +697,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
             },
           );
         case BelongBottomTab.msgs:
-          return BelongMessagesView(initialActiveThreadId: activeDirectMessageThreadId.value);
+          return RefugeMessagesView(initialActiveThreadId: activeDirectMessageThreadId.value);
         case BelongBottomTab.search:
           return CommunitySearchView(repository: activeRepository, isContrast: isContrast);
       }
@@ -715,7 +715,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     final showShareThought =
         largeFont &&
         activeBottomTab.value == BelongBottomTab.home &&
-        homeSubView.value == BelongHomeSubView.feed &&
+        homeSubView.value == RefugeHomeSubView.feed &&
         selectedSpace.value != 'saved_for_later' &&
         !ref.watch(isCurrentMemberBannedProvider) &&
         (kIsWeb || MediaQuery.sizeOf(context).width < 768);
@@ -726,8 +726,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
           ? LargeFontHomeDrawer(
               spaceTitle: homeSpaceTitle(brand, selectedSpace.value),
               selectedSpace: selectedSpace.value,
-              feedSelected: homeSubView.value == BelongHomeSubView.feed,
-              spacesSelected: homeSubView.value == BelongHomeSubView.spaces,
+              feedSelected: homeSubView.value == RefugeHomeSubView.feed,
+              spacesSelected: homeSubView.value == RefugeHomeSubView.spaces,
               activeFilter: activeFilter.value,
               activeSort: activeSort.value,
               isContrast: isContrast,
@@ -739,11 +739,11 @@ class RefugeHomeScreen extends HookConsumerWidget {
               showVote: brand.showFeedbackEntry,
               onSelectFeed: () {
                 activeBottomTab.value = BelongBottomTab.home;
-                homeSubView.value = BelongHomeSubView.feed;
+                homeSubView.value = RefugeHomeSubView.feed;
               },
               onSelectSpaces: () {
                 activeBottomTab.value = BelongBottomTab.home;
-                homeSubView.value = BelongHomeSubView.spaces;
+                homeSubView.value = RefugeHomeSubView.spaces;
               },
               onSelectSpace: (spaceKey) {
                 activeBottomTab.value = BelongBottomTab.home;
@@ -755,7 +755,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               onOpenAbout: openAbout,
               onBackToSpaces: () {
                 activeBottomTab.value = BelongBottomTab.home;
-                homeSubView.value = BelongHomeSubView.spaces;
+                homeSubView.value = RefugeHomeSubView.spaces;
               },
             )
           : null,
@@ -1140,17 +1140,17 @@ class RefugeHomeScreen extends HookConsumerWidget {
       body: PopScope(
         canPop:
             activeBottomTab.value == BelongBottomTab.home &&
-            homeSubView.value == BelongHomeSubView.feed &&
+            homeSubView.value == RefugeHomeSubView.feed &&
             selectedSpace.value == defaultHomeSpace(brand),
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          if (homeSubView.value == BelongHomeSubView.comingSoonItem ||
-              homeSubView.value == BelongHomeSubView.membersDirectory) {
-            homeSubView.value = BelongHomeSubView.spaces;
+          if (homeSubView.value == RefugeHomeSubView.comingSoonItem ||
+              homeSubView.value == RefugeHomeSubView.membersDirectory) {
+            homeSubView.value = RefugeHomeSubView.spaces;
             return;
           }
-          if (homeSubView.value == BelongHomeSubView.spaces) {
-            homeSubView.value = BelongHomeSubView.feed;
+          if (homeSubView.value == RefugeHomeSubView.spaces) {
+            homeSubView.value = RefugeHomeSubView.feed;
             return;
           }
           if (activeBottomTab.value != BelongBottomTab.home) {
@@ -1242,8 +1242,8 @@ class RefugeHomeScreen extends HookConsumerWidget {
 /// Backward-compatible alias for SanctuaryHomeScreen.
 typedef SanctuaryHomeScreen = RefugeHomeScreen;
 
-class _BelongSubHeaderBar extends StatelessWidget {
-  const _BelongSubHeaderBar({
+class _RefugeSubHeaderBar extends StatelessWidget {
+  const _RefugeSubHeaderBar({
     required this.activeSubView,
     required this.spaceTitle,
     required this.onSelectFeed,
@@ -1253,7 +1253,7 @@ class _BelongSubHeaderBar extends StatelessWidget {
     this.showVote = true,
   });
 
-  final BelongHomeSubView activeSubView;
+  final RefugeHomeSubView activeSubView;
 
   /// Name of the space whose posts [onSelectFeed] shows.
   final String spaceTitle;
@@ -1265,8 +1265,8 @@ class _BelongSubHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isFeed = activeSubView == BelongHomeSubView.feed;
-    final isSpaces = activeSubView == BelongHomeSubView.spaces;
+    final isFeed = activeSubView == RefugeHomeSubView.feed;
+    final isSpaces = activeSubView == RefugeHomeSubView.spaces;
     final postsLabel = thisSpaceSectionLabel(spaceTitle);
 
     Future<void> openVoteAndFeedback() async {

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/main.dart';
 import 'package:refuge4serverpod/src/features/profile/data/profile_storage_service.dart';
-import 'package:refuge4serverpod/src/features/profile/presentation/belong_members_directory_view.dart';
+import 'package:refuge4serverpod/src/features/profile/presentation/refuge_members_directory_view.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -130,7 +130,7 @@ void main() {
         $.tester.view.resetDevicePixelRatio();
       });
 
-      await $.pumpWidget(buildHarness(home: const Scaffold(body: BelongMembersDirectoryView())));
+      await $.pumpWidget(buildHarness(home: const Scaffold(body: RefugeMembersDirectoryView())));
       await $.pumpAndSettle();
 
       // Find Nathan K. card in directory

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:equatable/equatable.dart';
 
 /// Interaction category for Belong calm notifications (#327, #442).
-enum BelongNotificationType {
+enum RefugeNotificationType {
   mention,
   directMessage,
   reply,
@@ -11,17 +11,17 @@ enum BelongNotificationType {
   following;
 
   String get label => switch (this) {
-    BelongNotificationType.mention => 'Mention',
-    BelongNotificationType.directMessage => 'Direct Message',
-    BelongNotificationType.reply => 'Reply',
-    BelongNotificationType.like => 'Like',
-    BelongNotificationType.following => 'Following',
+    RefugeNotificationType.mention => 'Mention',
+    RefugeNotificationType.directMessage => 'Direct Message',
+    RefugeNotificationType.reply => 'Reply',
+    RefugeNotificationType.like => 'Like',
+    RefugeNotificationType.following => 'Following',
   };
 }
 
 /// Domain model for a calm notification item in **Belong on the Spectrum** (#327, #329, #442).
-class BelongNotification extends Equatable {
-  const BelongNotification({
+class RefugeNotification extends Equatable {
+  const RefugeNotification({
     required this.id,
     required this.type,
     required this.authorName,
@@ -36,7 +36,7 @@ class BelongNotification extends Equatable {
   });
 
   final String id;
-  final BelongNotificationType type;
+  final RefugeNotificationType type;
   final String authorName;
   final String postTitle;
   final DateTime timestamp;
@@ -92,12 +92,12 @@ class BelongNotification extends Equatable {
   /// Human-readable title message following the user's specification:
   /// e.g. "Sarah L. mentioned you in a comment on 'Markan Chiasms'"
   String get displayMessage => switch (type) {
-    BelongNotificationType.mention => '$authorName mentioned you in a comment on "$postTitle"',
-    BelongNotificationType.directMessage =>
+    RefugeNotificationType.mention => '$authorName mentioned you in a comment on "$postTitle"',
+    RefugeNotificationType.directMessage =>
       '$authorName sent you a direct message: "${commentSnippet ?? postTitle}"',
-    BelongNotificationType.reply => '$authorName replied to your comment on "$postTitle"',
-    BelongNotificationType.like => '$authorName liked your reflection on "$postTitle"',
-    BelongNotificationType.following => '$authorName posted a new reflection in "$postTitle"',
+    RefugeNotificationType.reply => '$authorName replied to your comment on "$postTitle"',
+    RefugeNotificationType.like => '$authorName liked your reflection on "$postTitle"',
+    RefugeNotificationType.following => '$authorName posted a new reflection in "$postTitle"',
   };
 
   /// Relative human-readable timestamp:
@@ -162,9 +162,9 @@ class BelongNotification extends Equatable {
     return '$monthName $day$suffix';
   }
 
-  BelongNotification copyWith({
+  RefugeNotification copyWith({
     String? id,
-    BelongNotificationType? type,
+    RefugeNotificationType? type,
     String? authorName,
     String? postTitle,
     DateTime? timestamp,
@@ -174,7 +174,7 @@ class BelongNotification extends Equatable {
     String? postId,
     String? commentSnippet,
     String? conversationId,
-  }) => BelongNotification(
+  }) => RefugeNotification(
     id: id ?? this.id,
     type: type ?? this.type,
     authorName: authorName ?? this.authorName,
@@ -203,12 +203,12 @@ class BelongNotification extends Equatable {
     'conversationId': conversationId,
   };
 
-  /// Creates a [BelongNotification] from JSON map.
-  factory BelongNotification.fromJson(Map<String, dynamic> json) => BelongNotification(
+  /// Creates a [RefugeNotification] from JSON map.
+  factory RefugeNotification.fromJson(Map<String, dynamic> json) => RefugeNotification(
     id: json['id'] as String,
-    type: BelongNotificationType.values.firstWhere(
+    type: RefugeNotificationType.values.firstWhere(
       (t) => t.name == json['type'],
-      orElse: () => BelongNotificationType.mention,
+      orElse: () => RefugeNotificationType.mention,
     ),
     authorName: json['authorName'] as String? ?? 'Community Member',
     postTitle: json['postTitle'] as String? ?? 'Reflection',

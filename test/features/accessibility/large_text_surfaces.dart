@@ -5,7 +5,7 @@ import 'package:refuge4serverpod/main.dart';
 import 'package:refuge4serverpod/src/features/auth/presentation/simple_sign_in_screen.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/calm_notification_preferences_sheet.dart';
 import 'package:refuge4serverpod/src/features/reflections/presentation/threaded_discussion_sheet.dart';
 
@@ -90,7 +90,7 @@ Future<TextScaleSession> pumpPostDetailAtScale(WidgetTester tester, double scale
 Future<TextScaleSession> pumpMessagesAtScale(WidgetTester tester, double scale) =>
     pumpWithTextScale(
       tester,
-      BelongMessagesView(initialThreads: MessageThread.sampleThreads()),
+      RefugeMessagesView(initialThreads: MessageThread.sampleThreads()),
       scale: scale,
       shell: _scope,
     );

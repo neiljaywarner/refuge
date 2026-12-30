@@ -130,7 +130,7 @@ Belong regression:
 Seed threads and seed notifications are hidden only when `bema` is true. `threadsForBrand` / `notificationsForBrand` return the input list otherwise. `directMessagePushEnabledForBrand` returns true unless `bema`. The push policy test is already on the CI manifest.
 
 - `lib/src/features/messages/domain/message_thread.dart`
-- `lib/src/features/messages/presentation/belong_messages_view.dart`
+- `lib/src/features/messages/presentation/refuge_messages_view.dart`
 - `lib/src/features/messages/presentation/calm_notifications_view.dart`
 - `lib/src/features/notifications/presentation/notifications_controller.dart`
 - `lib/src/features/notifications/data/direct_message_push_caller.dart`
