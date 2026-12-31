@@ -11,21 +11,23 @@ void main() {
 
   test('all 4 checks pass without echoing token value', () async {
     const fakeToken = 'secret-demo-jwt-value';
-    final client = MockClient((request) async => switch ((request.method, request.url.path)) {
-      ('GET', '/healthz') => http.Response(
-        jsonEncode({'status': 'ok'}),
-        200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      ),
-      ('GET', '/sync/stream') => http.Response('unauthorized', 401),
-      ('POST', '/batch') => http.Response('unauthorized', 401),
-      ('POST', '/api/auth/demo-token') => http.Response(
-        jsonEncode({'token': fakeToken}),
-        200,
-        headers: {'content-type': 'application/json'},
-      ),
-      _ => http.Response('not found', 404),
-    });
+    final client = MockClient(
+      (request) async => switch ((request.method, request.url.path)) {
+        ('GET', '/healthz') => http.Response(
+          jsonEncode({'status': 'ok'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+        ('GET', '/sync/stream') => http.Response('unauthorized', 401),
+        ('POST', '/batch') => http.Response('unauthorized', 401),
+        ('POST', '/api/auth/demo-token') => http.Response(
+          jsonEncode({'token': fakeToken}),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+        _ => http.Response('not found', 404),
+      },
+    );
 
     final results = await verifyPreprodHealth(baseUrl: baseUrl, client: client);
     expect(results, hasLength(4));
@@ -35,17 +37,19 @@ void main() {
   });
 
   test('fails with SPA fallback shadowing when /healthz returns 200 text/html', () async {
-    final client = MockClient((request) async => switch ((request.method, request.url.path)) {
-      ('GET', '/healthz') => http.Response(
-        '<!doctype html><html></html>',
-        200,
-        headers: {'content-type': 'text/html; charset=utf-8'},
-      ),
-      ('GET', '/sync/stream') => http.Response('', 401),
-      ('POST', '/batch') => http.Response('', 401),
-      ('POST', '/api/auth/demo-token') => http.Response(jsonEncode({'token': 'abc'}), 200),
-      _ => http.Response('', 404),
-    });
+    final client = MockClient(
+      (request) async => switch ((request.method, request.url.path)) {
+        ('GET', '/healthz') => http.Response(
+          '<!doctype html><html></html>',
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        ),
+        ('GET', '/sync/stream') => http.Response('', 401),
+        ('POST', '/batch') => http.Response('', 401),
+        ('POST', '/api/auth/demo-token') => http.Response(jsonEncode({'token': 'abc'}), 200),
+        _ => http.Response('', 404),
+      },
+    );
 
     final results = await verifyPreprodHealth(baseUrl: baseUrl, client: client);
     expect(results.first.ok, isFalse);
@@ -54,17 +58,19 @@ void main() {
 
   test('fails when /api/auth/demo-token returns empty token without leaking body', () async {
     const secretBody = '{"token":"","debug":"internal-secret"}';
-    final client = MockClient((request) async => switch ((request.method, request.url.path)) {
-      ('GET', '/healthz') => http.Response(
-        jsonEncode({'status': 'ok'}),
-        200,
-        headers: {'content-type': 'application/json'},
-      ),
-      ('GET', '/sync/stream') => http.Response('', 401),
-      ('POST', '/batch') => http.Response('', 401),
-      ('POST', '/api/auth/demo-token') => http.Response(secretBody, 200),
-      _ => http.Response('', 404),
-    });
+    final client = MockClient(
+      (request) async => switch ((request.method, request.url.path)) {
+        ('GET', '/healthz') => http.Response(
+          jsonEncode({'status': 'ok'}),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+        ('GET', '/sync/stream') => http.Response('', 401),
+        ('POST', '/batch') => http.Response('', 401),
+        ('POST', '/api/auth/demo-token') => http.Response(secretBody, 200),
+        _ => http.Response('', 404),
+      },
+    );
 
     final results = await verifyPreprodHealth(baseUrl: baseUrl, client: client);
     expect(results.last.ok, isFalse);
