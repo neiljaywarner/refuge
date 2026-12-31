@@ -5,16 +5,25 @@ import 'dart:io';
 /// and writes a JSON summary + Markdown report for Belong 1.0 vs 1.1 diffing.
 ///
 /// Usage:
-///   dart run tool/run_parity_suite.dart \
-///     --target https://belongonthespectrum.web.app \
-///     --mode v1_firebase \
-///     --out /tmp/parity_v1
+///   dart run tool/run_parity_suite.dart --target <url> [--mode v1_firebase]
+///   dart run tool/run_parity_suite.dart --compare <v1.json> <v1_1.json>
 Future<void> main(List<String> args) async {
+  final compareIdx = args.indexOf('--compare');
+  if (compareIdx >= 0 && compareIdx + 2 < args.length) {
+    final v1 = jsonDecode(File(args[compareIdx + 1]).readAsStringSync()) as Map<String, dynamic>;
+    final v11 = jsonDecode(File(args[compareIdx + 2]).readAsStringSync()) as Map<String, dynamic>;
+    final table = renderParityDiffMarkdown(v1, v11);
+    stdout.write(table.markdown);
+    if (table.regressions > 0) exit(1);
+    return;
+  }
+
   final opts = _parseArgs(args);
   if (opts == null) {
     stderr.writeln(
       'Usage: dart run tool/run_parity_suite.dart --target <url> '
-      '[--mode v1_firebase|v1_1_powersync] [--out <dir>] [--dry-run]',
+      '[--mode v1_firebase|v1_1_powersync] [--flow <name>] [--out <dir>] '
+      '[--dry-run]',
     );
     exit(64);
   }
@@ -25,13 +34,22 @@ Future<void> main(List<String> args) async {
     exit(64);
   }
 
-  final flows = parityDir
-      .listSync()
-      .whereType<File>()
-      .where((f) => f.path.endsWith('.yaml') || f.path.endsWith('.yml'))
-      .where((f) => !f.path.endsWith('/config.yaml'))
-      .toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
+  final flows =
+      parityDir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.yaml') || f.path.endsWith('.yml'))
+          .where((f) => !f.path.endsWith('/config.yaml'))
+          .where(
+            (f) => opts.flowFilter == null || f.uri.pathSegments.last.contains(opts.flowFilter!),
+          )
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+
+  if (flows.isEmpty) {
+    stderr.writeln('No parity flows matched in ${parityDir.path}.');
+    exit(64);
+  }
 
   final outDir = Directory(opts.outDir)..createSync(recursive: true);
   final results = <Map<String, Object>>[];
@@ -44,7 +62,7 @@ Future<void> main(List<String> args) async {
       continue;
     }
 
-    final shotPath = '${outDir.path}/${name.replaceAll(RegExp(r'\.ya?ml$'), '')}.png';
+    final flowOutDir = Directory('${outDir.path}/$name')..createSync(recursive: true);
     final cmdArgs = <String>[
       'test',
       '-e',
@@ -52,7 +70,7 @@ Future<void> main(List<String> args) async {
       '-e',
       'PARITY_MODE=${opts.mode}',
       '--test-output-dir',
-      outDir.path,
+      flowOutDir.path,
       flow.path,
     ];
     final res = await Process.run(opts.maestroBin, cmdArgs);
@@ -62,7 +80,8 @@ Future<void> main(List<String> args) async {
       'flow': name,
       'status': status,
       'exitCode': res.exitCode,
-      'screenshotDir': shotPath,
+      'outputDir': flowOutDir.path,
+      if (res.exitCode != 0) 'stderr': _tail(res.stderr.toString()),
     });
   }
 
@@ -80,13 +99,16 @@ Future<void> main(List<String> args) async {
   final mdFile = File('${outDir.path}/parity_report.md')
     ..writeAsStringSync(renderParityMarkdown(summary));
 
-  stdout.writeln('Wrote ${jsonFile.path} and ${mdFile.path} (${results.length} flows, $failed failed).');
+  stdout.writeln(
+    'Wrote ${jsonFile.path} and ${mdFile.path} '
+    '(${results.length} flows, $failed failed).',
+  );
   if (failed > 0 && !opts.dryRun) exit(1);
 }
 
 /// Formats a parity run summary map as a Markdown table.
 String renderParityMarkdown(Map<String, dynamic> summary) {
-  final results = (summary['results'] as List<dynamic>? ?? const []);
+  final results = summary['results'] as List<dynamic>? ?? const [];
   final buf = StringBuffer()
     ..writeln('# Belong Parity Run (${summary['mode']})')
     ..writeln()
@@ -104,6 +126,47 @@ String renderParityMarkdown(Map<String, dynamic> summary) {
   return buf.toString();
 }
 
+/// Diffs two parity summaries (Belong 1.0 vs 1.1) into a side-by-side table.
+({String markdown, int regressions}) renderParityDiffMarkdown(
+  Map<String, dynamic> v1,
+  Map<String, dynamic> v11,
+) {
+  final aMap = _statusMap(v1);
+  final bMap = _statusMap(v11);
+  final flows = {...aMap.keys, ...bMap.keys}.toList()..sort();
+  var regressions = 0;
+  final buf = StringBuffer()
+    ..writeln('| Flow | Belong 1.0 | Belong 1.1 | Verdict |')
+    ..writeln('|---|---|---|---|');
+  for (final flow in flows) {
+    final a = aMap[flow] ?? 'MISSING';
+    final b = bMap[flow] ?? 'MISSING';
+    final verdict = switch ((a, b)) {
+      ('PASS', 'PASS') => 'SAME (PASS)',
+      ('PASS', _) => () {
+        regressions++;
+        return 'REGRESSION';
+      }(),
+      (_, 'PASS') => 'BETTER',
+      _ => 'BOTH GAP',
+    };
+    buf.writeln('| `$flow` | $a | $b | **$verdict** |');
+  }
+  return (markdown: buf.toString(), regressions: regressions);
+}
+
+Map<String, String> _statusMap(Map<String, dynamic> summary) {
+  final list = summary['results'] as List<dynamic>? ?? const [];
+  return {
+    for (final item in list)
+      if (item is Map<String, dynamic>)
+        item['flow'].toString(): item['status'].toString().toUpperCase(),
+  };
+}
+
+String _tail(String text, {int maxChars = 400}) =>
+    text.length <= maxChars ? text.trim() : text.substring(text.length - maxChars).trim();
+
 class _ParityOptions {
   const _ParityOptions({
     required this.target,
@@ -112,6 +175,7 @@ class _ParityOptions {
     required this.outDir,
     required this.maestroBin,
     required this.dryRun,
+    this.flowFilter,
   });
 
   final String target;
@@ -120,10 +184,12 @@ class _ParityOptions {
   final String outDir;
   final String maestroBin;
   final bool dryRun;
+  final String? flowFilter;
 }
 
 _ParityOptions? _parseArgs(List<String> args) {
   String? target;
+  String? flowFilter;
   var mode = 'v1_firebase';
   var parityDir = '.maestro/parity';
   var outDir = '/tmp/belong_parity_out';
@@ -136,6 +202,8 @@ _ParityOptions? _parseArgs(List<String> args) {
       target = args[++i];
     } else if (a == '--mode' && i + 1 < args.length) {
       mode = args[++i];
+    } else if (a == '--flow' && i + 1 < args.length) {
+      flowFilter = args[++i];
     } else if (a == '--parity-dir' && i + 1 < args.length) {
       parityDir = args[++i];
     } else if (a == '--out' && i + 1 < args.length) {
@@ -154,5 +222,6 @@ _ParityOptions? _parseArgs(List<String> args) {
     outDir: outDir,
     maestroBin: maestroBin,
     dryRun: dryRun,
+    flowFilter: flowFilter,
   );
 }
