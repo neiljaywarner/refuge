@@ -1,0 +1,33 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box Moderation & Ban parity (Belong 1.0 -> 1.1 RackNerd + PowerSync).
+# Read-only safety check: verifies regular member session does NOT see Ban/Restore controls.
+# Parameterized: pass -e TARGET_URL=<url> and -e PARITY_MODE=<v1_firebase|v1_1_powersync>.
+name: "Moderation & Ban parity (non-admin cannot see admin Ban/Restore controls)"
+tags:
+  - parity
+  - moderation
+  - black-box
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: ".*Belong.*"
+    timeout: 45000
+- tapOn: ".*Spaces.*"
+- extendedWaitUntil:
+    visible: ".*COMMUNITY.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: ".*Members Section & Directory.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: ".*Members Section & Directory.*"
+- extendedWaitUntil:
+    visible: ".*Caleb Stone.*"
+    timeout: 20000
+- tapOn: ".*Caleb Stone.*"
+- extendedWaitUntil:
+    visible: ".*Caleb Stone.*"
+    timeout: 15000
+- assertNotVisible: "Ban Member"
+- assertNotVisible: "Restore Member"
