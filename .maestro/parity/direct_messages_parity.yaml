@@ -1,0 +1,35 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box Direct Messages parity (Belong 1.0 -> 1.1 RackNerd + PowerSync).
+# Parameterized: pass -e TARGET_URL=<url> and -e PARITY_MODE=<v1_firebase|v1_1_powersync>.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see ../subflows/dev_saved_account_home.yaml.
+name: "Direct Messages parity (Messages tab -> thread -> calm reply visible)"
+tags:
+  - parity
+  - messages
+  - black-box
+---
+- launchApp:
+    clearState: false
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible:
+      id: "bottom_nav_tab_messages"
+    timeout: 45000
+
+- tapOn:
+    id: "bottom_nav_tab_messages"
+- extendedWaitUntil:
+    visible: ".*Direct Messages.*"
+    timeout: 15000
+- assertVisible: ".*Direct Messages.*"
+
+- tapOn: ".*Marty.*"
+- extendedWaitUntil:
+    visible: ".*Welcome to Belong.*"
+    timeout: 15000
+- assertVisible: ".*Welcome to Belong.*"
+
+- assertVisible: ".*Type a calm reply.*"
