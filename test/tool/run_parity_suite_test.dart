@@ -22,4 +22,28 @@ void main() {
     expect(md, contains('`bottom_nav_parity.yaml` | **PASS** | 0 |'));
     expect(md, contains('`feature_voting_parity.yaml` | **FAIL** | 1 |'));
   });
+
+  test('renderParityDiffMarkdown flags regressions and improvements', () {
+    final diff = renderParityDiffMarkdown(
+      {
+        'results': [
+          {'flow': 'a.yaml', 'status': 'PASS'},
+          {'flow': 'b.yaml', 'status': 'PASS'},
+          {'flow': 'c.yaml', 'status': 'FAIL'},
+        ],
+      },
+      {
+        'results': [
+          {'flow': 'a.yaml', 'status': 'PASS'},
+          {'flow': 'b.yaml', 'status': 'FAIL'},
+          {'flow': 'c.yaml', 'status': 'PASS'},
+        ],
+      },
+    );
+
+    expect(diff.regressions, 1);
+    expect(diff.markdown, contains('`a.yaml` | PASS | PASS | **SAME (PASS)**'));
+    expect(diff.markdown, contains('`b.yaml` | PASS | FAIL | **REGRESSION**'));
+    expect(diff.markdown, contains('`c.yaml` | FAIL | PASS | **BETTER**'));
+  });
 }
