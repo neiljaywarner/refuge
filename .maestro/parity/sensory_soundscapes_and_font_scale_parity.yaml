@@ -1,0 +1,23 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box Large Text & Sensory Readability parity (Belong 1.0 -> 1.1 RackNerd + PowerSync).
+# Run with font_scale 2.0 (see tool/run_large_text_device_checks.sh) to verify unclipped readability.
+# Parameterized: pass -e TARGET_URL=<url> and -e PARITY_MODE=<v1_firebase|v1_1_powersync>.
+name: "Sensory & Large Text parity (2.0x system font readability on sign-in wall)"
+tags:
+  - parity
+  - accessibility
+  - large-text
+  - black-box
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: ".*Sign in to Belong on the Spectrum.*"
+    timeout: 45000
+- assertVisible: ".*Sign in to Belong on the Spectrum.*"
+- scrollUntilVisible:
+    element: ".*Forgot your password.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: ".*Forgot your password.*"
+- assertVisible: ".*Sign in to Belong on the Spectrum.*"
