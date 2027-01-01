@@ -1,0 +1,208 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import 'calm_notification_preferences.dart';
+
+/// Pure modal sheet content allowing members to configure unhurried digest schedules.
+class RefugeNotificationPreferencesSheet extends StatelessWidget {
+  const RefugeNotificationPreferencesSheet({
+    super.key,
+    required this.prefs,
+    required this.onSetEnabled,
+    required this.onSetSchedule,
+    this.onPreviewDebugNotification,
+    this.onClose,
+    this.platform,
+    this.showDebugPreview = kDebugMode,
+  });
+
+  final CalmNotificationPreferences prefs;
+  final ValueChanged<bool> onSetEnabled;
+  final ValueChanged<CalmDigestSchedule> onSetSchedule;
+  final VoidCallback? onPreviewDebugNotification;
+  final VoidCallback? onClose;
+  final TargetPlatform? platform;
+  final bool showDebugPreview;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final resolvedPlatform = platform ?? defaultTargetPlatform;
+
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: const .vertical(top: .circular(24)),
+      child: Padding(
+        padding: .only(
+          top: 16,
+          left: 20,
+          right: 20,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: theme.dividerColor.withValues(alpha: 0.4),
+                    borderRadius: .circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Text('🌿', style: TextStyle(fontSize: 26)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Calm Notification Ethics',
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Belong respects your attention and sensory peace. We never send loud chimes, urgency countdowns, or anxiety-inducing red dots.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.8),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Notification Master Toggle
+              SwitchListTile.adaptive(
+                key: const ValueKey('toggle-notifications-switch'),
+                contentPadding: .zero,
+                title: const Text(
+                  'Message alerts',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                subtitle: Text(
+                  prefs.enabled
+                      ? 'On. A new direct message shows as a notification, with sound, even when Belong is closed.'
+                      : 'Off. You will not be notified when someone messages you.',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                value: prefs.enabled,
+                onChanged: onSetEnabled,
+              ),
+              Text(
+                'Sign in on this phone so the notification can find you. A sample member never gets one. Immediate Gentle Cards stays quiet.',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, height: 1.4),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                notificationSettingsHelp(resolvedPlatform),
+                key: const ValueKey('notification-settings-help'),
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, height: 1.4),
+              ),
+
+              if (prefs.isSystemPermissionDenied) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Android blocked alerts. Allow notifications for Belong in system settings, then turn Message alerts on again.',
+                  style: TextStyle(fontSize: 12, height: 1.4, color: theme.colorScheme.error),
+                ),
+              ],
+
+              if (prefs.isWebPushUnavailable) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Web push alerts are unavailable in this browser environment. You can install Belong as a PWA or use the mobile app.',
+                  style: TextStyle(fontSize: 12, height: 1.4, color: theme.colorScheme.error),
+                ),
+              ],
+
+              if (prefs.isIosWebWithoutPwa) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const .all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.12),
+                    borderRadius: .circular(10),
+                    border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: .start,
+                    children: [
+                      const Text('📱', style: TextStyle(fontSize: 18)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Apple iOS Requirement: Mobile Safari requires adding Belong to your Home Screen (Share ⬆️ -> "Add to Home Screen") before web push notifications can be enabled.',
+                          style: TextStyle(fontSize: 11, height: 1.4, color: Colors.amber.shade900),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const Divider(height: 28),
+              Text(
+                'Delivery Schedule',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+
+              for (final schedule in CalmDigestSchedule.values)
+                RadioListTile<CalmDigestSchedule>(
+                  key: ValueKey('schedule-radio-${schedule.name}'),
+                  contentPadding: .zero,
+                  dense: true,
+                  title: Text(
+                    '${schedule.emoji} ${schedule.title}',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(schedule.description, style: const TextStyle(fontSize: 11)),
+                  value: schedule,
+                  // ignore: deprecated_member_use
+                  groupValue: prefs.schedule,
+                  // ignore: deprecated_member_use
+                  onChanged: (selected) {
+                    if (selected != null) {
+                      onSetSchedule(selected);
+                    }
+                  },
+                ),
+
+              if (showDebugPreview && onPreviewDebugNotification != null) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: Semantics(
+                    button: true,
+                    identifier: 'preview-calm-shade-notification-button',
+                    label: 'Preview shade notification debug',
+                    child: OutlinedButton(
+                      key: const ValueKey('preview-calm-shade-notification-button'),
+                      onPressed: onPreviewDebugNotification,
+                      child: const Text('Preview shade notification (debug)'),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  key: const ValueKey('save-notification-preferences-button'),
+                  onPressed: onClose ?? () => Navigator.of(context).pop(),
+                  child: const Text('Save & Return'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
