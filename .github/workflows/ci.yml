@@ -123,6 +123,19 @@ jobs:
             if [ -d "${dir}test" ]; then
               (cd "$dir" && "$tool" test)
             fi
+            if [ -f "${dir}/example/pubspec.yaml" ]; then
+              (
+                cd "${dir}/example"
+                flutter pub get
+                dart analyze --fatal-infos .
+                if [ -d test ]; then
+                  flutter test --no-pub
+                fi
+              )
+              if [ -d "${dir}/example/integration_test" ]; then
+                bash tool/run_package_example_integration.sh "${dir}/example"
+              fi
+            fi
           done
 
       # The app still has analyzer errors that predate this workflow.
