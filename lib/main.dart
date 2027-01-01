@@ -13,6 +13,7 @@ import 'src/core/config/app_flavor.dart';
 import 'src/core/config/feature_votes_backend_mode.dart';
 import 'src/core/config/saved_posts_backend_mode.dart';
 import 'src/core/config/posts_backend_mode.dart';
+import 'src/features/messages/data/powersync_direct_message_store.dart';
 import 'src/features/reflections/data/posts_sync_providers.dart';
 import 'src/core/sync/feature_votes_powersync_bootstrap.dart';
 import 'src/features/feedback/data/feature_votes_providers.dart';
@@ -153,6 +154,10 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     define: kCommentsBackendDefine,
     isProduction: flavor.isProduction,
   );
+  final savedPostsBackendMode = resolveSavedPostsBackendMode(
+    define: kSavedPostsBackendDefine,
+    isProduction: flavor.isProduction,
+  );
   final openSyncDatabase =
       featureVotesBackendMode == .powersync ||
       postsBackendMode == .powersync ||
@@ -160,10 +165,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
   final featureVotesSync = await bootstrapFeatureVotesPowerSync(
     flavor: flavor,
     backendMode: openSyncDatabase ? .powersync : featureVotesBackendMode,
-  );
-  final savedPostsBackendMode = resolveSavedPostsBackendMode(
-    define: kSavedPostsBackendDefine,
-    isProduction: flavor.isProduction,
+    savedPostsBackendMode: savedPostsBackendMode,
   );
   // PostRepositoryFactory.create below reads bookmarks, so bind first.
   if (featureVotesSync != null && savedPostsBackendMode == .powersync) {
@@ -177,6 +179,8 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
       commentsMode: commentsBackendMode,
     );
   }
+
+  if (featureVotesSync != null) bindDirectMessagesDatabase(featureVotesSync.database);
 
   startClientSessionAudit();
   runApp(
