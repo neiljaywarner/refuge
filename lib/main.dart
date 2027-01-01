@@ -200,8 +200,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     );
   }
 
-  if (featureVotesSync != null)
-    bindDirectMessagesDatabase(featureVotesSync.database);
+  if (featureVotesSync != null) bindDirectMessagesDatabase(featureVotesSync.database);
 
   startClientSessionAudit();
   runApp(
@@ -213,9 +212,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
         communityAnalyticsServiceProvider.overrideWithValue(analytics),
         errorReporterServiceProvider.overrideWithValue(errorReporter),
         if (featureVotesSync != null && featureVotesBackendMode == .powersync)
-          featureVotesSyncDatabaseProvider.overrideWithValue(
-            featureVotesSync.database,
-          ),
+          featureVotesSyncDatabaseProvider.overrideWithValue(featureVotesSync.database),
       ],
     ),
   );
