@@ -1755,6 +1755,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  refuge_account_deletion_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_account_deletion_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
   refuge_drawing_canvas_ui:
     dependency: "direct main"
     description:
@@ -1801,6 +1808,13 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/refuge_navigation_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_notification_prefs_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_notification_prefs_ui"
       relative: true
     source: path
     version: "0.0.1"
