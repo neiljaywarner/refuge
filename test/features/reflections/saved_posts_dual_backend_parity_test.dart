@@ -21,6 +21,7 @@ const _uid = 'parity-member-1259';
 const _gateway = 'https://gateway.example.test';
 const _powerSyncUrl = 'https://sync.example.test';
 const _syncJwt = 'eyJhbGciOiJub25lIn0.eyJleHAiOjE5OTk5OTk5OTl9.sig';
+const _expectedPostAContent = 'Quiet evening reflection saved for later.';
 
 Post _samplePost(String id, String content) => Post(
   id: id,
@@ -45,6 +46,16 @@ class _BackendHarness {
   final Future<SavedPostsRepository> Function() openRepository;
   final Future<void> Function() simulateHardReload;
 }
+
+typedef _LifecycleCheckpoints = ({
+  Set<String> idsAfterSave,
+  Set<String> idsAfterSaveReload,
+  String? contentAfterSaveReload,
+  SavedPostsChecksum checksumAfterSave,
+  Set<String> idsAfterUnsave,
+  Set<String> idsAfterUnsaveReload,
+  SavedPostsChecksum checksumAfterUnsave,
+});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -75,8 +86,11 @@ void main() {
       }
     });
 
-    Future<PowerSyncDatabase> openPowerSyncDb() async {
-      final db = PowerSyncDatabase(schema: refugeSyncSchemaFor(), path: dbPath);
+    Future<PowerSyncDatabase> openPowerSyncDb({required bool uploadsEnabled}) async {
+      final db = PowerSyncDatabase(
+        schema: refugeSyncSchemaFor(savedPostsUploadsEnabled: uploadsEnabled),
+        path: dbPath,
+      );
       await db.initialize();
       activeDb = db;
       return db;
@@ -105,20 +119,9 @@ void main() {
       await connector.uploadData(db);
     }
 
-    Future<
-      ({
-        Set<String> idsAfterSave,
-        Set<String> idsAfterSaveReload,
-        String? contentAfterSaveReload,
-        SavedPostsChecksum checksumAfterSave,
-        Set<String> idsAfterUnsave,
-        Set<String> idsAfterUnsaveReload,
-        SavedPostsChecksum checksumAfterUnsave,
-      })
-    >
-    runLifecycle(_BackendHarness harness) async {
+    Future<_LifecycleCheckpoints> runLifecycle(_BackendHarness harness) async {
       SharedPreferences.setMockInitialValues({});
-      final postA = _samplePost('post-a', 'Quiet evening reflection saved for later.');
+      final postA = _samplePost('post-a', _expectedPostAContent);
       final postB = _samplePost('post-b', 'Second reflection kept after unsaving first.');
 
       // 1. Save two reflections.
@@ -191,40 +194,17 @@ void main() {
       );
     }
 
-    test('save, unsave, and hard-reload state match across Firestore and PowerSync', () async {
-      final firestoreResult = await runLifecycle(
-        _BackendHarness(
-          label: 'firestore',
-          openRepository: () async => FirestoreSavedPostsRepository(customFirestore: fakeFirestore),
-          simulateHardReload: () async {},
-        ),
-      );
-
-      final powerSyncResult = await runLifecycle(
-        _BackendHarness(
-          label: 'powersync',
-          openRepository: () async {
-            final db = activeDb ?? await openPowerSyncDb();
-            return PowerSyncSavedPostsRepository.synced(database: db);
-          },
-          simulateHardReload: () async {
-            final db = activeDb;
-            if (db != null) {
-              await drainUploads(db);
-              await db.close();
-              activeDb = null;
-            }
-          },
-        ),
-      );
-
-      // Both backends match identically at every stage of the lifecycle.
+    void expectParity(
+      _LifecycleCheckpoints firestoreResult,
+      _LifecycleCheckpoints powerSyncResult,
+    ) {
       expect(firestoreResult.idsAfterSave, {'post-a', 'post-b'});
       expect(powerSyncResult.idsAfterSave, firestoreResult.idsAfterSave);
 
       expect(firestoreResult.idsAfterSaveReload, {'post-a', 'post-b'});
       expect(powerSyncResult.idsAfterSaveReload, firestoreResult.idsAfterSaveReload);
-      expect(powerSyncResult.contentAfterSaveReload, firestoreResult.contentAfterSaveReload);
+      expect(firestoreResult.contentAfterSaveReload, _expectedPostAContent);
+      expect(powerSyncResult.contentAfterSaveReload, _expectedPostAContent);
 
       expect(powerSyncResult.checksumAfterSave.savedCount, 2);
       expect(powerSyncResult.checksumAfterSave.distinctPosts, 2);
@@ -253,35 +233,105 @@ void main() {
         powerSyncResult.checksumAfterUnsave.distinctPosts,
         firestoreResult.checksumAfterUnsave.distinctPosts,
       );
+    }
 
-      // PowerSync queued and uploaded both PUT (save) and DELETE (unsave) for belong_saved_posts.
-      expect(
-        uploadedOps.any(
-          (op) =>
-              op['table'] == 'belong_saved_posts' &&
-              op['op'] == 'PUT' &&
-              op['id'] == '$_uid|post-a',
-        ),
-        isTrue,
-      );
-      expect(
-        uploadedOps.any(
-          (op) =>
-              op['table'] == 'belong_saved_posts' &&
-              op['op'] == 'PUT' &&
-              op['id'] == '$_uid|post-b',
-        ),
-        isTrue,
-      );
-      expect(
-        uploadedOps.any(
-          (op) =>
-              op['table'] == 'belong_saved_posts' &&
-              op['op'] == 'DELETE' &&
-              op['id'] == '$_uid|post-a',
-        ),
-        isTrue,
-      );
-    });
+    test(
+      'save, unsave, and hard-reload state match across Firestore and default local PowerSync',
+      () async {
+        final firestoreResult = await runLifecycle(
+          _BackendHarness(
+            label: 'firestore',
+            openRepository: () async =>
+                FirestoreSavedPostsRepository(customFirestore: fakeFirestore),
+            simulateHardReload: () async {},
+          ),
+        );
+
+        final powerSyncResult = await runLifecycle(
+          _BackendHarness(
+            label: 'powersync-local-default',
+            openRepository: () async {
+              final db = activeDb ?? await openPowerSyncDb(uploadsEnabled: false);
+              return PowerSyncSavedPostsRepository.synced(database: db);
+            },
+            simulateHardReload: () async {
+              final db = activeDb;
+              if (db != null) {
+                await drainUploads(db);
+                await db.close();
+                activeDb = null;
+              }
+            },
+          ),
+        );
+
+        expectParity(firestoreResult, powerSyncResult);
+        // Default schema keeps belong_saved_posts local-only until gateway /batch supports it.
+        expect(uploadedOps, isEmpty);
+      },
+    );
+
+    test(
+      'save, unsave, and hard-reload state match with opt-in PowerSync /batch uploads',
+      () async {
+        final firestoreResult = await runLifecycle(
+          _BackendHarness(
+            label: 'firestore',
+            openRepository: () async =>
+                FirestoreSavedPostsRepository(customFirestore: fakeFirestore),
+            simulateHardReload: () async {},
+          ),
+        );
+
+        final powerSyncResult = await runLifecycle(
+          _BackendHarness(
+            label: 'powersync-uploads-enabled',
+            openRepository: () async {
+              final db = activeDb ?? await openPowerSyncDb(uploadsEnabled: true);
+              return PowerSyncSavedPostsRepository.synced(database: db);
+            },
+            simulateHardReload: () async {
+              final db = activeDb;
+              if (db != null) {
+                await drainUploads(db);
+                await db.close();
+                activeDb = null;
+              }
+            },
+          ),
+        );
+
+        expectParity(firestoreResult, powerSyncResult);
+
+        // Opt-in uploads queue and send both PUT (save) and DELETE (unsave) for belong_saved_posts.
+        expect(
+          uploadedOps.any(
+            (op) =>
+                op['table'] == 'belong_saved_posts' &&
+                op['op'] == 'PUT' &&
+                op['id'] == '$_uid|post-a',
+          ),
+          isTrue,
+        );
+        expect(
+          uploadedOps.any(
+            (op) =>
+                op['table'] == 'belong_saved_posts' &&
+                op['op'] == 'PUT' &&
+                op['id'] == '$_uid|post-b',
+          ),
+          isTrue,
+        );
+        expect(
+          uploadedOps.any(
+            (op) =>
+                op['table'] == 'belong_saved_posts' &&
+                op['op'] == 'DELETE' &&
+                op['id'] == '$_uid|post-a',
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

@@ -215,6 +215,7 @@ bool shouldOpenStartupPowerSyncDatabase({
 Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   required AppFlavor flavor,
   required BackendMode backendMode,
+  bool savedPostsUploadsEnabled = kSavedPostsUploadsEnabledDefine,
   RefugeSyncEndpointConfig? endpointConfig,
   Future<String?> Function(String uid)? getIdToken,
   Stream<String?>? authUids,
@@ -227,6 +228,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   if (flavor.isProduction || backendMode != .powersync) return null;
   final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
   if (endpoints == null) return null;
+  final uploadSavedPosts = !flavor.isProduction && savedPostsUploadsEnabled;
 
   PowerSyncDatabase? opened;
   SqliteDatabase? openedSqlite;
@@ -234,7 +236,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   Future<PowerSyncDatabase> open() async {
     final path = await (databasePath ?? _defaultDatabasePath());
     if (gaveUp) throw StateError('Database path arrived after the startup deadline');
-    final schema = _bootstrapSchemaFor(flavor);
+    final schema = _bootstrapSchemaFor(flavor, savedPostsUploadsEnabled: uploadSavedPosts);
     final PowerSyncDatabase database;
     if (openDatabase != null) {
       database = opened = openDatabase(schema: schema, path: path);
@@ -244,15 +246,17 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
       );
       await sqliteDb.initialize();
       if (gaveUp) throw StateError('Database initialized after the startup deadline');
-      if (!flavor.isProduction) {
+      if (uploadSavedPosts) {
         await _stageLegacyLocalSavedPosts(sqliteDb);
       }
-      if (gaveUp) throw StateError('Legacy saved posts staging arrived after the startup deadline');
+      if (gaveUp) {
+        throw StateError('Legacy saved posts staging arrived after the startup deadline');
+      }
       database = opened = PowerSyncDatabase.withDatabase(schema: schema, database: sqliteDb);
       openedSqlite = null;
     }
     await (initializeDatabase != null ? initializeDatabase(database) : database.initialize());
-    if (!flavor.isProduction) {
+    if (uploadSavedPosts) {
       await _migrateLegacySavedPostsForCurrentOwner(database);
     }
     return database;
@@ -381,8 +385,9 @@ Future<void> _drainLegacySavedPostsForOwnerTx(SqliteWriteContext tx, String uid)
   }
 }
 
-Schema _bootstrapSchemaFor(AppFlavor flavor) => Schema([
-  ...refugeSyncSchemaFor(savedPostsUploadsEnabled: !flavor.isProduction).tables,
+Schema _bootstrapSchemaFor(AppFlavor flavor, {required bool savedPostsUploadsEnabled}) => Schema([
+  ...refugeSyncSchemaFor(savedPostsUploadsEnabled: !flavor.isProduction && savedPostsUploadsEnabled)
+      .tables,
   syncOwnerTable,
 ]);
 

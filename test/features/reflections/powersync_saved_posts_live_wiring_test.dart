@@ -374,15 +374,15 @@ void main() {
       expect(connector.lastUploadFailure, isNull);
     });
 
-    test('default schema enables belong_saved_posts uploads on pre-prod (#1259)', () {
+    test('default schema gates belong_saved_posts uploads off until gateway /batch supports it (#1259)', () {
       final defaultTable = refugeSyncSchemaFor().tables.firstWhere(
         (table) => table.name == 'belong_saved_posts',
       );
-      expect(defaultTable.localOnly, isFalse);
+      expect(defaultTable.localOnly, isTrue);
 
-      final localOnlyTable = refugeSyncSchemaFor(savedPostsUploadsEnabled: false).tables
+      final uploadsEnabledTable = refugeSyncSchemaFor(savedPostsUploadsEnabled: true).tables
           .firstWhere((table) => table.name == 'belong_saved_posts');
-      expect(localOnlyTable.localOnly, isTrue);
+      expect(uploadsEnabledTable.localOnly, isFalse);
     });
 
     test('without server support a bookmark stays local and votes still upload', () async {
@@ -452,8 +452,11 @@ void main() {
       }
     });
 
-    Future<PowerSyncDatabase> openDatabase() async {
-      final db = PowerSyncDatabase(schema: refugeSyncSchemaFor(), path: dbPath);
+    Future<PowerSyncDatabase> openDatabase({bool uploadsEnabled = true}) async {
+      final db = PowerSyncDatabase(
+        schema: refugeSyncSchemaFor(savedPostsUploadsEnabled: uploadsEnabled),
+        path: dbPath,
+      );
       await db.initialize();
       return db;
     }
@@ -578,7 +581,10 @@ void main() {
       'ownership-rejected save and remove persist in fallback journal and replay on claim',
       () async {
         final db = PowerSyncDatabase(
-          schema: Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]),
+          schema: Schema([
+            ...refugeSyncSchemaFor(savedPostsUploadsEnabled: true).tables,
+            syncOwnerTable,
+          ]),
           path: dbPath,
         );
         addTearDown(db.close);
@@ -641,7 +647,10 @@ void main() {
       'ownership-rejected save and remove throw StateError when no fallback journal exists',
       () async {
         final db = PowerSyncDatabase(
-          schema: Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]),
+          schema: Schema([
+            ...refugeSyncSchemaFor(savedPostsUploadsEnabled: true).tables,
+            syncOwnerTable,
+          ]),
           path: dbPath,
         );
         addTearDown(db.close);
@@ -660,7 +669,10 @@ void main() {
 
     test('remove clears stale pending journal save when ownership flips before delete', () async {
       final db = PowerSyncDatabase(
-        schema: Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]),
+        schema: Schema([
+          ...refugeSyncSchemaFor(savedPostsUploadsEnabled: true).tables,
+          syncOwnerTable,
+        ]),
         path: dbPath,
       );
       addTearDown(db.close);
@@ -757,5 +769,302 @@ void main() {
         expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNull);
       },
     );
+
+    test(
+      'hasFullSyncCompletedFromStatusJson parses priority_status full-sync entry accurately',
+      () {
+        final fullPriority = StreamPriority.fullSyncPriority.priorityNumber;
+        expect(
+          hasFullSyncCompletedFromStatusJson(
+            jsonEncode({
+              'connected': false,
+              'connecting': false,
+              'priority_status': [
+                {'priority': 0, 'has_synced': true, 'last_synced_at': 1700000000000000},
+                {'priority': fullPriority, 'has_synced': false, 'last_synced_at': null},
+              ],
+            }),
+          ),
+          isFalse,
+        );
+        expect(
+          hasFullSyncCompletedFromStatusJson(
+            jsonEncode({
+              'connected': false,
+              'connecting': false,
+              'priority_status': [
+                {'priority': fullPriority, 'has_synced': true, 'last_synced_at': null},
+              ],
+            }),
+          ),
+          isTrue,
+        );
+        expect(
+          hasFullSyncCompletedFromStatusJson(
+            jsonEncode({
+              'connected': false,
+              'connecting': false,
+              'priority_status': [
+                {'priority': fullPriority, 'has_synced': false, 'last_synced_at': 1700000000000000},
+              ],
+            }),
+          ),
+          isTrue,
+        );
+        expect(
+          hasFullSyncCompletedFromStatusJson(
+            jsonEncode({'has_synced': true, 'last_synced_at': 1700000000000000}),
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'real powersync_offline_sync_status() SQL helper gates deferred removal without override',
+      () async {
+        final db = await openDatabase();
+        addTearDown(db.close);
+        final journal = SavedPostsFallbackJournal();
+        await journal.recordRemove(uid: 'member-a', postId: 'absent-before-sync');
+
+        // No hasInitialSyncCompleted override: goes through SELECT powersync_offline_sync_status().
+        final repo = PowerSyncSavedPostsRepository.synced(database: db, fallbackJournal: journal);
+        final prefs = await SharedPreferences.getInstance();
+
+        // 1. Fresh DB: powersync_offline_sync_status() reports not synced -> removal stays pending.
+        expect(await repo.readSavedIds('member-a'), isEmpty);
+        expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNotNull);
+
+        // 2. Record a full-sync completion in ps_sync_state -> SQL helper reports full sync done.
+        await db.execute('INSERT INTO ps_sync_state (priority, last_synced_at) VALUES (?, ?)', [
+          StreamPriority.fullSyncPriority.priorityNumber,
+          DateTime.utc(2026, 12, 27, 12).microsecondsSinceEpoch,
+        ]);
+        expect(await repo.readSavedIds('member-a'), isEmpty);
+        expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNull);
+
+        // 3. powersync_clear(0) resets sync state -> subsequent absent removal defers again.
+        await db.writeTransaction((tx) => tx.execute('SELECT powersync_clear(0)'));
+        await journal.recordRemove(uid: 'member-a', postId: 'absent-after-clear');
+        expect(await repo.readSavedIds('member-a'), isEmpty);
+        expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNotNull);
+      },
+    );
+
+    test(
+      'journal reloads SharedPreferences before reading/replaying so another tab writes are seen',
+      () async {
+        final sharedStore = <String, Object>{};
+        final tabAPrefs = _FakeTabSharedPreferences(sharedStore);
+        final tabBPrefs = _FakeTabSharedPreferences(sharedStore);
+
+        final journalA = SavedPostsFallbackJournal(prefsProvider: () async => tabAPrefs);
+        final journalB = SavedPostsFallbackJournal(prefsProvider: () async => tabBPrefs);
+
+        // Tab A primes its cache with post-1, then Tab B writes post-2 to shared backing storage.
+        await journalA.recordSave(
+          uid: 'member-a',
+          postId: 'post-1',
+          data: const {'content': 'from-tab-a'},
+        );
+        await journalB.recordSave(
+          uid: 'member-a',
+          postId: 'post-2',
+          data: const {'content': 'from-tab-b'},
+        );
+        // Tab A's stale cache does not yet know about post-2 until reload() is called.
+        expect(
+          tabAPrefs.getString(savedPostsFallbackJournalKey('member-a')),
+          isNot(contains('post-2')),
+        );
+
+        final replayed = <String>[];
+        final reloadsBefore = tabAPrefs.reloadCount;
+        await journalA.reconcile(
+          uid: 'member-a',
+          onSave: (postId, _) async {
+            replayed.add(postId);
+            return true;
+          },
+          onRemove: (_) async => true,
+        );
+
+        expect(tabAPrefs.reloadCount, greaterThan(reloadsBefore));
+        expect(replayed.toSet(), {'post-1', 'post-2'});
+        expect(sharedStore[savedPostsFallbackJournalKey('member-a')], isNull);
+      },
+    );
+
+    test('journal propagates StateError and keeps pending state when setString or remove returns false', () async {
+      final sharedStore = <String, Object>{};
+      final prefs = _FakeTabSharedPreferences(sharedStore);
+      final journal = SavedPostsFallbackJournal(prefsProvider: () async => prefs);
+
+      await journal.recordSave(
+        uid: 'member-a',
+        postId: 'post-1',
+        data: const {'content': 'existing'},
+      );
+      final snapshotBeforeFailure = sharedStore[savedPostsFallbackJournalKey('member-a')];
+
+      // recordSave / recordRemove propagate failure when setString returns false.
+      prefs.failSetString = true;
+      await expectLater(
+        journal.recordSave(uid: 'member-a', postId: 'post-2', data: const {'content': 'drop?'}),
+        throwsStateError,
+      );
+      await expectLater(journal.recordRemove(uid: 'member-a', postId: 'post-2'), throwsStateError);
+      expect(sharedStore[savedPostsFallbackJournalKey('member-a')], snapshotBeforeFailure);
+
+      // reconcile propagates failure when remove returns false and preserves pending state.
+      prefs.failSetString = false;
+      prefs.failRemove = true;
+      await expectLater(
+        journal.reconcile(
+          uid: 'member-a',
+          onSave: (_, _) async => true,
+          onRemove: (_) async => true,
+        ),
+        throwsStateError,
+      );
+      expect(sharedStore[savedPostsFallbackJournalKey('member-a')], snapshotBeforeFailure);
+
+      // applyMutation propagates failure when persisting a rejected write fails.
+      prefs.failRemove = false;
+      prefs.failSetString = true;
+      final db = PowerSyncDatabase(
+        schema: Schema([
+          ...refugeSyncSchemaFor(savedPostsUploadsEnabled: true).tables,
+          syncOwnerTable,
+        ]),
+        path: dbPath,
+      );
+      addTearDown(db.close);
+      await db.initialize();
+      await db.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-other']);
+      final repo = PowerSyncSavedPostsRepository.synced(database: db, fallbackJournal: journal);
+
+      await expectLater(
+        repo.save(uid: 'member-a', postId: 'post-3', data: const {'content': 'unwritable'}),
+        throwsStateError,
+      );
+      await expectLater(repo.remove(uid: 'member-a', postId: 'post-3'), throwsStateError);
+      // Existing recoverable pending entry for post-1 was never lost.
+      expect(sharedStore[savedPostsFallbackJournalKey('member-a')], snapshotBeforeFailure);
+    });
+
+    test(
+      'reconcile and applyMutation merge cross-tab writes right before persisting without drops',
+      () async {
+        final sharedStore = <String, Object>{};
+        final tabAPrefs = _FakeTabSharedPreferences(sharedStore);
+        final tabBPrefs = _FakeTabSharedPreferences(sharedStore);
+        final journalA = SavedPostsFallbackJournal(prefsProvider: () async => tabAPrefs);
+        final journalB = SavedPostsFallbackJournal(prefsProvider: () async => tabBPrefs);
+
+        // 1. Concurrent cross-tab writes during reconcile:
+        //    Tab A reconciles post-1 (remove) and post-2 (remove).
+        //    Mid-reconcile, Tab B adds post-3 (save) AND supersedes post-2 with a newer save.
+        await journalA.recordRemove(uid: 'member-a', postId: 'post-1');
+        await journalA.recordRemove(uid: 'member-a', postId: 'post-2');
+
+        final remainingAfterReconcile = await journalA.reconcile(
+          uid: 'member-a',
+          onSave: (_, _) async => true,
+          onRemove: (postId) async {
+            if (postId == 'post-1') {
+              await journalB.recordSave(
+                uid: 'member-a',
+                postId: 'post-3',
+                data: const {'content': 'tab-b-added'},
+              );
+              await journalB.recordSave(
+                uid: 'member-a',
+                postId: 'post-2',
+                data: const {'content': 'tab-b-supersedes-remove'},
+              );
+            }
+            return true;
+          },
+        );
+
+        // post-1 (unchanged revision) was cleared; post-3 and Tab B's newer post-2 survived!
+        expect(remainingAfterReconcile.keys.toSet(), {'post-2', 'post-3'});
+        expect(remainingAfterReconcile['post-2']?.isSave, isTrue);
+        expect(remainingAfterReconcile['post-2']?.data?['content'], 'tab-b-supersedes-remove');
+        expect(remainingAfterReconcile['post-3']?.data?['content'], 'tab-b-added');
+
+        // 2. Concurrent cross-tab write during applyMutation (when apply returns false):
+        await journalA.applyMutation(
+          uid: 'member-a',
+          postId: 'post-4',
+          fallbackEntry: const SavedPostsFallbackEntry(isSave: false),
+          onReconcileSave: (_, _) async => false,
+          onReconcileRemove: (_) async => false,
+          apply: () async {
+            await journalB.recordSave(
+              uid: 'member-a',
+              postId: 'post-5',
+              data: const {'content': 'tab-b-during-apply'},
+            );
+            return false;
+          },
+        );
+
+        final finalReplayed = <String, bool>{};
+        await journalB.reconcile(
+          uid: 'member-a',
+          onSave: (postId, _) async {
+            finalReplayed[postId] = true;
+            return true;
+          },
+          onRemove: (postId) async {
+            finalReplayed[postId] = false;
+            return true;
+          },
+        );
+        expect(finalReplayed, {'post-2': true, 'post-3': true, 'post-4': false, 'post-5': true});
+        expect(sharedStore[savedPostsFallbackJournalKey('member-a')], isNull);
+      },
+    );
   });
+}
+
+class _FakeTabSharedPreferences extends Fake implements SharedPreferences {
+  _FakeTabSharedPreferences(this._backingStore) : _cache = Map<String, Object>.from(_backingStore);
+
+  final Map<String, Object> _backingStore;
+  final Map<String, Object> _cache;
+
+  int reloadCount = 0;
+  bool failSetString = false;
+  bool failRemove = false;
+
+  @override
+  String? getString(String key) => _cache[key] as String?;
+
+  @override
+  Future<bool> setString(String key, String value) async {
+    if (failSetString) return false;
+    _backingStore[key] = value;
+    _cache[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> remove(String key) async {
+    if (failRemove) return false;
+    _backingStore.remove(key);
+    _cache.remove(key);
+    return true;
+  }
+
+  @override
+  Future<void> reload() async {
+    reloadCount++;
+    _cache
+      ..clear()
+      ..addAll(_backingStore);
+  }
 }

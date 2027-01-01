@@ -218,6 +218,7 @@ void main() {
               (await bootstrapFeatureVotesPowerSync(
                 flavor: .dev,
                 backendMode: .powersync,
+                savedPostsUploadsEnabled: true,
                 endpointConfig: const RefugeSyncEndpointConfig(
                   gatewayBaseUrl: 'https://gateway.example.test',
                   powerSyncUrl: 'https://sync.invalid',
@@ -384,10 +385,8 @@ void main() {
           data: const {'content': 'Saved while votes stay on Firestore'},
         );
         expect(await savedRepo.readSavedIds('member-a'), {'post-1213'});
-        final pending = await handle.database.getNextCrudTransaction();
-        expect(pending, isNotNull);
-        expect(pending!.crud.single.table, 'belong_saved_posts');
-        expect(pending.crud.single.op, UpdateType.put);
+        // Uploads stay gated off by default until gateway /batch allowlists belong_saved_posts.
+        expect(await handle.database.getNextCrudTransaction(), isNull);
       },
     );
 
@@ -440,6 +439,7 @@ void main() {
         Future<FeatureVotesPowerSyncHandle> start() async => (await bootstrapFeatureVotesPowerSync(
           flavor: .dev,
           backendMode: .powersync,
+          savedPostsUploadsEnabled: true,
           endpointConfig: const RefugeSyncEndpointConfig(
             gatewayBaseUrl: 'https://gateway.example.test',
             powerSyncUrl: 'https://sync.invalid',

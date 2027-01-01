@@ -9,6 +9,23 @@ import 'saved_posts_fallback_journal.dart';
 
 enum _RemoveOutcome { applied, deferredUntilSync, rejectedByQueueOwner }
 
+/// Returns true when the JSON returned by `SELECT powersync_offline_sync_status()`
+/// reports a completed full sync in its `priority_status` array.
+@visibleForTesting
+bool hasFullSyncCompletedFromStatusJson(String raw) {
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map) return false;
+  final priorities = decoded['priority_status'];
+  if (priorities is! List) return false;
+  for (final entry in priorities) {
+    if (entry is! Map) continue;
+    if (entry['priority'] == StreamPriority.fullSyncPriority.priorityNumber) {
+      return entry['has_synced'] == true || entry['last_synced_at'] != null;
+    }
+  }
+  return false;
+}
+
 /// PowerSync adapter for `belong_saved_posts`.
 ///
 /// The no-argument constructor stays on the in-memory fallback so existing
@@ -158,10 +175,11 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
           return outcome == .applied;
         },
       );
-      if (!preserved && outcome == .rejectedByQueueOwner) {
-        throw StateError(
-          'PowerSync queue is owned by another member; could not persist bookmark removal for $postId.',
-        );
+      if (!preserved) {
+        final reason = outcome == .rejectedByQueueOwner
+            ? 'PowerSync queue is owned by another member'
+            : 'initial PowerSync sync has not completed';
+        throw StateError('$reason; could not persist bookmark removal for $postId.');
       }
       return;
     }
@@ -200,20 +218,16 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
   Future<bool> _isInitialSyncComplete(SqliteWriteContext tx) async {
     final override = _hasInitialSyncCompleted;
     if (override != null) return override();
-    if (_requireDatabase().currentStatus.hasSynced != true) return false;
     try {
       final row = await tx.getOptional('SELECT powersync_offline_sync_status() AS r');
       final raw = row?['r'];
       if (raw is String && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map) {
-          return decoded['has_synced'] == true || decoded['last_synced_at'] != null;
-        }
+        return hasFullSyncCompletedFromStatusJson(raw);
       }
     } catch (_) {
       // Fall back to currentStatus when the SQLite status helper is unavailable.
     }
-    return true;
+    return _requireDatabase().currentStatus.hasSynced == true;
   }
 
   Future<bool> _claimQueueOwnerIfTracked(SqliteWriteContext tx, String owner) async {
