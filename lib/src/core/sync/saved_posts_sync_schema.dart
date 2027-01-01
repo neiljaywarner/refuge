@@ -86,4 +86,12 @@ Schema refugeSyncSchemaFor({bool savedPostsUploadsEnabled = false}) => Schema([
     Column.text('data'),
   ]),
   ...preProdSampleTables,
+  // Replies in sample threads are stored here so they survive reload (#1344).
+  const Table('direct_messages', [
+    Column.text('sender_id'),
+    Column.text('recipient_id'),
+    Column.text('sender_name'),
+    Column.text('body'),
+    Column.text('created_at'),
+  ]),
 ]);
