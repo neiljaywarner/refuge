@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:powersync/powersync.dart';
+import 'package:sqlite_async/sqlite_async.dart' show SqliteDatabase, SqliteWriteContext;
 
 import '../config/app_flavor.dart';
 import '../config/feature_votes_backend_mode.dart';
@@ -33,8 +35,8 @@ class FeatureVotesPowerSyncHandle {
     required this.endpoints,
     required this._getIdToken,
     this._httpClient,
-    String? Function()? demoToken,
-  }) : _demoToken = demoToken;
+    this._demoToken,
+  });
 
   /// Opened local PowerSync SQLite database.
   final PowerSyncDatabase database;
@@ -110,15 +112,22 @@ class FeatureVotesPowerSyncHandle {
   /// Records [uid] as the queue owner, first dropping any other member's queue.
   ///
   /// This is one transaction because browser tabs share the database. A second
-  /// tab then sees the new owner and keeps votes that member already queued. The
-  /// clear is the statement [PowerSyncDatabase.disconnectAndClear] runs, except that
-  /// 0 keeps device-only tables. Bookmarks live there, stored per member.
+  /// tab then sees the new owner and keeps writes that member already queued.
+  /// The clear is the statement [PowerSyncDatabase.disconnectAndClear] runs,
+  /// except that `0` keeps device-only tables (such as `sync_owner`) while
+  /// dropping synced tables and `ps_crud` so a later member never uploads or
+  /// sees the previous member's queued votes or bookmarks.
   Future<void> _claimQueue(String uid) => database.writeTransaction((tx) async {
     final owner = (await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}'))?['uid'];
-    if (owner == uid) return;
-    if (owner != null) await tx.execute('SELECT powersync_clear(0)');
-    await tx.execute('DELETE FROM ${syncOwnerTable.name}');
-    await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', ['owner', uid]);
+    if (owner != uid) {
+      if (owner != null) await tx.execute('SELECT powersync_clear(0)');
+      await tx.execute('DELETE FROM ${syncOwnerTable.name}');
+      await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', [
+        'owner',
+        uid,
+      ]);
+    }
+    await _drainLegacySavedPostsForOwnerTx(tx, uid);
   });
 
   /// Connects as [kPreProdDemoUserId] while a demo session is active, and
@@ -179,6 +188,24 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
   return RefugeSyncEndpointConfig(gatewayBaseUrl: resolved, powerSyncUrl: resolved);
 }
 
+/// True when non-production startup should open the shared PowerSync database.
+///
+/// Production always returns `false` so live Belong v1 stays locked to Firestore.
+/// Any individual feature flag selecting PowerSync opens the shared database
+/// without forcing other features off Firestore (#1213).
+bool shouldOpenStartupPowerSyncDatabase({
+  required bool isProduction,
+  required BackendMode featureVotesBackendMode,
+  required BackendMode savedPostsBackendMode,
+  BackendMode postsBackendMode = .firestore,
+  BackendMode commentsBackendMode = .firestore,
+}) =>
+    !isProduction &&
+    (featureVotesBackendMode == .powersync ||
+        savedPostsBackendMode == .powersync ||
+        postsBackendMode == .powersync ||
+        commentsBackendMode == .powersync);
+
 /// Opens and connects the non-prod Feature Votes [PowerSyncDatabase].
 ///
 /// Returns `null` when [flavor] is production, [backendMode] is Firestore,
@@ -189,6 +216,7 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
 Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   required AppFlavor flavor,
   required BackendMode backendMode,
+  bool savedPostsUploadsEnabled = kSavedPostsUploadsEnabledDefine,
   RefugeSyncEndpointConfig? endpointConfig,
   Future<String?> Function(String uid)? getIdToken,
   Stream<String?>? authUids,
@@ -201,16 +229,33 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   if (flavor.isProduction || backendMode != .powersync) return null;
   final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
   if (endpoints == null) return null;
+  final uploadSavedPosts = !flavor.isProduction && savedPostsUploadsEnabled;
 
   PowerSyncDatabase? opened;
+  SqliteDatabase? openedSqlite;
   var gaveUp = false;
   Future<PowerSyncDatabase> open() async {
     final path = await (databasePath ?? _defaultDatabasePath());
     if (gaveUp) throw StateError('Database path arrived after the startup deadline');
-    final database = opened = (openDatabase ?? _defaultOpenDatabase)(
-      schema: _bootstrapSchema,
-      path: path,
-    );
+    final schema = _bootstrapSchemaFor(flavor, savedPostsUploadsEnabled: uploadSavedPosts);
+    final PowerSyncDatabase database;
+    if (openDatabase != null) {
+      database = opened = openDatabase(schema: schema, path: path);
+    } else {
+      final sqliteDb = openedSqlite = SqliteDatabase.withFactory(
+        PowerSyncDatabase.openFactory(path: path, options: powerSyncDefaultSqliteOptions),
+      );
+      await sqliteDb.initialize();
+      if (gaveUp) throw StateError('Database initialized after the startup deadline');
+      if (uploadSavedPosts) {
+        await _stageLegacyLocalSavedPostsAndReplaceSchema(sqliteDb, schema);
+      }
+      if (gaveUp) {
+        throw StateError('Legacy saved posts staging arrived after the startup deadline');
+      }
+      database = opened = PowerSyncDatabase.withDatabase(schema: schema, database: sqliteDb);
+      openedSqlite = null;
+    }
     await (initializeDatabase != null ? initializeDatabase(database) : database.initialize());
     return database;
   }
@@ -238,21 +283,90 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
     AppLogger.warning('⚠️ [PowerSync] Feature Votes bootstrap failed: $error', error, stack);
     gaveUp = true;
     // A stalled initialize can stall close too, so startup must not wait for it.
-    unawaited(opened?.close().catchError((_) {}));
+    unawaited((opened?.close() ?? openedSqlite?.close())?.catchError((_) {}));
     return null;
   }
 }
 
 const _databaseName = 'belong_feature_votes.db';
+const _legacyLocalSavedPostsTable = 'ps_data_local__belong_saved_posts';
+const _legacySavedPostsMigrationTable = '_legacy_saved_posts_migration';
 
-final _bootstrapSchema = Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]);
+/// Preserves pre-existing local-only `belong_saved_posts` rows and replaces the
+/// PowerSync schema in the same SQLite write transaction so no concurrent
+/// old-schema tab can commit a bookmark into `ps_data_local__belong_saved_posts`
+/// between staging and schema replacement.
+///
+/// Staged rows stay in [_legacySavedPostsMigrationTable] until each member
+/// claims the upload queue in [FeatureVotesPowerSyncHandle._claimQueue].
+Future<void> _stageLegacyLocalSavedPostsAndReplaceSchema(SqliteDatabase sqliteDb, Schema schema) =>
+    sqliteDb.writeTransaction((tx) async {
+      final hasLocalTable = await tx.getOptional(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [_legacyLocalSavedPostsTable],
+      );
+      if (hasLocalTable == null) return;
+      final hasRows = await tx.getOptional('SELECT 1 FROM $_legacyLocalSavedPostsTable LIMIT 1');
+      if (hasRows != null) {
+        await tx.execute('''
+        CREATE TABLE IF NOT EXISTS $_legacySavedPostsMigrationTable (
+          id TEXT PRIMARY KEY,
+          user_id TEXT,
+          post_id TEXT,
+          data TEXT,
+          saved_at TEXT
+        )
+      ''');
+        await tx.execute('''
+        INSERT OR REPLACE INTO $_legacySavedPostsMigrationTable (id, user_id, post_id, data, saved_at)
+        SELECT
+          id,
+          json_extract(data, '\$.user_id'),
+          json_extract(data, '\$.post_id'),
+          json_extract(data, '\$.data'),
+          json_extract(data, '\$.saved_at')
+        FROM $_legacyLocalSavedPostsTable
+      ''');
+      }
+      schema.validate();
+      await tx.execute('SELECT powersync_replace_schema(?)', [jsonEncode(schema)]);
+    });
+
+Future<void> _drainLegacySavedPostsForOwnerTx(SqliteWriteContext tx, String uid) async {
+  final hasStaging = await tx.getOptional(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    [_legacySavedPostsMigrationTable],
+  );
+  if (hasStaging == null) return;
+  await tx.execute(
+    '''
+      INSERT OR IGNORE INTO belong_saved_posts (id, user_id, post_id, data, saved_at)
+      SELECT id, user_id, post_id, data, saved_at
+      FROM $_legacySavedPostsMigrationTable
+      WHERE user_id = ?
+    ''',
+    [uid],
+  );
+  await tx.execute(
+    'DELETE FROM $_legacySavedPostsMigrationTable '
+    "WHERE user_id = ? OR user_id IS NULL OR trim(user_id) = ''",
+    [uid],
+  );
+  final remaining = await tx.getOptional('SELECT 1 FROM $_legacySavedPostsMigrationTable LIMIT 1');
+  if (remaining == null) {
+    await tx.execute('DROP TABLE $_legacySavedPostsMigrationTable');
+  }
+}
+
+Schema _bootstrapSchemaFor(AppFlavor flavor, {required bool savedPostsUploadsEnabled}) => Schema([
+  ...refugeSyncSchemaFor(savedPostsUploadsEnabled: !flavor.isProduction && savedPostsUploadsEnabled)
+      .tables,
+  syncOwnerTable,
+]);
 
 /// Browsers store databases by name. Native apps need a writable directory.
 Future<String> _defaultDatabasePath() async =>
     kIsWeb ? _databaseName : '${(await getApplicationSupportDirectory()).path}/$_databaseName';
-
-PowerSyncDatabase _defaultOpenDatabase({required Schema schema, required String path}) =>
-    PowerSyncDatabase(schema: schema, path: path);
 
 Future<String?> _defaultGetIdToken(String uid) async {
   final user = FirebaseAuth.instance.currentUser;

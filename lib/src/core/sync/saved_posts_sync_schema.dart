@@ -46,15 +46,28 @@ const preProdSampleTables = [
   ]),
 ];
 
+/// Compile-time opt-in for uploading `belong_saved_posts` through PowerSync
+/// `/batch`.
+///
+/// Defaults to `false` until the pre-prod sync gateway `POST /batch`
+/// allowlist (`crud_gateway.dart` in `neiljaywarner/refuge-powersync-demo`)
+/// supports `belong_saved_posts`; enabling uploads against a gateway that
+/// rejects the table with HTTP 400/422 causes `GatewayPowerSyncConnector` to
+/// treat the refusal as conclusive and drop queued bookmark writes.
+const kSavedPostsUploadsEnabledDefine = bool.fromEnvironment(
+  'SAVED_POSTS_UPLOADS_ENABLED',
+  defaultValue: false,
+);
+
 /// One local schema for Feature Votes and Saved Posts.
 ///
 /// PowerSync uploads one shared queue in order, so a table the gateway refuses
-/// would block every later write. Until the gateway accepts
-/// `belong_saved_posts`, leave [savedPostsUploadsEnabled] false: bookmarks stay
-/// durable in a local-only SQLite table and never enter that queue.
-///
-/// Local-only rows are not carried over when the flag turns on. The server slice
-/// that enables it must copy them.
+/// would block or conclusively drop queued writes. [savedPostsUploadsEnabled]
+/// defaults to `false` (`Table.localOnly`) so local SQLite bookmarks persist
+/// across reloads without entering `ps_crud` until the pre-prod gateway `/batch`
+/// handler allows `belong_saved_posts`. Pass `true` (or build with
+/// `--dart-define=SAVED_POSTS_UPLOADS_ENABLED=true`) once gateway `/batch`
+/// support is live.
 Schema refugeSyncSchemaFor({bool savedPostsUploadsEnabled = false}) => Schema([
   ...featureVotesSyncSchema.tables,
   savedPostsUploadsEnabled
