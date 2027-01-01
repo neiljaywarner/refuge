@@ -53,7 +53,7 @@ refuge/
 │   ├── features/                               # BDD & Feature tests
 │   │   ├── full_notifications_feature.txt      # Gherkin human-readable specs
 │   │   ├── notifications/
-│   │   │   ├── belong_notifications_test.dart  # Solitary domain & component tests
+│   │   │   ├── refuge_notifications_test.dart  # Solitary domain & component tests
 │   │   │   └── notification_deep_linking_test.dart # Sociable & solitary deep link tests
 │   │   ├── messages/
 │   │   └── reflections/

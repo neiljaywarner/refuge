@@ -15,7 +15,10 @@ Please read our **[🤝 How You Can Help (No Coding Required!)](https://github.c
    - Never commit `passwords.yaml`, `.scloud/`, `.firebase/`, `.env*`, `google-services.json`, `GoogleService-Info.plist`, `firebase_options.dart`, or real member `.csv` exports.
    - All sensitive patterns are blocked in `.gitignore`.
 2. **Strict Ticket-Driven Development (`1 Issue = 1 Worktree = 1 PR`)**:
-   - Never push directly to `main`.
+   - Never push directly to `main` or `develop`.
+   - `main` is the Belong 1.0 production line. Belong 1.1 work targets `develop`:
+     open draft PRs with `gh pr create --draft --base develop`. See
+     [docs/environments_and_branches.md](docs/environments_and_branches.md).
    - Every change must reference a GitHub Issue (`feat/#18-...`, `fix/#22-...`, `docs/#21-...`) and be developed in an isolated git worktree under `.worktrees/`.
 3. **CodeWithAndrea Feature-First Architecture + `hooks_riverpod`**:
    - Organize features under `lib/src/features/<feature_name>/{domain,data,application,presentation}/`.
@@ -24,7 +27,8 @@ Please read our **[🤝 How You Can Help (No Coding Required!)](https://github.c
    - Checked-in repository automation scripts belong in `tool/*.dart` (see `tool/refuge_cli.dart` and `tool/generate_belong_icons.dart`).
 5. **Red-Green-Refactor BDD Verification**:
    - Run `dart analyze` and `flutter test` before opening or merging any Pull Request.
-   - Trigger `@coderabbitai review` on every PR and resolve critical findings.
+   - When a PR is ready for review, claim a review slot, then request one review with
+     `@coderabbitai review` or the `ready-for-review` label, and resolve critical findings.
 
 ---
 

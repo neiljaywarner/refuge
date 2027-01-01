@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/member_notification_store.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/profile/data/member_directory_store.dart';
-import 'package:refuge4serverpod/src/features/profile/presentation/belong_members_directory_view.dart';
+import 'package:refuge4serverpod/src/features/profile/presentation/refuge_members_directory_view.dart';
 
 void main() {
   test('public handle is the plus-tag and never the full address', () {
@@ -31,7 +31,7 @@ void main() {
       recipientUid: 'recipient',
       authorUid: 'author',
       authorName: 'sampletag',
-      type: BelongNotificationType.directMessage,
+      type: RefugeNotificationType.directMessage,
       postTitle: message,
       commentSnippet: message,
       createdAtMillis: 1,
@@ -47,7 +47,7 @@ void main() {
       recipientUid: 'recipient',
       authorUid: 'author',
       authorName: 'sampletag',
-      type: BelongNotificationType.mention,
+      type: RefugeNotificationType.mention,
       postTitle: 'Quiet hello grokbot-mention-token @sampletag',
       commentSnippet: 'Quiet hello grokbot-mention-token @sampletag',
       createdAtMillis: 2,

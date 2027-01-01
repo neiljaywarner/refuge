@@ -48,8 +48,8 @@ void main() {
   });
 
   test('phone links open the guide and the stores stay unlinked', () {
-    BelongSpaceItem? android;
-    BelongSpaceItem? ios;
+    RefugeSpaceItem? android;
+    RefugeSpaceItem? ios;
     for (final section in kBelongSpaceSections) {
       for (final item in section.items) {
         if (item.slug == 'link_android_app') android = item;
