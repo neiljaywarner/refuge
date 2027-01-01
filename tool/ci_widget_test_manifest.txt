@@ -222,6 +222,7 @@ test/features/reflections/mocked_post_publish_test.dart
 test/features/reflections/post_and_dm_timestamps_test.dart
 test/features/reflections/post_creation_menu_test.dart
 test/features/reflections/post_repository_factory_test.dart
+test/features/reflections/powersync_local_reactions_test.dart
 test/features/reflections/powersync_feed_and_demo_firestore_test.dart
 test/features/reflections/powersync_posts_comments_owner_test.dart
 test/features/reflections/powersync_posts_comments_test.dart
