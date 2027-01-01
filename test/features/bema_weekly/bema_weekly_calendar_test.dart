@@ -61,9 +61,12 @@ void main() {
       );
       expect(ics, startsWith('BEGIN:VCALENDAR'));
       expect(ics, contains('VERSION:2.0'));
+      expect(ics, contains('BEGIN:VTIMEZONE'));
+      expect(ics, contains('TZID:America/Chicago'));
+      expect(ics, isNot(contains('METHOD:PUBLISH')));
       expect(ics, contains('BEGIN:VEVENT'));
       expect(ics, contains('END:VEVENT'));
-      expect(ics, endsWith('END:VCALENDAR'));
+      expect(ics, endsWith('END:VCALENDAR\r\n'));
       expect(ics, contains('DTSTART;TZID=America/Chicago:20261129T193000'));
       expect(ics, contains('DTEND;TZID=America/Chicago:20261129T203000'));
       expect(ics, contains('SUMMARY:BEMA 184 discussion: Revelation — Let the Games Begin'));

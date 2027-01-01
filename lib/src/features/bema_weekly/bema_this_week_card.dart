@@ -47,53 +47,82 @@ class BemaThisWeekCard extends StatelessWidget {
       showDragHandle: true,
       builder: (sheetContext) {
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                child: Text(
-                  'Add to calendar',
-                  style: Theme.of(sheetContext).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  child: Text(
+                    'Add to calendar',
+                    style: Theme.of(sheetContext).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
                 ),
-              ),
-              ListTile(
-                key: const Key('bema_calendar_google'),
-                leading: const Icon(Icons.event_rounded),
-                title: const Text('Google Calendar'),
-                subtitle: const Text('Opens a new event in your browser'),
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  await launchUrl(googleUri, mode: LaunchMode.externalApplication);
-                },
-              ),
-              ListTile(
-                key: const Key('bema_calendar_ics'),
-                leading: const Icon(Icons.download_rounded),
-                title: const Text('Download calendar file (.ics)'),
-                subtitle: const Text('Import into Apple Calendar, Outlook, and others'),
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  final ics = buildBemaGatheringIcs(study: study, appLink: appLink, now: now);
-                  final filename = 'bema-week-${study.episodeNumber}.ics';
-                  final saved = await downloadBemaCalendarIcs(filename: filename, icsContents: ics);
-                  if (!context.mounted) return;
-                  if (!saved) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Calendar file download works in the BEMA web app. '
-                          'Try Google Calendar, or open this page in a browser.',
+                ListTile(
+                  key: const Key('bema_calendar_google'),
+                  leading: const Icon(Icons.event_rounded),
+                  title: const Text('Google Calendar'),
+                  subtitle: const Text('Opens a new event in your browser'),
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    try {
+                      final opened = await launchUrl(
+                        googleUri,
+                        mode: LaunchMode.externalApplication,
+                      );
+                      if (!context.mounted) return;
+                      if (!opened) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Could not open Google Calendar. Try again or download the .ics file.',
+                            ),
+                          ),
+                        );
+                      }
+                    } catch (_) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Could not open Google Calendar. Try again or download the .ics file.',
+                          ),
                         ),
-                      ),
+                      );
+                    }
+                  },
+                ),
+                ListTile(
+                  key: const Key('bema_calendar_ics'),
+                  leading: const Icon(Icons.download_rounded),
+                  title: const Text('Download calendar file (.ics)'),
+                  subtitle: const Text('Import into Apple Calendar, Outlook, and others'),
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    final ics = buildBemaGatheringIcs(study: study, appLink: appLink, now: now);
+                    final filename = 'bema-week-${study.episodeNumber}.ics';
+                    final saved = await downloadBemaCalendarIcs(
+                      filename: filename,
+                      icsContents: ics,
                     );
-                  }
-                },
-              ),
-              const SizedBox(height: 8),
-            ],
+                    if (!context.mounted) return;
+                    if (!saved) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Calendar file download works in the BEMA web app. '
+                            'Try Google Calendar, or open this page in a browser.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         );
       },
