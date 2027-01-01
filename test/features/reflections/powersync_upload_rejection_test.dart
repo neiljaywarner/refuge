@@ -85,8 +85,10 @@ void main() {
     expect(events.single.content, 'Please keep these words.');
     expect(
       await database.getOptional('SELECT id FROM belong_posts WHERE id = ?', ['post-rejected']),
-      isNull,
+      isNotNull,
     );
+    final queued = await database.getNextCrudTransaction();
+    expect(queued?.crud.any((entry) => entry.op.toJson() == 'DELETE') ?? false, isFalse);
 
     await connector.uploadData(database);
     expect(bodies.any((body) => body.contains('vote-after')), isTrue);

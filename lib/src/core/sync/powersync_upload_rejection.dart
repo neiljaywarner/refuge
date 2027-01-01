@@ -57,6 +57,10 @@ final powerSyncUploadRejectionBus = PowerSyncUploadRejectionBus();
 ///
 /// Content comes from the refused CRUD payload first, so a row removed by
 /// reconciliation cannot blank the restored draft.
+
+/// A refused PUT is not deleted here. Both repositories write with INSERT OR
+/// REPLACE, so that PUT can be a replacement of a row the server already
+/// accepted, and a local DELETE would upload and remove that server row.
 Future<void> handlePowerSyncUploadRejected(
   PowerSyncDatabase database,
   GatewayUploadFailure failure, {
@@ -85,11 +89,6 @@ Future<void> handlePowerSyncUploadRejected(
           spaceKey: entry.spaceKey ?? row?['space_key'] as String?,
         ),
       );
-      // A refused insert never reached the server. A refused update must keep
-      // the row that was already synced.
-      if (op == 'PUT') {
-        await _deleteRow(database, 'DELETE FROM belong_posts WHERE id = ?', entry.id);
-      }
     } else if (entry.table == 'belong_comments') {
       final row = await _readRow(
         database,
@@ -106,9 +105,6 @@ Future<void> handlePowerSyncUploadRejected(
           authorId: entry.authorId ?? row?['author_id'] as String?,
         ),
       );
-      if (op == 'PUT') {
-        await _deleteRow(database, 'DELETE FROM belong_comments WHERE id = ?', entry.id);
-      }
     }
   }
 }
@@ -122,17 +118,6 @@ Future<Map<String, Object?>?> _readRow(PowerSyncDatabase database, String sql, S
     }
   }
   return null;
-}
-
-Future<void> _deleteRow(PowerSyncDatabase database, String sql, String id) async {
-  for (var attempt = 0; attempt < 2; attempt++) {
-    try {
-      await database.execute(sql, [id]);
-      return;
-    } on Object {
-      if (attempt == 1) return;
-    }
-  }
 }
 
 String _contentFromData(Object? raw) {
