@@ -6,6 +6,7 @@ formatter:
 analyzer:
   exclude:
     - build/**
+    - example/**
   language:
     strict-casts: true
 
