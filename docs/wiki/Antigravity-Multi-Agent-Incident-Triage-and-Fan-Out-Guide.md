@@ -60,7 +60,7 @@ invoke_subagent(
 invoke_subagent(
   TypeName: 'research',
   Role: 'Git Regression Auditor',
-  Prompt: 'Audit git commits merged to main in the last 48 hours for changes touching AuthRepository or BelongAuthSheet.'
+  Prompt: 'Audit git commits merged to main in the last 48 hours for changes touching AuthRepository or RefugeAuthSheet.'
 );
 
 invoke_subagent(

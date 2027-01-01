@@ -4,14 +4,14 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/core/config/preview_mode_provider.dart';
 import 'package:refuge4serverpod/src/features/auth/data/auth_repository.dart';
-import 'package:refuge4serverpod/src/features/auth/presentation/belong_auth_sheet.dart';
+import 'package:refuge4serverpod/src/features/auth/presentation/refuge_auth_sheet.dart';
 import 'package:refuge4serverpod/src/features/branding/domain/community_brand_config.dart';
 import 'package:refuge4serverpod/src/features/branding/presentation/brand_config_provider.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 
 void main() {
-  group('BelongAuthSheet Widget & BDD Tests (#119, #163)', () {
+  group('RefugeAuthSheet Widget & BDD Tests (#119, #163)', () {
     Widget buildTestWidget({CommunityBrandConfig? brandConfig, bool? previewModeEnabled}) =>
         ProviderScope(
           overrides: [
@@ -19,7 +19,7 @@ void main() {
             if (previewModeEnabled != null)
               previewModeUserOverrideProvider.overrideWith((ref) => previewModeEnabled),
           ],
-          child: const MaterialApp(home: Scaffold(body: BelongAuthSheet())),
+          child: const MaterialApp(home: Scaffold(body: RefugeAuthSheet())),
         );
 
     patrolWidgetTest('renders all three tabs (Sign In, Register, Magic Link)', ($) async {
@@ -99,7 +99,7 @@ void main() {
       await $.pumpWidgetAndSettle(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(home: Scaffold(body: BelongAuthSheet())),
+          child: const MaterialApp(home: Scaffold(body: RefugeAuthSheet())),
         ),
       );
 

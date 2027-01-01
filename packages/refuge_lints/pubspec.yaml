@@ -1,4 +1,4 @@
-name: belong_lints
+name: refuge_lints
 description: Analyzer plugin for Belong diagnostics and CodeRabbit bug patterns.
 publish_to: none
 version: 0.1.0

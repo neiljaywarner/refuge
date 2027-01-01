@@ -26,7 +26,7 @@ class AvatarPickerSheet extends ConsumerStatefulWidget {
 }
 
 // Legacy State kept until a HookConsumerWidget retrofit. Simple loading fields.
-// ignore: belong_lints/prefer_hook_widget
+// ignore: refuge_lints/prefer_hook_widget
 class _AvatarPickerSheetState extends ConsumerState<AvatarPickerSheet> {
   bool _isLoading = false;
   String? _permissionDeniedMessage;

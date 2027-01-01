@@ -14,8 +14,8 @@ import '../../profile/presentation/member_profile_sheet.dart';
 /// 2. Account Registration / Sign-Up
 /// 3. Forgot Password / Password Reset Email flow
 /// 4. Firebase User Profile, Password Change & Account Deletion
-class BelongFirebaseSignInScreen extends StatelessWidget {
-  const BelongFirebaseSignInScreen({super.key});
+class RefugeFirebaseSignInScreen extends StatelessWidget {
+  const RefugeFirebaseSignInScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -79,8 +79,8 @@ class BelongFirebaseSignInScreen extends StatelessWidget {
 }
 
 /// Official Firebase User Profile & Account Management screen.
-class BelongFirebaseProfileScreen extends StatelessWidget {
-  const BelongFirebaseProfileScreen({super.key});
+class RefugeFirebaseProfileScreen extends StatelessWidget {
+  const RefugeFirebaseProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context) => ProfileScreen(
