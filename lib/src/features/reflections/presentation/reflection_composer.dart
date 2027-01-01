@@ -10,6 +10,7 @@ import '../../branding/presentation/brand_config_provider.dart';
 import '../domain/post.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
 import '../../memes/domain/calm_meme.dart';
+import '../../auth/presentation/demo_read_only_notice.dart';
 import '../../memes/presentation/meme_gallery_modal.dart';
 
 /// Collapsed composer placeholder.
@@ -18,7 +19,7 @@ import '../../memes/presentation/meme_gallery_modal.dart';
 /// does not name a Belong space.
 String collapsedComposerHint({required bool bema, required String spaceSlug}) {
   if (bema) return 'Share an unhurried thought in this group...';
-  return 'Share an unhurried thought in the ${getBelongSpaceInfo(spaceSlug).title} space...';
+  return 'Share an unhurried thought in the ${getRefugeSpaceInfo(spaceSlug).title} space...';
 }
 
 bool _composerIsBema(BuildContext context) {
@@ -178,7 +179,9 @@ class ReflectionComposer extends HookWidget {
         altTextController.clear();
         attachedMeme.value = null;
 
-        if (status == PostPublishStatus.pending) {
+        if (demoReadOnlyNoticeVisible()) {
+          showDemoReadOnlyNotice(context);
+        } else if (status == PostPublishStatus.pending) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               key: Key('reflection_publish_pending_snackbar'),

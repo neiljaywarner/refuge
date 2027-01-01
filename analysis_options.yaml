@@ -27,8 +27,8 @@ analyzer:
     - linux/**
 
 plugins:
-  belong_lints:
-    path: packages/belong_lints
+  refuge_lints:
+    path: packages/refuge_lints
   pyramid_lint:
     version: ^3.0.0
     diagnostics:
@@ -47,7 +47,7 @@ linter:
   # producing the lint.
   rules:
     # avoid_print is already on via flutter_lints. lib/ also uses the
-    # belong_lints no_print_use_app_logger plugin rule.
+    # refuge_lints no_print_use_app_logger plugin rule.
     prefer_single_quotes: true
     prefer_expression_function_bodies: true
     # CodeRabbit patterns. discarded_futures stays off: a full-repo pass found

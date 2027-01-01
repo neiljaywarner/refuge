@@ -13,9 +13,9 @@ const _allowed = <String, int>{
   // Opens an external URL.
   'lib/src/features/auth/presentation/auth_help_and_about_sheet.dart': 1,
   // Opens a popup menu.
-  'lib/src/features/auth/presentation/belong_auth_sheet.dart': 1,
+  'lib/src/features/auth/presentation/refuge_auth_sheet.dart': 1,
   // Close (confirm-discard dialog) and Draw (opens the drawing dialog).
-  'lib/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart': 2,
+  'lib/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart': 2,
   // Debug-only preview notification.
   'lib/src/features/notifications/presentation/calm_notification_preferences_sheet.dart': 1,
   // Hidden debug dialog.
@@ -26,6 +26,8 @@ const _allowed = <String, int>{
   'lib/src/features/profile/presentation/member_profile_sheet.dart': 1,
   // Save for Later: already inside AsyncActionButton.
   'lib/src/features/reflections/presentation/reflection_card.dart': 1,
+  // Add to calendar sheet: Google URL launch and web .ics download (no spinner).
+  'lib/src/features/bema_weekly/bema_this_week_card.dart': 2,
 };
 
 void main() {

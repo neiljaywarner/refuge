@@ -24,7 +24,7 @@ GiphyClient giphyClientFor({required bool isWeb, required TargetPlatform platfor
   };
 }
 
-/// Official SDK tabs, in picker order. `belongGiphySettings` maps these names
+/// Official SDK tabs, in picker order. `refugeGiphySettings` maps these names
 /// onto `GiphyContentType`. Belong sets them explicitly so the phone picker
 /// does not drift if the package default changes.
 const List<String> kNativeGiphyFeatures = ['recents', 'gif', 'sticker', 'clips', 'text', 'emoji'];

@@ -13,7 +13,7 @@ import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_vo
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 void main() {
   group('BackendMode feature flag', () {
@@ -30,7 +30,7 @@ void main() {
 
     test('compile-time define resolves through the same helper as runtime config', () {
       expect(
-        configuredFeatureVotesBackendMode,
+        configuredFeatureVotesBackendMode(isProduction: false),
         resolveFeatureVotesBackendMode(define: kFeatureVotesBackendDefine, isProduction: false),
       );
     });
@@ -336,7 +336,7 @@ void main() {
             featureVotesRepositoryProvider.overrideWithValue(votesRepo),
             featureVotesMemberIdProvider.overrideWithValue(() => 'tester'),
           ],
-          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
+          child: const MaterialApp(home: Scaffold(body: RefugeFeedbackAndVotingSheet())),
         ),
       );
       await tester.pumpAndSettle();

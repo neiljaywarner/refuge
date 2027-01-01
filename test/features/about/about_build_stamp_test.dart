@@ -4,10 +4,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/core/build/build_identity.dart';
-import 'package:refuge4serverpod/src/features/about/presentation/about_build_stamp.dart';
 import 'package:refuge4serverpod/src/features/about/presentation/about_refuge_dialog.dart';
+import 'package:refuge4serverpod/src/features/branding/domain/community_brand_config.dart';
+import 'package:refuge4serverpod/src/features/branding/presentation/brand_config_provider.dart';
 
 const _sha = '0123456789abcdef0123456789abcdef01234567';
 
@@ -182,6 +184,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(feedbackOpened, isTrue);
+  });
+
+  testWidgets('About title uses the configured brand full name', (tester) async {
+    final partnerBrand = const CommunityBrandConfig.belong().copyWith(
+      tenantId: 'example_community',
+      shortName: 'Example',
+      fullName: 'Example Community Fellowship',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [communityBrandConfigProvider.overrideWithValue(partnerBrand)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showAboutRefugeDialog(
+                  context,
+                  primaryColor: Colors.teal,
+                  isContrast: false,
+                  loadVersion: () async => AppVersionLabel.unknown,
+                ),
+                child: const Text('Open About'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open About'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Example Community Fellowship'), findsOneWidget);
+    expect(find.text('Belong on the Spectrum'), findsNothing);
   });
 }
 

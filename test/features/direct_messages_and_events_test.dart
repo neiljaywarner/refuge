@@ -6,7 +6,7 @@ import 'package:refuge4serverpod/main.dart';
 import 'package:refuge4serverpod/src/features/events/domain/sensory_event.dart';
 import 'package:refuge4serverpod/src/features/events/presentation/actually_autistic_events_view.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/calm_notifications_view.dart';
 
 void main() {
@@ -53,7 +53,7 @@ void main() {
     ($) async {
       await $.pumpWidgetAndSettle(
         const ProviderScope(
-          child: MaterialApp(home: Scaffold(body: BelongMessagesView())),
+          child: MaterialApp(home: Scaffold(body: RefugeMessagesView())),
         ),
       );
 
@@ -99,15 +99,48 @@ void main() {
   );
 
   patrolWidgetTest(
-    'BDD (patrol_finders): Actually Autistic Events shows sample cards and local RSVP',
+    'BDD (patrol_finders): Actually Autistic Events shows Coming Soon placeholder (#689, #1269)',
     ($) async {
-      await $.pumpWidgetAndSettle(const MaterialApp(home: ActuallyAutisticEventsView()));
+      await $.pumpWidgetAndSettle(RefugeApp(repository: LocalPostRepository()));
+      await $(const Key('subnav_spaces_tab')).tap();
+      await $.pumpAndSettle();
 
-      expect($('Actually Autistic Events'), findsWidgets);
+      final item = find.byKey(const Key('space_tile_actually_autistic_events'));
+      await $.tester.scrollUntilVisible(
+        item,
+        300,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('belong_spaces_directory_list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await $.pumpAndSettle();
+      await $.tester.ensureVisible(item);
+      await $.tester.tap(item);
+      await $.pumpAndSettle();
+
+      expect(find.byType(ComingSoonView), findsOneWidget);
+      final placeholder = $.tester.widget<ComingSoonView>(find.byType(ComingSoonView));
+      expect(placeholder.title, 'Actually Autistic Events');
+      expect(placeholder.emoji, '🗓️');
+      expect(placeholder.description, 'Upcoming sensory-friendly meetups & gatherings');
+      expect(placeholder.trackedIssueNumber, 28);
       expect($('Coming Soon'), findsOneWidget);
-      expect($('Upcoming sensory-friendly meetups & gatherings'), findsOneWidget);
-      expect($('Actually Autistic Weekly Online Fellowship'), findsOneWidget);
-      expect($(const Key('rsvp-button-event-weekly-online')), findsOneWidget);
+      expect($('Tracked on GitHub Roadmap • Issue #28'), findsOneWidget);
+      expect($('Actually Autistic Weekly Online Fellowship'), findsNothing);
+      expect($('Sensory-Friendly Board Game Night'), findsNothing);
+      expect($('RSVP'), findsNothing);
+      expect($(const Key('rsvp-button-event-weekly-online')), findsNothing);
+      expect(find.byType(ActuallyAutisticEventsView), findsNothing);
+
+      final card = find.descendant(of: find.byType(ComingSoonView), matching: find.byType(Card));
+      expect(card, findsOneWidget);
+      expect($.tester.widget<Card>(card).elevation, 0);
+
+      await $(const Key('coming_soon_back_to_spaces')).tap();
+      await $.pumpAndSettle();
+      expect(find.byType(ComingSoonView), findsNothing);
+      expect($(const Key('belong_spaces_directory_list')), findsOneWidget);
     },
   );
 

@@ -1,0 +1,23 @@
+pre-push:
+  commands:
+    dart-format:
+      priority: 1
+      run: sh tool/pre_push.sh format
+    dart-analyze:
+      priority: 2
+      run: sh tool/pre_push.sh analyze
+    related-tests:
+      priority: 3
+      run: sh tool/pre_push.sh tests
+    changed-file-count:
+      priority: 5
+      run: sh tool/pre_push.sh file-count
+    dcm-analyze:
+      priority: 6
+      run: sh tool/pre_push.sh dcm
+  scripts:
+    # Scripts also run when the outgoing commits have no net file changes.
+    gitleaks.sh:
+      runner: sh
+      use_stdin: true
+      priority: 4

@@ -57,7 +57,10 @@ SavedPostsRepository _powerSyncRepository(PowerSyncDatabase? database) {
 BackendMode _selectedBackendMode({required bool isProduction}) => isProduction
     ? .firestore
     : _boundBackendMode ??
-          resolveSavedPostsBackendMode(define: kSavedPostsBackendDefine, isProduction: false);
+          resolveSavedPostsBackendMode(
+            define: kSavedPostsBackendDefine,
+            isProduction: isProduction,
+          );
 
 /// Saved-posts backend flag. Defaults to [BackendMode.firestore].
 ///

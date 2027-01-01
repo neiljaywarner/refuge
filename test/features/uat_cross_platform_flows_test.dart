@@ -51,7 +51,7 @@ void main() {
     patrolWidgetTest('Flow 3: Firebase Auth & Passwordless Magic Link Sheet', ($) async {
       await $.tester.binding.setSurfaceSize(const Size(800, 1200));
       addTearDown(() => $.tester.binding.setSurfaceSize(null));
-      await $.pumpWidgetAndSettle(createTestApp(home: const Scaffold(body: BelongAuthSheet())));
+      await $.pumpWidgetAndSettle(createTestApp(home: const Scaffold(body: RefugeAuthSheet())));
 
       // Verify Auth Header
       expect($('Belong on the Spectrum Account'), findsOneWidget);
