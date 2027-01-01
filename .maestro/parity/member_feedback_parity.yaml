@@ -2,6 +2,10 @@ appId: com.belongonthespectrum.refuge.dev
 # Black-box Member Feedback & Drawing Canvas parity (Belong 1.0 -> 1.1 RackNerd + PowerSync).
 # Read-only: opens feedback sheet + drawing canvas without submitting to shared queues.
 # Parameterized: pass -e TARGET_URL=<url> and -e PARITY_MODE=<v1_firebase|v1_1_powersync>.
+# TARGET_URL and PARITY_MODE are recorded by tool/run_parity_suite.dart in the report.
+# They do not switch the app: this flow drives the installed app named by appId above.
+# Prerequisite: install the build for the target deployment (Belong 1.0 or 1.1) under that
+# appId before running the suite, or the results describe whichever build is installed.
 name: "Member Feedback parity (feedback sheet & screenshot drawing canvas)"
 tags:
   - parity
