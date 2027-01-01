@@ -10,7 +10,6 @@ import '../../../core/sync/powersync_upload_rejection.dart';
 import '../../auth/domain/preprod_demo_account.dart';
 import '../domain/comment.dart';
 import 'local_comment_repository.dart';
-import 'powersync_local_reactions.dart';
 import 'powersync_queue_owner.dart';
 
 /// PowerSync adapter for Belong comments and replies.
@@ -143,12 +142,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
       return _merge(remote, const []);
     }
     _dropMissingSynced(local, postId: postId);
-    final restored = await _withStoredReactions(local);
-    if (generation != _sessionGeneration || !_signedIn) {
-      final remote = await super.getComments(postId: postId);
-      return _merge(remote, const []);
-    }
-    absorbSyncedComments(restored);
+    absorbSyncedComments(local);
     final remote = await super.getComments(postId: postId);
     if (generation != _sessionGeneration || !_signedIn) return _merge(remote, const []);
     return _merge(remote, local);
@@ -222,13 +216,12 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
               final generation = _sessionGeneration;
               local = [for (final row in rows) ?_commentFromData(row['data'])];
               _dropMissingSynced(local, postId: postId);
-              final restored = await _withStoredReactions(local);
               if (generation != _sessionGeneration || !_signedIn) {
                 local = [];
                 emit();
                 return;
               }
-              absorbSyncedComments(restored);
+              absorbSyncedComments(local);
               emit();
             }),
       );
@@ -294,67 +287,6 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     } on Object {
       return null;
     }
-  }
-
-  @override
-  Future<void> toggleReaction({
-    required String commentId,
-    required String reactionType,
-    required String userId,
-    required String displayName,
-    String? avatarUrl,
-  }) async {
-    await super.toggleReaction(
-      commentId: commentId,
-      reactionType: reactionType,
-      userId: userId,
-      displayName: displayName,
-      avatarUrl: avatarUrl,
-    );
-    final comment = cachedComment(commentId);
-    final uid = _viewerUid;
-    if (comment == null || uid.isEmpty) return;
-    await saveLocalReactions(
-      database: database,
-      table: localCommentReactionsTable,
-      userId: uid,
-      targetId: commentId,
-      reactions: comment.reactions,
-      reactionMembers: comment.reactionMembers,
-    );
-  }
-
-  Future<List<Comment>> _withStoredReactions(List<Comment> comments) async {
-    final uid = _viewerUid;
-    if (uid.isEmpty) return comments;
-    final restored = <Comment>[];
-    for (final comment in comments) {
-      final existing = cachedComment(comment.id);
-      if (existing != null && existing.reactions.isNotEmpty) {
-        restored.add(
-          comment.copyWith(
-            reactions: existing.reactions,
-            reactionMembers: existing.reactionMembers,
-          ),
-        );
-        continue;
-      }
-      final stored = await readLocalReactions(
-        database: database,
-        table: localCommentReactionsTable,
-        userId: uid,
-        targetId: comment.id,
-      );
-      restored.add(
-        stored == null
-            ? comment
-            : comment.copyWith(
-                reactions: stored.reactions,
-                reactionMembers: stored.reactionMembers,
-              ),
-      );
-    }
-    return restored;
   }
 
   @override

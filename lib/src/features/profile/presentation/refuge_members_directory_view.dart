@@ -153,10 +153,9 @@ class _RefugeMembersDirectoryViewState extends ConsumerState<RefugeMembersDirect
     final theme = Theme.of(context);
     final brand = ref.watch(communityBrandConfigProvider);
     final currentProfile = ref.watch(memberProfileProvider);
-    final bans = ref.watch(bannedUsersStreamProvider).valueOrNull ?? const <SoftDeletedUser>[];
+    final bans = ref.watch(bannedUsersStreamProvider).value ?? const <SoftDeletedUser>[];
     final flavor = ref.watch(appFlavorProvider);
-    final liveDirectory =
-        ref.watch(directoryMembersProvider).valueOrNull ?? const <DirectoryMember>[];
+    final liveDirectory = ref.watch(directoryMembersProvider).value ?? const <DirectoryMember>[];
 
     final realMembers = liveDirectory
         .map(

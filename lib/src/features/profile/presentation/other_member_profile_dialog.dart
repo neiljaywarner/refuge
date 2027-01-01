@@ -73,7 +73,7 @@ class OtherMemberProfileDialog extends HookConsumerWidget {
         );
 
     final isBanned = ref.watch(isMemberBannedProvider(effectiveMember.name));
-    final banRows = ref.watch(bannedUsersStreamProvider).valueOrNull ?? const <SoftDeletedUser>[];
+    final banRows = ref.watch(bannedUsersStreamProvider).value ?? const <SoftDeletedUser>[];
     final erasePending = banRows.any(
       (row) =>
           row.erasePending &&
