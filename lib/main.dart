@@ -110,13 +110,8 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
 
   final analytics = CommunityAnalyticsService(flavor: flavor);
   await FcmMessagingService.ensureInitialized(analytics: analytics);
-  final errorReporter = ErrorReporterService(
-    flavor: flavor,
-    analyticsService: analytics,
-  );
-  GroupCallTelemetry.bind(
-    GroupCallTelemetry(analytics: analytics, errors: errorReporter),
-  );
+  final errorReporter = ErrorReporterService(flavor: flavor, analyticsService: analytics);
+  GroupCallTelemetry.bind(GroupCallTelemetry(analytics: analytics, errors: errorReporter));
 
   // 2. Global Flutter framework error hook
   FlutterError.onError = (FlutterErrorDetails details) {
@@ -205,8 +200,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     );
   }
 
-  if (featureVotesSync != null)
-    bindDirectMessagesDatabase(featureVotesSync.database);
+  if (featureVotesSync != null) bindDirectMessagesDatabase(featureVotesSync.database);
 
   startClientSessionAudit();
   runApp(
@@ -218,9 +212,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
         communityAnalyticsServiceProvider.overrideWithValue(analytics),
         errorReporterServiceProvider.overrideWithValue(errorReporter),
         if (featureVotesSync != null && featureVotesBackendMode == .powersync)
-          featureVotesSyncDatabaseProvider.overrideWithValue(
-            featureVotesSync.database,
-          ),
+          featureVotesSyncDatabaseProvider.overrideWithValue(featureVotesSync.database),
       ],
     ),
   );
