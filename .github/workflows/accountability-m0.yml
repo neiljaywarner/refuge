@@ -33,9 +33,10 @@ jobs:
         working-directory: packages/refuge_accountability_core
         run: |
           dart pub get
-          dart format --output=none --set-exit-if-changed -l 100 lib test
+          dart format --output=none --set-exit-if-changed -l 100 lib test example
           dart analyze --fatal-infos
           dart test
+          dart run example/main.dart
 
       - name: Storage package (PowerSync local-only)
         working-directory: packages/refuge_accountability_storage
@@ -44,6 +45,13 @@ jobs:
           dart format --output=none --set-exit-if-changed -l 100 lib test
           flutter analyze --fatal-infos
           flutter test
+      - name: Storage example and integration tests
+        working-directory: packages/refuge_accountability_storage/example
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed -l 100 lib integration_test
+          flutter analyze --fatal-infos
+          flutter test integration_test -d flutter-tester
 
       - name: UI package
         working-directory: packages/refuge_accountability_ui
@@ -52,6 +60,14 @@ jobs:
           dart format --output=none --set-exit-if-changed -l 100 lib test
           flutter analyze --fatal-infos
           flutter test
+      - name: UI example, sociable, and integration tests
+        working-directory: packages/refuge_accountability_ui/example
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed -l 100 lib test integration_test
+          flutter analyze --fatal-infos
+          flutter test test
+          flutter test integration_test -d flutter-tester
 
       - name: Example app tests and web PWA build
         working-directory: apps/refuge_accountability_example
@@ -60,4 +76,5 @@ jobs:
           dart format --output=none --set-exit-if-changed -l 100 lib test
           flutter analyze --fatal-infos
           flutter test
+          flutter test integration_test -d flutter-tester
           flutter build web

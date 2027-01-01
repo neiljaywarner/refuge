@@ -1,6 +1,6 @@
 # Refuge Accountability Example (M0)
 
-Standalone local-only New Year goals app (web PWA + Android/iOS) backed by PowerSync local-only tables. No sign-in, no Firebase, and no Serverpod backend required.
+Standalone local-only New Year goals app (web PWA + Android/iOS) backed by PowerSync local-only tables. No sign-in, no Firebase, and no backend required.
 
 ## Commands
 
