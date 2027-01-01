@@ -251,6 +251,7 @@ test/features/spaces/prayer_sanctuary_reentry_test.dart
 test/features/spaces/space_room_title_test.dart
 test/features/spaces/space_switcher_postable_spaces_test.dart
 test/features/storage/storage_repository_test.dart
+test/features/storage/gateway_storage_repository_test.dart
 test/features/uat_cross_platform_flows_test.dart
 test/features/whitelabel_brand_config_test.dart
 test/helpers/text_scale_test.dart
@@ -277,5 +278,6 @@ test/tool/prune_client_session_audits_deadline_test.dart
 test/tool/prune_client_session_audits_test.dart
 test/tool/scrub_and_seed_reflections_test.dart
 test/tool/session_audit_wiki_test.dart
+test/tool/verify_preprod_health_test.dart
 test/tool/web_pwa_smoke_guard_test.dart
 test/widget_test.dart
