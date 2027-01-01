@@ -12,12 +12,16 @@ class RefugeAccountabilityApp extends StatelessWidget {
     required this.repository,
     this.calibrationEngine,
     this.onShareSummary,
+    this.shareBaseUri,
+    this.initialSharedCardInput,
     super.key,
   });
 
   final AccountabilityRepository repository;
   final CalibrationEngine? calibrationEngine;
   final ShareSummaryHandler? onShareSummary;
+  final Uri? shareBaseUri;
+  final String? initialSharedCardInput;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -28,6 +32,8 @@ class RefugeAccountabilityApp extends StatelessWidget {
       repository: repository,
       calibrationEngine: calibrationEngine,
       onShareSummary: onShareSummary ?? _defaultShareHandler,
+      shareBaseUri: shareBaseUri,
+      initialSharedCardInput: initialSharedCardInput,
     ),
   );
 
