@@ -66,12 +66,11 @@ class FeatureVotesPowerSyncHandle {
   String? _lastAuthUid;
   VoidCallback? _demoListener;
 
-  void _listen(Stream<String?> authUids) =>
-      _authSubscription = authUids.listen((uid) {
-        _lastAuthUid = uid;
-        if (preProdDemoSessionStore.isActive) return;
-        _pending = _pending.then((_) => _switchTo(uid));
-      });
+  void _listen(Stream<String?> authUids) => _authSubscription = authUids.listen((uid) {
+    _lastAuthUid = uid;
+    if (preProdDemoSessionStore.isActive) return;
+    _pending = _pending.then((_) => _switchTo(uid));
+  });
 
   /// Uploads this tab's queued writes when this tab owns the shared queue.
   ///
@@ -88,11 +87,7 @@ class FeatureVotesPowerSyncHandle {
         await connector.uploadOwnedQueue(database);
       } on Exception catch (error, stack) {
         // The sync worker or the next tick retries; conclusive rejections are already surfaced.
-        AppLogger.warning(
-          '⚠️ [PowerSync] Owned queue drain failed: $error',
-          error,
-          stack,
-        );
+        AppLogger.warning('⚠️ [PowerSync] Owned queue drain failed: $error', error, stack);
       }
     }();
     try {
@@ -130,9 +125,7 @@ class FeatureVotesPowerSyncHandle {
         getIdToken: () => _getIdToken(uid),
         demoToken: uid == kPreProdDemoUserId ? _demoToken : null,
         renewDemoToken: uid == kPreProdDemoUserId ? _renewDemoSession : null,
-        onDemoSessionExpired: uid == kPreProdDemoUserId
-            ? preProdDemoSessionStore.clear
-            : null,
+        onDemoSessionExpired: uid == kPreProdDemoUserId ? preProdDemoSessionStore.clear : null,
         httpClient: _httpClient,
         onUploadRejected: (failure) {
           _recordUploadFailure(failure);
@@ -159,11 +152,7 @@ class FeatureVotesPowerSyncHandle {
         );
       }
     } catch (error, stack) {
-      AppLogger.warning(
-        '⚠️ [PowerSync] Auth change not applied: $error',
-        error,
-        stack,
-      );
+      AppLogger.warning('⚠️ [PowerSync] Auth change not applied: $error', error, stack);
     }
   }
 
@@ -181,8 +170,7 @@ class FeatureVotesPowerSyncHandle {
     try {
       final session = await client.fetchSession();
       // The demo session ended or restarted while the request was in flight.
-      if (!preProdDemoSessionStore.isActive ||
-          preProdDemoSessionStore.generation != generation) {
+      if (!preProdDemoSessionStore.isActive || preProdDemoSessionStore.generation != generation) {
         return null;
       }
       preProdDemoSessionStore.replace(session);
@@ -201,16 +189,11 @@ class FeatureVotesPowerSyncHandle {
   /// clear is the statement [PowerSyncDatabase.disconnectAndClear] runs, except that
   /// 0 keeps device-only tables. Bookmarks live there, stored per member.
   Future<void> _claimQueue(String uid) => database.writeTransaction((tx) async {
-    final owner = (await tx.getOptional(
-      'SELECT uid FROM ${syncOwnerTable.name}',
-    ))?['uid'];
+    final owner = (await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}'))?['uid'];
     if (owner == uid) return;
     if (owner != null) await tx.execute('SELECT powersync_clear(0)');
     await tx.execute('DELETE FROM ${syncOwnerTable.name}');
-    await tx.execute(
-      'INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)',
-      ['owner', uid],
-    );
+    await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', ['owner', uid]);
   });
 
   /// Connects as [kPreProdDemoUserId] while a demo session is active, and
@@ -254,9 +237,7 @@ class FeatureVotesPowerSyncHandle {
         timer.cancel();
       }
     }
-    await Future.wait([
-      for (final connector in _connectors) connector.cancelUploads(),
-    ]);
+    await Future.wait([for (final connector in _connectors) connector.cancelUploads()]);
     await _activeDrain;
     await database.disconnect();
     await database.close();
@@ -283,9 +264,7 @@ class FeatureVotesPowerSyncHandle {
 /// origins. A page host alone is not a sync stack.
 RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
   required AppFlavor flavor,
-  String gatewayBaseUrlDefine = const String.fromEnvironment(
-    'GATEWAY_BASE_URL',
-  ),
+  String gatewayBaseUrlDefine = const String.fromEnvironment('GATEWAY_BASE_URL'),
   String powerSyncUrlDefine = const String.fromEnvironment('POWERSYNC_URL'),
   Uri? webOrigin,
 }) {
@@ -294,12 +273,8 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
   final gateway = gatewayBaseUrlDefine.trim();
   final powerSync = powerSyncUrlDefine.trim();
   if (gateway.isEmpty || powerSync.isEmpty) return null;
-  if (!isSecureSyncOrigin(gateway) || !isSecureSyncOrigin(powerSync))
-    return null;
-  return RefugeSyncEndpointConfig(
-    gatewayBaseUrl: gateway,
-    powerSyncUrl: powerSync,
-  );
+  if (!isSecureSyncOrigin(gateway) || !isSecureSyncOrigin(powerSync)) return null;
+  return RefugeSyncEndpointConfig(gatewayBaseUrl: gateway, powerSyncUrl: powerSync);
 }
 
 /// Whether startup should select PowerSync.
@@ -333,27 +308,22 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   Duration initializeTimeout = const Duration(seconds: 10),
   Duration shutdownDrainTimeout = const Duration(seconds: 5),
 }) async {
-  if (flavor.isProduction ||
-      (backendMode != .powersync && savedPostsBackendMode != .powersync)) {
+  if (flavor.isProduction || (backendMode != .powersync && savedPostsBackendMode != .powersync)) {
     return null;
   }
-  final endpoints =
-      endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
+  final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
   if (endpoints == null) return null;
 
   PowerSyncDatabase? opened;
   var gaveUp = false;
   Future<PowerSyncDatabase> open() async {
     final path = await (databasePath ?? _defaultDatabasePath());
-    if (gaveUp)
-      throw StateError('Database path arrived after the startup deadline');
+    if (gaveUp) throw StateError('Database path arrived after the startup deadline');
     final database = opened = (openDatabase ?? _defaultOpenDatabase)(
       schema: _bootstrapSchema,
       path: path,
     );
-    await (initializeDatabase != null
-        ? initializeDatabase(database)
-        : database.initialize());
+    await (initializeDatabase != null ? initializeDatabase(database) : database.initialize());
     return database;
   }
 
@@ -379,11 +349,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
     );
     return handle;
   } catch (error, stack) {
-    AppLogger.warning(
-      '⚠️ [PowerSync] Feature Votes bootstrap failed: $error',
-      error,
-      stack,
-    );
+    AppLogger.warning('⚠️ [PowerSync] Feature Votes bootstrap failed: $error', error, stack);
     gaveUp = true;
     // A stalled initialize can stall close too, so startup must not wait for it.
     unawaited(opened?.close().catchError((_) {}));
@@ -399,8 +365,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
 GatewayUploadFailure? latestFeatureVotesUploadFailure;
 
 /// Broadcasts [latestFeatureVotesUploadFailure] whenever it changes.
-final featureVotesUploadFailureChanges =
-    StreamController<GatewayUploadFailure?>.broadcast();
+final featureVotesUploadFailureChanges = StreamController<GatewayUploadFailure?>.broadcast();
 
 void _publishUploadFailure(GatewayUploadFailure? failure) {
   latestFeatureVotesUploadFailure = failure;
@@ -409,20 +374,14 @@ void _publishUploadFailure(GatewayUploadFailure? failure) {
 
 const _databaseName = 'belong_feature_votes.db';
 
-final _bootstrapSchema = Schema([
-  ...refugeSyncSchemaFor().tables,
-  syncOwnerTable,
-]);
+final _bootstrapSchema = Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]);
 
 /// Browsers store databases by name. Native apps need a writable directory.
-Future<String> _defaultDatabasePath() async => kIsWeb
-    ? _databaseName
-    : '${(await getApplicationSupportDirectory()).path}/$_databaseName';
+Future<String> _defaultDatabasePath() async =>
+    kIsWeb ? _databaseName : '${(await getApplicationSupportDirectory()).path}/$_databaseName';
 
-PowerSyncDatabase _defaultOpenDatabase({
-  required Schema schema,
-  required String path,
-}) => PowerSyncDatabase(schema: schema, path: path);
+PowerSyncDatabase _defaultOpenDatabase({required Schema schema, required String path}) =>
+    PowerSyncDatabase(schema: schema, path: path);
 
 Future<String?> _defaultGetIdToken(String uid) async {
   final user = FirebaseAuth.instance.currentUser;
