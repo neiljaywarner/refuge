@@ -66,6 +66,7 @@ test/features/auth/auth_gate_verify_email_feedback_test.dart
 test/features/auth/auth_help_and_about_sheet_test.dart
 test/features/auth/refuge_auth_sheet_widget_test.dart
 test/features/auth/bema_sign_in_reset_test.dart
+test/features/auth/demo_read_only_notice_test.dart
 test/features/auth/demo_mode_vs_real_data_test.dart
 test/features/auth/firebase_auth_repository_mocktail_test.dart
 test/features/auth/firebase_auth_repository_test.dart
