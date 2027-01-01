@@ -10,6 +10,7 @@ import 'feature_voting_repository.dart';
 import 'firestore_feature_votes_repository.dart';
 import 'member_feedback_bridge.dart';
 import 'powersync_feature_votes_repository.dart';
+import '../../reflections/data/posts_sync_providers.dart';
 
 /// Feature-votes backend flag. Defaults to [BackendMode.firestore].
 ///
@@ -19,6 +20,7 @@ final backendModeProvider = Provider<BackendMode>(
   (ref) => resolveFeatureVotesBackendMode(
     define: kFeatureVotesBackendDefine,
     isProduction: ref.watch(appFlavorProvider).isProduction,
+    powerSyncAvailable: refugePowerSyncBackendConfigured,
   ),
 );
 
@@ -74,7 +76,11 @@ final featureVotesRepositoryProvider = Provider<FeatureVotesRepository>((ref) {
         database: database,
         requireSyncOwner: true,
       ),
-      null => PowerSyncFeatureVotesRepository(),
+      // Without a startup failure, offline builds and tests keep the local adapter.
+      null =>
+        refugePowerSyncStartupFailed
+            ? FirestoreFeatureVotesRepository()
+            : PowerSyncFeatureVotesRepository(),
     },
   };
 });
