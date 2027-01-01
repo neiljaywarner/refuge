@@ -1,0 +1,18 @@
+include: package:flutter_lints/flutter.yaml
+
+formatter:
+  page_width: 100
+
+analyzer:
+  exclude:
+    - build/**
+    - example/**
+  language:
+    strict-casts: true
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    prefer_expression_function_bodies: true
+    avoid_catching_errors: true
+    unawaited_futures: true

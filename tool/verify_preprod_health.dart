@@ -30,8 +30,8 @@ Future<List<HealthCheckResult>> verifyPreprodHealth({
 }) async => [
   await _checkHealthz(baseUrl, client),
   await _checkUnauthorized(
-    name: 'GET /sync/stream (no auth)',
-    request: () => client.get(baseUrl.resolve('/sync/stream')).timeout(_requestTimeout),
+    name: 'POST /sync/stream (no auth)',
+    request: () => client.post(baseUrl.resolve('/sync/stream')).timeout(_requestTimeout),
   ),
   await _checkUnauthorized(
     name: 'POST /batch (no auth)',

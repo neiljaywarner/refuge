@@ -33,8 +33,10 @@ class FeatureVotesPowerSyncHandle {
     required this.endpoints,
     required this._getIdToken,
     this._httpClient,
-    String? Function()? demoToken,
-  }) : _demoToken = demoToken;
+    required this._sharedTabDrain,
+    required this._shutdownDrainTimeout,
+    this._demoToken,
+  });
 
   /// Opened local PowerSync SQLite database.
   final PowerSyncDatabase database;
@@ -44,10 +46,21 @@ class FeatureVotesPowerSyncHandle {
 
   final Future<String?> Function(String uid) _getIdToken;
   final http.Client? _httpClient;
+
+  /// Whether tabs can share one sync worker, so this tab may need to drain its own queue.
+  final bool _sharedTabDrain;
   StreamSubscription<String?>? _authSubscription;
   Future<void> _pending = Future.value();
   GatewayPowerSyncConnector? _connector;
   final String? Function()? _demoToken;
+  String? _activeUid;
+  Timer? _ownedQueueTimer;
+  var _drainingOwnedQueue = false;
+  Future<void>? _activeDrain;
+  var _disposed = false;
+  final Duration _shutdownDrainTimeout;
+  final _connectors = <GatewayPowerSyncConnector>{};
+  final _uploadFailures = StreamController<GatewayUploadFailure?>.broadcast();
 
   String? _lastAuthUid;
   VoidCallback? _demoListener;
@@ -58,14 +71,53 @@ class FeatureVotesPowerSyncHandle {
     _pending = _pending.then((_) => _switchTo(uid));
   });
 
+  /// Uploads this tab's queued writes when this tab owns the shared queue.
+  ///
+  /// On web the shared sync worker uploads through the tab that connected first.
+  /// When that tab is signed in as another member, its connector skips `/batch`,
+  /// so the owning tab drains its own queue here instead of waiting forever.
+  Future<void> _drainOwnedQueue() async {
+    final connector = _connector;
+    if (connector == null || _activeUid == null || _drainingOwnedQueue) return;
+    if (_disposed) return;
+    _drainingOwnedQueue = true;
+    final drain = _activeDrain = () async {
+      try {
+        await connector.uploadOwnedQueue(database);
+      } on Exception catch (error, stack) {
+        // The sync worker or the next tick retries; conclusive rejections are already surfaced.
+        AppLogger.warning('⚠️ [PowerSync] Owned queue drain failed: $error', error, stack);
+      }
+    }();
+    try {
+      await drain;
+    } finally {
+      _drainingOwnedQueue = false;
+    }
+  }
+
   /// Runs one auth change at a time so a slow disconnect cannot undo a later sign-in.
   Future<void> _switchTo(String? uid) async {
     try {
+      final memberChanged = uid != _activeUid;
+      _activeUid = uid;
       await database.disconnect();
       _connector?.close();
       _connector = null;
-      if (uid == null) return;
+      if (memberChanged) _recordUploadFailure(null);
+      if (uid == null) {
+        _ownedQueueTimer?.cancel();
+        _ownedQueueTimer = null;
+        return;
+      }
       await _claimQueue(uid);
+      // Forget replaced connectors that no longer touch the database.
+      for (final old in _connectors.toList()) {
+        if (!old.hasActiveUploads) {
+          unawaited(old.cancelUploads());
+          _connectors.remove(old);
+        }
+      }
       final connector = _connector = GatewayPowerSyncConnector(
         gatewayBaseUrl: endpoints.gatewayBaseUrl,
         powerSyncUrl: endpoints.powerSyncUrl,
@@ -74,8 +126,21 @@ class FeatureVotesPowerSyncHandle {
         renewDemoToken: uid == kPreProdDemoUserId ? _renewDemoSession : null,
         onDemoSessionExpired: uid == kPreProdDemoUserId ? preProdDemoSessionStore.clear : null,
         httpClient: _httpClient,
+        onUploadRejected: (failure) => _recordUploadFailure(failure),
+        onUploadConfirmed: () => _recordUploadFailure(null),
+        expectedOwnerUid: uid,
       );
+      _connectors.add(connector);
       await database.connect(connector: connector);
+      // Writes queued before this claim or member change must not wait for a new edit:
+      // the shared worker may upload through another member's connector, which skips them.
+      unawaited(_drainOwnedQueue());
+      if (_sharedTabDrain) {
+        _ownedQueueTimer ??= Timer.periodic(
+          const Duration(seconds: 1),
+          (_) => unawaited(_drainOwnedQueue()),
+        );
+      }
     } catch (error, stack) {
       AppLogger.warning('⚠️ [PowerSync] Auth change not applied: $error', error, stack);
     }
@@ -139,15 +204,46 @@ class FeatureVotesPowerSyncHandle {
 
   /// Cancels auth listeners and closes the local database and HTTP client.
   Future<void> dispose() async {
+    _disposed = true;
+    _ownedQueueTimer?.cancel();
     final demoListener = _demoListener;
     if (demoListener != null) {
       preProdDemoSessionStore.removeListener(demoListener);
     }
     await _authSubscription?.cancel();
     await _pending;
+    // A pending sign-in may have started the timer after the first cancellation.
+    _ownedQueueTimer?.cancel();
+    _ownedQueueTimer = null;
+    // Give an in-flight drain a short chance to finish. Then cancel all uploads
+    // and release their cross-tab locks before the database closes.
+    final activeDrain = _activeDrain;
+    if (activeDrain != null && _drainingOwnedQueue) {
+      final deadline = Completer<void>();
+      final timer = Timer(_shutdownDrainTimeout, () => deadline.complete());
+      try {
+        await Future.any<void>([activeDrain, deadline.future]);
+      } finally {
+        timer.cancel();
+      }
+    }
+    await Future.wait([for (final connector in _connectors) connector.cancelUploads()]);
+    await _activeDrain;
     await database.disconnect();
     await database.close();
     _connector?.close();
+    await _uploadFailures.close();
+  }
+
+  Stream<GatewayUploadFailure?> get uploadFailures => _uploadFailures.stream;
+
+  /// Whether the periodic shared-queue drain is running.
+  @visibleForTesting
+  bool get debugOwnedQueueTimerActive => _ownedQueueTimer?.isActive ?? false;
+
+  void _recordUploadFailure(GatewayUploadFailure? failure) {
+    if (!_uploadFailures.isClosed) _uploadFailures.add(failure);
+    _publishUploadFailure(failure);
   }
 }
 
@@ -189,16 +285,21 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
 Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   required AppFlavor flavor,
   required BackendMode backendMode,
+  BackendMode savedPostsBackendMode = .firestore,
   RefugeSyncEndpointConfig? endpointConfig,
   Future<String?> Function(String uid)? getIdToken,
   Stream<String?>? authUids,
   PowerSyncDatabaseOpener? openDatabase,
   FutureOr<String>? databasePath,
   http.Client? httpClient,
+  bool sharedTabDrain = kIsWeb,
   Future<void> Function(PowerSyncDatabase database)? initializeDatabase,
   Duration initializeTimeout = const Duration(seconds: 10),
+  Duration shutdownDrainTimeout = const Duration(seconds: 5),
 }) async {
-  if (flavor.isProduction || backendMode != .powersync) return null;
+  if (flavor.isProduction || (backendMode != .powersync && savedPostsBackendMode != .powersync)) {
+    return null;
+  }
   final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
   if (endpoints == null) return null;
 
@@ -223,6 +324,8 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
       endpoints: endpoints,
       getIdToken: getIdToken ?? _defaultGetIdToken,
       httpClient: httpClient,
+      sharedTabDrain: sharedTabDrain,
+      shutdownDrainTimeout: shutdownDrainTimeout,
       demoToken: () => preProdDemoSessionStore.session?.token,
     );
     handle._listenDemoSessions();
@@ -241,6 +344,21 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
     unawaited(opened?.close().catchError((_) {}));
     return null;
   }
+}
+
+/// Latest terminal Feature Votes upload outcome reported by the live connector.
+///
+/// A [GatewayUploadFailure] is a terminal `/batch` refusal; `null` is a later
+/// confirmed 2xx delivery. [featureVotesUploadFailureChanges] lets the vote
+/// failure provider follow it, because startup runs before any provider exists.
+GatewayUploadFailure? latestFeatureVotesUploadFailure;
+
+/// Broadcasts [latestFeatureVotesUploadFailure] whenever it changes.
+final featureVotesUploadFailureChanges = StreamController<GatewayUploadFailure?>.broadcast();
+
+void _publishUploadFailure(GatewayUploadFailure? failure) {
+  latestFeatureVotesUploadFailure = failure;
+  featureVotesUploadFailureChanges.add(failure);
 }
 
 const _databaseName = 'belong_feature_votes.db';
