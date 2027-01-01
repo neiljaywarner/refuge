@@ -174,9 +174,15 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      final repo = container.read(featureVotesRepositoryProvider);
-      expect(repo, isA<PowerSyncFeatureVotesRepository>());
-      expect((repo as PowerSyncFeatureVotesRepository).usesLocalSyncStore, isTrue);
+      final provided = container.read(featureVotesRepositoryProvider);
+      expect(provided, isA<PowerSyncFeatureVotesRepository>());
+      expect((provided as PowerSyncFeatureVotesRepository).usesLocalSyncStore, isTrue);
+      // This database never downloads, so stand in for a completed first sync (#1218).
+      final repo = PowerSyncFeatureVotesRepository.synced(
+        database: handle.database,
+        requireSyncOwner: true,
+        hasCompletedFirstSync: () => true,
+      );
 
       Future<FeatureVoteRecord> voteAs(String uid) =>
           repo.vote(featureId: 'planned-powersync-live', voterId: uid, wantVoted: true);

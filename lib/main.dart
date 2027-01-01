@@ -154,6 +154,10 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     define: kCommentsBackendDefine,
     isProduction: flavor.isProduction,
   );
+  final savedPostsBackendMode = resolveSavedPostsBackendMode(
+    define: kSavedPostsBackendDefine,
+    isProduction: flavor.isProduction,
+  );
   final openSyncDatabase =
       featureVotesBackendMode == .powersync ||
       postsBackendMode == .powersync ||
@@ -161,10 +165,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
   final featureVotesSync = await bootstrapFeatureVotesPowerSync(
     flavor: flavor,
     backendMode: openSyncDatabase ? .powersync : featureVotesBackendMode,
-  );
-  final savedPostsBackendMode = resolveSavedPostsBackendMode(
-    define: kSavedPostsBackendDefine,
-    isProduction: flavor.isProduction,
+    savedPostsBackendMode: savedPostsBackendMode,
   );
   // PostRepositoryFactory.create below reads bookmarks, so bind first.
   if (featureVotesSync != null && savedPostsBackendMode == .powersync) {
