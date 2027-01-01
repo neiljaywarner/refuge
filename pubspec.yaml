@@ -65,10 +65,14 @@ dependencies:
   stream_video_flutter: ^1.7.2
   refuge_feed_controls:
     path: packages/refuge_feed_controls
+  refuge_welcome_ui:
+    path: packages/refuge_welcome_ui
   refuge_notification_prefs_ui:
     path: packages/refuge_notification_prefs_ui
   refuge_account_deletion_ui:
     path: packages/refuge_account_deletion_ui
+  refuge_moderation_ui:
+    path: packages/refuge_moderation_ui
   refuge_drawing_canvas_ui:
     path: packages/refuge_drawing_canvas_ui
   refuge_feedback_ui:

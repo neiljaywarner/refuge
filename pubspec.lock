@@ -1731,6 +1731,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  refuge_moderation_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_moderation_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
   refuge_navigation_ui:
     dependency: "direct main"
     description:
@@ -1763,6 +1770,13 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/refuge_spaces_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_welcome_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_welcome_ui"
       relative: true
     source: path
     version: "0.0.1"
