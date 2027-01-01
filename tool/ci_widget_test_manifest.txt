@@ -74,12 +74,14 @@ test/features/auth/simple_auth_test.dart
 test/features/auth/soft_verify_banner_widget_test.dart
 test/features/auth/stage_1_auth_test.dart
 test/features/belong_icons_and_manifest_test.dart
+test/features/bema_weekly/bema_add_to_calendar_widget_test.dart
 test/features/bema_weekly/bema_brand_test.dart
 test/features/bema_weekly/bema_demo_quickfixes_test.dart
 test/features/bema_weekly/bema_demo_red_flags_test.dart
 test/features/bema_weekly/bema_search_test.dart
 test/features/bema_weekly/bema_spaces_chrome_test.dart
 test/features/bema_weekly/bema_weekly_library_smoke_test.dart
+test/features/bema_weekly/bema_weekly_calendar_test.dart
 test/features/bema_weekly/bema_weekly_study_test.dart
 test/features/circle_home_navigation_test.dart
 test/features/circle_parity_release_readiness_bdd_test.dart
