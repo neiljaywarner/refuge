@@ -81,8 +81,9 @@ class FeatureVotesPowerSyncHandle {
     final drain = _activeDrain = () async {
       try {
         await connector.uploadOwnedQueue(database);
-      } on Object {
-        // The sync worker or the next tick retries; failures are already surfaced.
+      } on Exception catch (error, stack) {
+        // The sync worker or the next tick retries; conclusive rejections are already surfaced.
+        AppLogger.warning('⚠️ [PowerSync] Owned queue drain failed: $error', error, stack);
       }
     }();
     try {

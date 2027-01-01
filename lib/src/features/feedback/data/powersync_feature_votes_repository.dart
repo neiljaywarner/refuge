@@ -81,9 +81,24 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
     }
     return _requireDatabase().writeTransaction((tx) async {
       if (requireSyncOwner) {
-        final firstSyncDone =
-            hasCompletedFirstSync ?? () => database?.currentStatus.hasSynced == true;
-        if (!firstSyncDone()) {
+        bool firstSyncDone;
+        if (hasCompletedFirstSync != null) {
+          firstSyncDone = hasCompletedFirstSync!();
+        } else if (database?.currentStatus.hasSynced != true) {
+          firstSyncDone = false;
+        } else {
+          // Check SQLite directly so a replica cleared via powersync_clear(0)
+          // on member switch cannot pass a stale in-memory currentStatus.hasSynced.
+          final statusRow = await tx.getOptional(
+            'SELECT powersync_offline_sync_status() AS status',
+          );
+          final rawStatus = statusRow?['status'];
+          final decoded = rawStatus is String && rawStatus.isNotEmpty
+              ? jsonDecode(rawStatus)
+              : null;
+          firstSyncDone = decoded is Map && decoded['has_synced'] == true;
+        }
+        if (!firstSyncDone) {
           throw StateError('The vote was not saved because votes have not finished downloading');
         }
         final owner = await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}');

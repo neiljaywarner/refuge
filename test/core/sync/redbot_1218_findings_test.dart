@@ -131,6 +131,32 @@ void main() {
       expect(voted.votes, 1);
     });
 
+    test(
+      'clearing the replica on member switch resets offline sync status and blocks votes',
+      () async {
+        await database.writeTransaction((tx) async {
+          await tx.execute('SELECT powersync_clear(0)');
+          await tx.execute('DELETE FROM sync_owner');
+          await tx.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-b']);
+        });
+        final statusRow = await database.getOptional(
+          'SELECT powersync_offline_sync_status() AS status',
+        );
+        final status = jsonDecode(statusRow!['status']! as String) as Map<String, Object?>;
+        expect(status['has_synced'], isNot(true));
+
+        final repo = PowerSyncFeatureVotesRepository.synced(
+          database: database,
+          requireSyncOwner: true,
+        );
+        await expectLater(
+          repo.vote(featureId: 'feature-1', voterId: 'member-b', wantVoted: true),
+          throwsStateError,
+        );
+        expect(await database.getNextCrudTransaction(), isNull);
+      },
+    );
+
     test('repositories that do not require the sync owner keep voting offline', () async {
       final repo = PowerSyncFeatureVotesRepository.synced(database: database);
       final voted = await repo.vote(featureId: 'feature-1', voterId: 'member-a', wantVoted: true);
