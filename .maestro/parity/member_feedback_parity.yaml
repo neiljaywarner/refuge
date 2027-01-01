@@ -25,12 +25,12 @@ tags:
 - tapOn:
     id: "vote_feedback_button"
 
+# The tab_share_feedback identifier is only added on web; native builds expose the
+# tab by its label, so match the text the way feature_voting_parity.yaml does.
 - extendedWaitUntil:
-    visible:
-      id: "tab_share_feedback"
+    visible: ".*Share Feedback.*"
     timeout: 20000
-- tapOn:
-    id: "tab_share_feedback"
+- tapOn: ".*Share Feedback.*"
 
 - scrollUntilVisible:
     element: "Draw / Annotate on Screenshot"

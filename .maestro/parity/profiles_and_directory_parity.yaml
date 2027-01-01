@@ -28,6 +28,13 @@ tags:
 - extendedWaitUntil:
     visible: ".*General Chat.*"
     timeout: 20000
+# Memes sits several rows down the directory list, so scroll to it first in case
+# it starts below the fold on a small viewport.
+- scrollUntilVisible:
+    element: ".*Memes.*"
+    direction: DOWN
+    timeout: 20000
+    visibilityPercentage: 40
 - assertVisible: ".*Memes.*"
 - scrollUntilVisible:
     element: ".*Online Resources.*"
