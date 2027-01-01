@@ -5,7 +5,7 @@ import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_mailbox.dart';
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_providers.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_recipient.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 
 void main() {
   patrolWidgetTest('searching grokbot2 shows Fellow Member and not Marty', ($) async {
@@ -32,7 +32,7 @@ void main() {
           directMessageMailboxOverrideProvider.overrideWithValue(mailbox),
           messageRecipientIncludeSamplesProvider.overrideWithValue(false),
         ],
-        child: const MaterialApp(home: BelongMessagesView()),
+        child: const MaterialApp(home: RefugeMessagesView()),
       ),
     );
     await $.pumpAndSettle();

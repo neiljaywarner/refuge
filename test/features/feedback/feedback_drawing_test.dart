@@ -13,7 +13,7 @@ import 'package:refuge4serverpod/src/features/feedback/data/github_feedback_clie
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_source_stamp.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_success_copy.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 import 'package:refuge4serverpod/src/features/feedback/presentation/feedback_drawing_canvas.dart';
 import 'package:refuge4serverpod/src/features/storage/data/storage_repository.dart';
 
@@ -390,7 +390,7 @@ void main() {
     );
   });
 
-  group('BelongFeedbackAndVotingSheet Scribble Attachment Flow', () {
+  group('RefugeFeedbackAndVotingSheet Scribble Attachment Flow', () {
     patrolWidgetTest(
       'Opens drawing dialog, attaches scribble, and submits feedback with attachment',
       ($) async {
@@ -408,7 +408,7 @@ void main() {
               storageRepositoryProvider.overrideWithValue(inMemoryStorage),
             ],
             child: const MaterialApp(
-              home: Scaffold(body: BelongFeedbackAndVotingSheet(initialTabIndex: 1)),
+              home: Scaffold(body: RefugeFeedbackAndVotingSheet(initialTabIndex: 1)),
             ),
           ),
         );
@@ -511,7 +511,7 @@ void main() {
           ProviderScope(
             overrides: [featureVotingRepositoryProvider.overrideWithValue(inMemoryRepo)],
             child: const MaterialApp(
-              home: Scaffold(body: BelongFeedbackAndVotingSheet(initialTabIndex: 1)),
+              home: Scaffold(body: RefugeFeedbackAndVotingSheet(initialTabIndex: 1)),
             ),
           ),
         );

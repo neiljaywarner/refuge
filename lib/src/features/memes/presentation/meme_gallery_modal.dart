@@ -9,7 +9,7 @@ import '../../../core/presentation/system_insets.dart';
 import '../../../core/widgets/calm_media_image.dart';
 import '../../profile/data/avatar_upload_service.dart';
 import '../../profile/domain/avatar_models.dart';
-import '../../profile/presentation/belong_image_crop_page.dart';
+import '../../profile/presentation/refuge_image_crop_page.dart';
 import '../domain/calm_meme.dart';
 import 'giphy_search_panel.dart';
 
@@ -198,7 +198,7 @@ class _MemeGalleryModalContentState extends ConsumerState<_MemeGalleryModalConte
       }
 
       if (!mounted) return;
-      final framed = await BelongImageCropPage.show(context, bytes: bytes, circular: false);
+      final framed = await RefugeImageCropPage.show(context, bytes: bytes, circular: false);
       if (framed == null) {
         if (!mounted) return;
         setState(() => _isUploading = false);

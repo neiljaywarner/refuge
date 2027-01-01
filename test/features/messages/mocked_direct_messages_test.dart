@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 
 void main() {
   void useTallScreen(PatrolTester $) {
@@ -20,7 +20,7 @@ void main() {
     ) async {
       useTallScreen($);
       await $.pumpWidgetAndSettle(
-        const ProviderScope(child: MaterialApp(home: BelongMessagesView())),
+        const ProviderScope(child: MaterialApp(home: RefugeMessagesView())),
       );
 
       await $(const Key('add_new_message_button')).tap();
@@ -43,7 +43,7 @@ void main() {
       var leftMessages = false;
       await $.pumpWidgetAndSettle(
         ProviderScope(
-          child: MaterialApp(home: BelongMessagesView(onBackToHome: () => leftMessages = true)),
+          child: MaterialApp(home: RefugeMessagesView(onBackToHome: () => leftMessages = true)),
         ),
       );
 
@@ -85,7 +85,7 @@ void main() {
     patrolWidgetTest('Scenario: two recipients become a group thread', ($) async {
       useTallScreen($);
       await $.pumpWidgetAndSettle(
-        const ProviderScope(child: MaterialApp(home: BelongMessagesView())),
+        const ProviderScope(child: MaterialApp(home: RefugeMessagesView())),
       );
 
       await $(const Key('add_new_message_button')).tap();
