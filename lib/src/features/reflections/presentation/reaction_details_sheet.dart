@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/formatting/relative_date.dart';
-import '../../../core/theme/belong_text_styles.dart';
+import '../../../core/theme/refuge_text_styles.dart';
 import '../domain/comment.dart';
 import '../domain/post.dart';
 import '../domain/reaction_member.dart';
@@ -97,7 +97,7 @@ class _ReactionDetailsSheetState extends State<ReactionDetailsSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final text = BelongTextStyles.of(context);
+    final text = RefugeTextStyles.of(context);
     final counts = _getCounts();
     final activeMembers = _getMembers(_selectedType);
     final selectedMeta = _reactionMetadata[_selectedType] ?? ('✨', 'Reaction');

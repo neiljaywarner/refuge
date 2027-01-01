@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/constants/app_theme.dart';
 import 'package:refuge4serverpod/src/features/fellowship_spaces/domain/fellowship_space.dart';
-import 'package:refuge4serverpod/src/features/fellowship_spaces/presentation/belong_spaces_directory_view.dart';
+import 'package:refuge4serverpod/src/features/fellowship_spaces/presentation/refuge_spaces_directory_view.dart';
 import 'package:refuge4serverpod/src/features/reflections/presentation/space_navigation_bar.dart';
 import 'package:refuge4serverpod/src/features/sensory_themes/domain/sensory_mode.dart';
 
@@ -12,7 +12,7 @@ void main() {
     testWidgets(
       'Prayer Sanctuary is prominently pinned in Spaces Directory and selects prayer slug',
       (tester) async {
-        BelongSpaceItem? selected;
+        RefugeSpaceItem? selected;
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(800, 2400);
         addTearDown(tester.view.resetPhysicalSize);
@@ -22,7 +22,7 @@ void main() {
           ProviderScope(
             child: MaterialApp(
               home: Scaffold(
-                body: BelongSpacesDirectoryView(
+                body: RefugeSpacesDirectoryView(
                   selectedSpaceSlug: 'general_chat',
                   onSelectSpaceItem: (item) => selected = item,
                 ),

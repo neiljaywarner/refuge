@@ -25,11 +25,11 @@
 
 ## 2. Strict Ticket-Driven Development for EVERY Prompt
 - 1 Issue = 1 Worktree = 1 PR for EVERY single prompt without exception.
-- No direct commits to `main`.
+- No direct commits to `main` or `develop`. Belong 1.1 PRs target `develop` (`--base develop`).
 - Worktrees live in `/Users/neil/belongonthespectrum/.worktrees/issue-<NUM>-<slug>`.
 - Open atomic PRs referencing `Closes #<NUM>`.
 - **Mandatory Verification Step / Comment on EVERY Issue & PR (UI & Non-UI)**: Every ticket and PR must include exact confirmation steps, commands executed, and verified results (plus Before/After screenshots for UI changes).
-- **Mandatory CodeRabbit Completion Wait Protocol**: When opening a PR, trigger `@coderabbitai review` and ALWAYS wait/poll (minimum 90–180 seconds) until CodeRabbit finishes analyzing and posts its review comments before merging. NEVER squash-merge while review is in progress (`"Currently processing new changes"`). Triage all findings into focused GitHub issues.
+- **Mandatory CodeRabbit Completion Wait Protocol**: When a PR is ready for review, claim a review slot, then request one review with `@coderabbitai review` and ALWAYS wait/poll (minimum 90–180 seconds) until CodeRabbit finishes analyzing and posts its review comments before merging. NEVER squash-merge while review is in progress (`"Currently processing new changes"`). Triage all findings into focused GitHub issues.
 
 ## 3. Real Device Driving & *Mandatory Before/After Visual Evidence*
 - Always drive the connected Google Pixels (`56091JEBF14039`, `58221JEBF20835`) or physical Android device using Maestro, Marionette, and Patrol (falling back to `emulator-5554` or Chrome when unplugged). Never declare UI features complete based on headless tests alone.
@@ -43,3 +43,20 @@ To ensure uninterrupted unattended operation without triggering terminal permiss
 4. **Option 4 (Pre-Approved Fixed Script)**: `/Users/neil/belongonthespectrum/refuge/tool/capture_device.sh screenshot /tmp/tempfile.png` — fixed allowlisted path auto-approved via prefix matching. NEVER use dynamic worktree paths (`.worktrees/issue-*`), `bash -c '...'`, command substitutions `$()`, or pipelines that break prefix matching!
 5. **Option 5 (Pre-Approved ADB Screencap / Maestro CLI)**: `adb exec-out screencap -p > /tmp/tempfile.png` or `maestro screenshot /tmp/tempfile.png`.
 - **Auto Clean-Frame & Zero-PII**: `tool/capture_device.sh` automatically strips status bars and navigation pills (1080x2160 via `sips`) to eliminate battery levels, carrier clocks, notifications, and personal home screen apps.
+
+## Branches and environments
+
+See [docs/environments_and_branches.md](docs/environments_and_branches.md) for the full policy.
+
+- `main` is the Belong 1.0 production line and the default branch. Only Belong 1.0 hotfixes target `main`.
+- `develop` is the Belong 1.1 integration branch. Open Belong 1.1 PRs as drafts into `develop`
+  with an explicit base: `gh pr create --draft --base develop`.
+- Never push directly to `main` or `develop`. Both require a PR and a passing `analyze-and-test` check.
+- Production deploys need a commit on `main` and approval on the `production` environment.
+- Keep PRs reviewable (about 10-15 files or one logical slice).
+- Claim a review slot before any CodeRabbit review. Use either the `ready-for-review` label or one
+  `@coderabbitai review` comment, never both. Automatic reviews are off.
+- Merge when CI is green, acceptance criteria are met, and no unresolved Critical or Major findings
+  remain. File remaining nits as sized `tech-debt-1.1` issues.
+- Every commit keeps a Conventional Commit subject with a model tag and the trailers
+  `Model: <model-id>`, `Runtime: <runtime>`, and `Thinking: <level>`.

@@ -10,7 +10,7 @@ import 'package:refuge4serverpod/src/features/admin/domain/circle_ban.dart';
 import 'package:refuge4serverpod/src/features/branding/domain/community_brand_config.dart';
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_mailbox.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
-import 'package:refuge4serverpod/src/features/profile/presentation/belong_members_directory_view.dart';
+import 'package:refuge4serverpod/src/features/profile/presentation/refuge_members_directory_view.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/appwrite_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_comment_repository.dart';
@@ -149,7 +149,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: BelongMembersDirectoryView())),
+        child: const MaterialApp(home: Scaffold(body: RefugeMembersDirectoryView())),
       ),
     );
     await tester.pumpAndSettle();

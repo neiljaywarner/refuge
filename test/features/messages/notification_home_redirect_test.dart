@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 import 'package:refuge4serverpod/src/features/navigation/presentation/belong_bottom_nav_bar.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
@@ -33,7 +33,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(BelongMessagesView), findsOneWidget);
+    expect(find.byType(RefugeMessagesView), findsOneWidget);
     expect(container.read(notificationNavigationTargetProvider), isNull);
 
     container
@@ -44,7 +44,7 @@ void main() {
       postId: 'missing-post',
     );
     await tester.pumpAndSettle();
-    expect(find.byType(BelongMessagesView), findsNothing);
+    expect(find.byType(RefugeMessagesView), findsNothing);
     expect(find.text('Belong'), findsWidgets);
   });
 

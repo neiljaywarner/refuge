@@ -19,12 +19,12 @@ The Calm Notifications system delivers unhurried, digestible, and sensory-safe n
 │   (BelongBottomTab.notifications)         ▲                                             │
 │                                           │ (count > 0 shows soft pill badge)           │
 │                                           │                                             │
-│   [Notifications Controller] ─────────────┴──────────► BelongNotificationsNotifier      │
-│   (StateNotifierProvider)                               (State: List<BelongNotification>)│
+│   [Notifications Controller] ─────────────┴──────────► RefugeNotificationsNotifier      │
+│   (StateNotifierProvider)                               (State: List<RefugeNotification>)│
 │           ▲                                                      │                      │
 │           ├─► markAsRead(id)                                     ▼                      │
 │           ├─► markAllAsRead() ────────────────────────► AppLauncherBadgeService         │
-│           └─► setFilter(BelongNotificationFilter)         (MethodChannel: badge count)   │
+│           └─► setFilter(RefugeNotificationFilter)         (MethodChannel: badge count)   │
 │                                                                  │                      │
 │   [NotificationPermissionsService] ──────────────────────────────┼──────────────────────┤
 │   (CalmNotificationPreferences: FCM Token, Schedule)             ▼                      │
@@ -46,7 +46,7 @@ lib/src/features/
 │   │   ├── app_launcher_badge_service.dart          # Native MethodChannel badge synchronization
 │   │   └── notification_permissions_service.dart    # FCM permission & calm schedule management
 │   ├── domain/
-│   │   ├── belong_notification.dart                 # BelongNotification, Types, Filters, Initials & Time formatting
+│   │   ├── refuge_notification.dart                 # RefugeNotification, Types, Filters, Initials & Time formatting
 │   │   └── calm_notification_preferences.dart       # CalmDigestSchedule, sensory preferences model
 │   └── presentation/
 │       ├── calm_notification_preferences_sheet.dart # Modal sheet for scheduling quiet digest hours
@@ -60,17 +60,17 @@ lib/src/features/
 
 ## 3. Core Domain Models
 
-### 3.1 `BelongNotification`
+### 3.1 `RefugeNotification`
 The central immutable notification entity (`equatable`):
 - `id`: Unique identifier (String).
 - `authorName`: Full display name of the member generating the activity.
 - `authorAvatarUrl`: Optional URL to profile avatar.
 - `authorInitials`: Clean 1-2 character initials fallback. **Bug fix (#329)**: Strips bracketed and parenthetical qualifiers (e.g. `"Pastor Thomas (Melbourne)"` correctly generates `"PT"` rather than `"P("`, and `"Dr. Grace Hopper [Admin]"` yields `"DH"`).
 - `type`: Interaction classification:
-  - `BelongNotificationType.mention` (`@` icon, green `#4CAF50`)
-  - `BelongNotificationType.reply` (`reply` icon, blue `#2196F3`)
-  - `BelongNotificationType.like` (`heart` icon, pink `#E91E63`)
-  - `BelongNotificationType.following` (`person_add` icon, purple `#9C27B0`)
+  - `RefugeNotificationType.mention` (`@` icon, green `#4CAF50`)
+  - `RefugeNotificationType.reply` (`reply` icon, blue `#2196F3`)
+  - `RefugeNotificationType.like` (`heart` icon, pink `#E91E63`)
+  - `RefugeNotificationType.following` (`person_add` icon, purple `#9C27B0`)
 - `postTitle`: Target reflection title or topic.
 - `commentSnippet`: Optional text snippet of the reply or mention.
 - `timestamp`: Creation timestamp.
@@ -100,10 +100,10 @@ The central immutable notification entity (`equatable`):
 ## 4. State Management (Riverpod)
 
 The notifications architecture uses hook-compatible Riverpod providers:
-1. `belongNotificationsProvider`: `StateNotifierProvider<BelongNotificationsNotifier, List<BelongNotification>>` maintaining the in-app notification list. It also calls `AppLauncherBadgeService`, which has no native handler ([#411](https://github.com/neiljaywarner/refuge/issues/411)).
+1. `refugeNotificationsProvider`: `StateNotifierProvider<RefugeNotificationsNotifier, List<RefugeNotification>>` maintaining the in-app notification list. It also calls `AppLauncherBadgeService`, which has no native handler ([#411](https://github.com/neiljaywarner/refuge/issues/411)).
 2. `unreadNotificationsCountProvider`: Derived `Provider<int>` counting notifications where `!isRead`.
-3. `notificationActiveFilterProvider`: `StateProvider<BelongNotificationFilter>` controlling active filtering tab (`inbox`, `mentions`, `threads`, `following`).
-4. `filteredNotificationsProvider`: Derived `Provider<List<BelongNotification>>` calculating the active subset for rendering.
+3. `notificationActiveFilterProvider`: `StateProvider<RefugeNotificationFilter>` controlling active filtering tab (`inbox`, `mentions`, `threads`, `following`).
+4. `filteredNotificationsProvider`: Derived `Provider<List<RefugeNotification>>` calculating the active subset for rendering.
 5. `notificationPermissionsServiceProvider`: `StateNotifierProvider<NotificationPermissionsService, CalmNotificationPreferences>` managing FCM tokens and digest scheduling.
 6. `appLauncherBadgeServiceProvider`: `Provider<AppLauncherBadgeService>` abstracting MethodChannel badge calls.
 
@@ -147,7 +147,7 @@ The notifications architecture uses hook-compatible Riverpod providers:
 
 ## 7. Testing Strategy
 
-1. **Unit Tests** (`test/features/notifications/belong_notifications_test.dart`):
+1. **Unit Tests** (`test/features/notifications/refuge_notifications_test.dart`):
    - Author initials parsing across complex international, parenthetical, and bracketed names.
    - Relative timestamp calculations across second, minute, hour, day, and month thresholds.
    - Digest schedule state transitions.

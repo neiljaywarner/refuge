@@ -23,6 +23,7 @@ import '../../group_call/presentation/group_call_lobby.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_access_policy.dart';
 import '../domain/auth_session.dart';
+import '../domain/preprod_demo_account.dart';
 import 'simple_sign_in_screen.dart';
 import 'verify_email_copy.dart';
 
@@ -81,6 +82,7 @@ class _AuthGateState extends ConsumerState<AuthGate> {
   void initState() {
     super.initState();
     widget.inviteSignals?.addListener(_onInvite);
+    preProdDemoSessionStore.addListener(_onDemoSession);
   }
 
   @override
@@ -94,7 +96,23 @@ class _AuthGateState extends ConsumerState<AuthGate> {
   @override
   void dispose() {
     widget.inviteSignals?.removeListener(_onInvite);
+    preProdDemoSessionStore.removeListener(_onDemoSession);
     super.dispose();
+  }
+
+  void _onDemoSession() {
+    if (!mounted) return;
+    // Reload saved bookmarks for the demo scope (or the signed-out scope when
+    // the demo ends). The Firebase session is unchanged, so the usual account
+    // adoption would treat this as a no-op.
+    _adoptScheduled = false;
+    _lastAdoptedAccount = null;
+    unawaited(
+      widget.repository.adoptSignedInAccount(
+        _cacheAccountFor(_effectiveSession(ref.read(authRepositoryProvider).currentSession())),
+      ),
+    );
+    setState(() {});
   }
 
   void _onInvite() {
@@ -127,11 +145,22 @@ class _AuthGateState extends ConsumerState<AuthGate> {
     return id;
   }
 
+  /// The account whose saved bookmarks the cache should hold.
+  ///
+  /// An active pre-prod demo session wins over the Firebase session, which is
+  /// unchanged (usually signed out) while the demo runs, so every adoption
+  /// path stays on the demo scope until the demo ends.
+  String? _cacheAccountFor(AuthSession session) =>
+      preProdDemoSessionStore.isActive &&
+          preProdDemoAccountConfig.enabledFor(ref.read(appFlavorProvider))
+      ? kPreProdDemoUserId
+      : _accountForCache(session);
+
   String? _lastAdoptedAccount;
   bool _adoptScheduled = false;
 
   void _adoptCachedAccount(AuthSession session) {
-    final accountId = _accountForCache(session);
+    final accountId = _cacheAccountFor(session);
     if (_adoptScheduled && _lastAdoptedAccount == accountId) return;
     _adoptScheduled = true;
     _lastAdoptedAccount = accountId;
@@ -188,7 +217,17 @@ class _AuthGateState extends ConsumerState<AuthGate> {
         setState(() => _reloadedSession = null);
         final session = next.value;
         if (session != null) {
-          unawaited(widget.repository.adoptSignedInAccount(_accountForCache(session)));
+          // A real member who signs in during a demo session takes over, so the
+          // demo ends before the member's account is adopted. A signed-out
+          // Firebase session leaves the demo session alone.
+          if (preProdDemoSessionEndsOnSignIn(
+            demoActive: preProdDemoSessionStore.isActive,
+            demoEnabled: preProdDemoAccountConfig.enabledFor(ref.read(appFlavorProvider)),
+            memberSignedIn: session.isSignedIn,
+          )) {
+            preProdDemoSessionStore.clear();
+          }
+          unawaited(widget.repository.adoptSignedInAccount(_cacheAccountFor(session)));
         }
       }
     });
@@ -205,6 +244,12 @@ class _AuthGateState extends ConsumerState<AuthGate> {
           _banCheckUserId = null;
         },
       );
+    }
+
+    if (preProdDemoSessionStore.isActive && preProdDemoAccountConfig.enabledFor(flavor)) {
+      // Synthetic pre-prod demo session: no Firebase account, so skip the
+      // ban, deletion, verification, and profile lookups that read Firebase.
+      return RefugeHomeScreen(repository: widget.repository, themeNotifier: widget.themeNotifier);
     }
 
     if (!sessionMayEnterCommunity(session)) {

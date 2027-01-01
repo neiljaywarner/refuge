@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Tenant-overridable copy for [BelongImageCropPage], defaulting to Belong 1.0 strings.
+/// Tenant-overridable copy for [RefugeImageCropPage], defaulting to Belong 1.0 strings.
 @immutable
 class ImageCropCopy {
   const ImageCropCopy({
