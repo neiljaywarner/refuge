@@ -14,6 +14,7 @@ import '../../features/auth/data/preprod_demo_token_client.dart';
 import '../../features/auth/domain/preprod_demo_account.dart';
 import 'feature_votes_sync_schema.dart';
 import 'gateway_powersync_connector.dart';
+import 'powersync_upload_rejection.dart';
 import 'saved_posts_sync_schema.dart';
 import 'secure_origin.dart';
 
@@ -74,6 +75,15 @@ class FeatureVotesPowerSyncHandle {
         renewDemoToken: uid == kPreProdDemoUserId ? _renewDemoSession : null,
         onDemoSessionExpired: uid == kPreProdDemoUserId ? preProdDemoSessionStore.clear : null,
         httpClient: _httpClient,
+        onUploadRejected: (failure) {
+          unawaited(
+            handlePowerSyncUploadRejected(
+              database,
+              failure,
+              demoSession: uid == kPreProdDemoUserId,
+            ),
+          );
+        },
       );
       await database.connect(connector: connector);
     } catch (error, stack) {

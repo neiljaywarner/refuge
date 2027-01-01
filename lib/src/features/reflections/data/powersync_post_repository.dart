@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:powersync/powersync.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/sync/powersync_upload_rejection.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 import '../domain/post.dart';
 import 'local_post_repository.dart';
 import 'post_repository.dart';
@@ -13,16 +15,16 @@ import 'reflections_post_repository.dart';
 
 /// PowerSync adapter for Belong reflections.
 ///
-/// Reads merge the Firestore feed with rows in `belong_posts`, so existing
-/// posts stay visible. Creates are written to `belong_posts` and also to the
-/// Firestore fallback. Care reactions stay on the fallback: this adapter never
-/// rewrites another member's post row with client-computed reaction totals.
+/// Reads merge the local fallback with rows in `belong_posts`. Creates are
+/// written to `belong_posts`. Care reactions stay on the in-memory fallback.
 class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   PowerSyncPostRepository({
     required this.database,
     required this.fallback,
     String? Function()? currentUid,
-  }) : _currentUid = currentUid ?? _firebaseUid;
+  }) : _currentUid = currentUid ?? _firebaseUid {
+    _rejectionSub = powerSyncUploadRejectionBus.events.listen(_onRejectedWrite);
+  }
 
   final PowerSyncDatabase database;
   final PostRepository fallback;
@@ -34,8 +36,21 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   var _adopted = false;
   var _sessionGeneration = 0;
   final _sessionChanges = StreamController<void>.broadcast();
+  final _absorbedIds = <String>{};
+  StreamSubscription<PowerSyncRejectedWrite>? _rejectionSub;
+
+  /// Stops listening for gateway refusals.
+  Future<void> disposeRejections() async => _rejectionSub?.cancel();
+
+  void _onRejectedWrite(PowerSyncRejectedWrite write) {
+    if (write.table != 'belong_posts') return;
+    final localFallback = fallback;
+    if (localFallback is LocalPostRepository) localFallback.dropPostsById({write.id});
+    _absorbedIds.remove(write.id);
+  }
 
   static String? _firebaseUid() {
+    if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;
     try {
       return FirebaseAuth.instance.currentUser?.uid;
     } catch (_) {
@@ -60,6 +75,9 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     // Keep the previous member's queued writes; only hide them while signed out.
     if (changed) {
       _sessionGeneration++;
+      final localFallback = fallback;
+      if (localFallback is LocalPostRepository) localFallback.dropPostsById(_absorbedIds);
+      _absorbedIds.clear();
       if (!_sessionChanges.isClosed) _sessionChanges.add(null);
     }
     await fallback.adoptSignedInAccount(accountId);
@@ -67,22 +85,33 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
 
   @override
   Future<List<Post>> getPosts({required String spaceKey}) async {
+    final generation = _sessionGeneration;
+    final local = await _localPosts(spaceKey: spaceKey);
+    _dropMissingSynced(local, spaceKey: spaceKey);
+    await _absorb(local);
     final remote = await fallback.getPosts(spaceKey: spaceKey);
-    return _merge(remote, await _localPosts(spaceKey: spaceKey));
+    if (generation != _sessionGeneration || !_signedIn) return _merge(remote, const []);
+    return _merge(remote, local);
   }
 
   @override
   Future<Post> createPost(Post post) async {
-    final uid = (post.authorId ?? _currentUid() ?? '').trim();
+    final uid = (post.authorId ?? _viewerUid).trim();
     final authored = uid.isEmpty ? post : post.copyWith(authorId: uid);
     final saved = await fallback.createPost(authored);
-    if (uid.isEmpty || saved.id.trim().isEmpty) return saved;
+    if (uid.isEmpty || saved.id.trim().isEmpty) {
+      final localFallback = fallback;
+      if (localFallback is LocalPostRepository) localFallback.dropPostsById({saved.id});
+      return saved.copyWith(publishStatus: .failed);
+    }
     // A failed fallback result was not saved anywhere; never queue it for upload.
     if (saved.publishStatus == PostPublishStatus.failed) return saved;
-    // Keep the fallback publication status. SQLite durability is not cloud delivery.
-    final stored = saved;
+    // Local durability is the PowerSync row. Mark confirmed so the composer
+    // does not report a failed publish after the SQLite write.
+    final stored = saved.copyWith(publishStatus: .confirmed);
+    var queued = false;
     try {
-      await enqueueIfQueueOwnedBy(
+      queued = await enqueueIfQueueOwnedBy(
         database,
         uid,
         'INSERT OR REPLACE INTO belong_posts (id, author_id, space_key, data, created_at) '
@@ -96,9 +125,13 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
         ],
       );
     } catch (error, stack) {
-      // The fallback already accepted the post. Report that result so a retry
-      // does not publish a duplicate under a new id.
-      AppLogger.warning('PowerSync post mirror failed for an accepted post', error, stack);
+      AppLogger.warning('PowerSync post write failed', error, stack);
+    }
+    // The in-memory fallback is not durable. A reload reads `belong_posts`.
+    if (!queued) {
+      final localFallback = fallback;
+      if (localFallback is LocalPostRepository) localFallback.dropPostsById({stored.id});
+      return stored.copyWith(publishStatus: .failed);
     }
     return stored;
   }
@@ -167,8 +200,12 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
               'SELECT data FROM belong_posts WHERE space_key = ?',
               parameters: [canonicalSpaceKey(spaceKey)],
             )
-            .listen((rows) {
+            .listen((rows) async {
+              final generation = _sessionGeneration;
               local = [for (final row in rows) ?_postFromData(row['data'])];
+              _dropMissingSynced(local, spaceKey: spaceKey);
+              await _absorb(local);
+              if (generation != _sessionGeneration || !_signedIn) local = [];
               emit();
             }),
       );
@@ -189,12 +226,34 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
       fallback.getQuietDigest(spaceKey: spaceKey);
 
   @override
-  Future<List<Post>> getPostsByAuthor({required String authorName}) =>
-      fallback.getPostsByAuthor(authorName: authorName);
+  Future<List<Post>> getPostsByAuthor({required String authorName}) async {
+    final generation = _sessionGeneration;
+    await _absorb(await _allLocalPosts());
+    if (generation != _sessionGeneration || !_signedIn) return const [];
+    return fallback.getPostsByAuthor(authorName: authorName);
+  }
 
   @override
-  Stream<List<Post>> watchPostsByAuthor({required String authorName}) =>
-      fallback.watchPostsByAuthor(authorName: authorName);
+  Stream<List<Post>> watchPostsByAuthor({required String authorName}) {
+    final controller = StreamController<List<Post>>.broadcast();
+    final subscriptions = <StreamSubscription<dynamic>>[];
+    controller.onListen = () {
+      subscriptions.add(
+        database.watch('SELECT data FROM belong_posts').listen((rows) {
+          unawaited(_absorb([for (final row in rows) ?_postFromData(row['data'])]));
+        }),
+      );
+      subscriptions.add(fallback.watchPostsByAuthor(authorName: authorName).listen(controller.add));
+    };
+    controller.onCancel = () async {
+      final owned = List<StreamSubscription<dynamic>>.of(subscriptions);
+      subscriptions.clear();
+      for (final subscription in owned) {
+        await subscription.cancel();
+      }
+    };
+    return controller.stream;
+  }
 
   @override
   Future<void> toggleSavePost({required String postId}) async {
@@ -226,14 +285,74 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   @override
   Stream<List<Post>> watchSavedPosts() => fallback.watchSavedPosts();
 
+  Future<void> _absorb(Iterable<Post> posts) async {
+    if (!_signedIn) return;
+    final generation = _sessionGeneration;
+    final localFallback = fallback;
+    if (localFallback is! LocalPostRepository) return;
+    final uid = _viewerUid;
+    final incoming = <Post>[];
+    for (final post in posts) {
+      final existing = localFallback.cachedPost(post.id);
+      // A synced row must not rewind a reaction already held for this session.
+      if (existing != null) {
+        incoming.add(
+          post.copyWith(
+            reactions: existing.reactions,
+            reactionMembers: existing.reactionMembers,
+            isSaved: existing.isSaved || post.isSaved,
+          ),
+        );
+        continue;
+      }
+      incoming.add(post);
+    }
+    // An account change during the reaction reads must not restore the previous cache.
+    if (generation != _sessionGeneration || !_signedIn || _viewerUid != uid) return;
+    _absorbedIds.addAll(incoming.map((post) => post.id));
+    localFallback.absorbCloudPosts(incoming);
+  }
+
+  void _dropMissingSynced(List<Post> local, {required String spaceKey}) {
+    final present = {for (final post in local) post.id};
+    final space = canonicalSpaceKey(spaceKey);
+    final localFallback = fallback;
+    final missing = <String>{};
+    for (final id in _absorbedIds) {
+      if (present.contains(id)) continue;
+      final cached = localFallback is LocalPostRepository ? localFallback.cachedPost(id) : null;
+      if (cached == null || canonicalSpaceKey(cached.spaceKey) != space) continue;
+      missing.add(id);
+    }
+    if (missing.isEmpty) return;
+    if (localFallback is LocalPostRepository) localFallback.dropPostsById(missing);
+    _absorbedIds.removeAll(missing);
+  }
+
+  Future<List<Post>> _allLocalPosts() async {
+    final generation = _sessionGeneration;
+    if (!_signedIn) return const [];
+    try {
+      final rows = await database.getAll('SELECT data FROM belong_posts');
+      if (generation != _sessionGeneration || !_signedIn) return const [];
+      return [for (final row in rows) ?_postFromData(row['data'])];
+    } on Object {
+      return const [];
+    }
+  }
+
   Future<List<Post>> _localPosts({required String spaceKey}) async {
     final generation = _sessionGeneration;
     if (!_signedIn) return const [];
-    final rows = await database.getAll('SELECT data FROM belong_posts WHERE space_key = ?', [
-      canonicalSpaceKey(spaceKey),
-    ]);
-    if (generation != _sessionGeneration || !_signedIn) return const [];
-    return [for (final row in rows) ?_postFromData(row['data'])];
+    try {
+      final rows = await database.getAll('SELECT data FROM belong_posts WHERE space_key = ?', [
+        canonicalSpaceKey(spaceKey),
+      ]);
+      if (generation != _sessionGeneration || !_signedIn) return const [];
+      return [for (final row in rows) ?_postFromData(row['data'])];
+    } on Object {
+      return const [];
+    }
   }
 
   List<Post> _merge(List<Post> remote, List<Post> local) {

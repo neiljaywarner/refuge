@@ -27,6 +27,21 @@ void main() {
       );
     });
 
+    test('empty define selects PowerSync when the sync stack is available', () {
+      expect(
+        resolvePostsBackendMode(define: '', isProduction: false, powerSyncAvailable: true),
+        BackendMode.powersync,
+      );
+      expect(
+        resolveCommentsBackendMode(define: '', isProduction: false, powerSyncAvailable: true),
+        BackendMode.powersync,
+      );
+      expect(
+        resolvePostsBackendMode(define: 'firestore', isProduction: false, powerSyncAvailable: true),
+        BackendMode.firestore,
+      );
+    });
+
     test('powersync define selects PowerSync outside production', () {
       expect(
         resolvePostsBackendMode(define: 'powersync', isProduction: false),
@@ -309,7 +324,7 @@ void main() {
       expect(await ids('belong_posts'), isEmpty);
     });
 
-    test('an accepted post or comment survives a failed SQLite mirror', () async {
+    test('a post or comment is not confirmed when the SQLite write fails', () async {
       final closedDir = await Directory.systemTemp.createTemp('posts-comments-closed-');
       final closed = PowerSyncDatabase(
         schema: refugeSyncSchemaFor(),
@@ -337,6 +352,7 @@ void main() {
         ),
       );
       expect(saved.id, 'post-kept');
+      expect(saved.publishStatus, PostPublishStatus.failed);
 
       final comments = PowerSyncCommentRepository(
         database: closed,
@@ -344,16 +360,19 @@ void main() {
         initialComments: [],
         currentUid: () => 'member-a',
       );
-      final comment = await comments.addComment(
-        Comment(
-          id: 'comment-kept',
-          postId: 'post-1',
-          authorName: 'Community member',
-          content: 'Accepted by the fallback',
-          timestamp: DateTime.utc(2026, 12, 27, 19),
+      await expectLater(
+        comments.addComment(
+          Comment(
+            id: 'comment-kept',
+            postId: 'post-1',
+            authorName: 'Community member',
+            content: 'Accepted by the fallback',
+            timestamp: DateTime.utc(2026, 12, 27, 19),
+          ),
         ),
+        throwsStateError,
       );
-      expect(comment.id, 'comment-kept');
+      expect(await comments.getComments(postId: 'post-1'), isEmpty);
     });
 
     test('imported bookmark snapshot is dropped on sign-out and account switch', () async {

@@ -11,10 +11,25 @@ class const GatewayAuthException(final int statusCode, final String message) imp
   String toString() => 'GatewayAuthException($statusCode): $message';
 }
 
-/// Terminal gateway refusal of a queued Feature Votes upload.
+/// One queued row inside a refused `/batch` transaction.
+class const GatewayUploadCrud({
+  required final String table,
+  required final String id,
+  required final String op,
+  final String content = '',
+  final String? postId,
+  final String? authorId,
+  final String? spaceKey,
+});
+
+/// Terminal gateway refusal of a queued upload.
+///
+/// [featureIds] keeps the historical name. It lists every refused row id,
+/// including posts and comments, not only feature votes.
 class const GatewayUploadFailure({
   required final int statusCode,
   required final List<String> featureIds,
+  final List<GatewayUploadCrud> entries = const [],
 });
 
 /// Raised after a terminal `/batch` refusal so callers can tell it from 2xx delivery.
@@ -247,6 +262,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         final failure = GatewayUploadFailure(
           statusCode: response.statusCode,
           featureIds: [for (final item in crud) item['id']! as String],
+          entries: [for (final item in crud) _crudFromUpload(item)],
         );
         lastUploadConfirmed = false;
         lastUploadFailure = failure;
@@ -264,6 +280,33 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         'POST /batch failed with HTTP ${response.statusCode}',
       );
     }
+  }
+
+  GatewayUploadCrud _crudFromUpload(Map<String, Object?> item) {
+    final raw = item['opData'];
+    final data = raw is Map ? Map<String, Object?>.from(raw) : const <String, Object?>{};
+    return GatewayUploadCrud(
+      table: item['table']! as String,
+      id: item['id']! as String,
+      op: item['op']! as String,
+      content: _contentFromOpData(data['data']),
+      postId: data['post_id'] as String?,
+      authorId: data['author_id'] as String?,
+      spaceKey: data['space_key'] as String?,
+    );
+  }
+
+  String _contentFromOpData(Object? raw) {
+    if (raw is! String || raw.isEmpty) return '';
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map && decoded['content'] is String) {
+        return (decoded['content'] as String).trim();
+      }
+    } on Object {
+      return '';
+    }
+    return '';
   }
 
   /// Closes the owned HTTP client, if one was created internally.

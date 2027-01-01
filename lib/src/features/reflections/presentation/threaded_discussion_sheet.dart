@@ -6,6 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/presentation/async_action_button.dart';
+import '../../../core/sync/powersync_upload_rejection.dart';
 import '../../../core/presentation/system_insets.dart';
 import '../../../core/presentation/unbroken_body_text.dart';
 import '../../admin/data/admin_banning_repository.dart';
@@ -68,6 +69,69 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
     final sendAttempt = useRef(0);
     final pendingSend = useRef<_PendingCommentSend?>(null);
     final isPaused = ref.watch(isCurrentMemberBannedProvider);
+
+    final lastCommentId = useRef<String?>(null);
+    final lastCommentText = useRef<String?>(null);
+    final lastReplyTarget = useRef<Comment?>(null);
+
+    useEffect(() {
+      var cancelled = false;
+
+      void handle(PowerSyncRejectedWrite write) {
+        if (cancelled || write.table != 'belong_comments' || write.postId != post.id) return;
+        if (!context.mounted) return;
+        final owner = write.authorId?.trim() ?? '';
+        if (owner.isNotEmpty && owner != currentProfile.userId) return;
+        final expectedId = lastCommentId.value;
+        if (expectedId != null && write.id != expectedId) return;
+        if (expectedId == null && write.content.trim() != (lastCommentText.value ?? '')) {
+          if (textController.text.trim().isNotEmpty) return;
+        }
+        final draft = write.content.trim();
+        final restored = restoreFailedCommentComposer(
+          textController: textController,
+          replyingTo: replyingTo,
+          text: draft,
+          replyTarget: lastReplyTarget.value,
+        );
+        sendNoticePending.value = false;
+        if (!restored) {
+          // Keep the rejection pending so the refused reply can be restored
+          // after the member clears the new text.
+          sendNotice.value = 'This reply was not saved. Your new words were left in place.';
+          return;
+        }
+        pendingSend.value = null;
+        lastCommentId.value = null;
+        powerSyncUploadRejectionBus.consume(write);
+        sendNotice.value = 'This reply was not saved. Your words are still here.';
+      }
+
+      void schedule(PowerSyncRejectedWrite write) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => handle(write));
+      }
+
+      void retryPending() {
+        if (textController.text.trim().isNotEmpty) return;
+        for (final write in powerSyncUploadRejectionBus.pending) {
+          handle(write);
+        }
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (cancelled) return;
+        for (final write in powerSyncUploadRejectionBus.pending) {
+          handle(write);
+        }
+      });
+      textController.addListener(retryPending);
+      final subscription = powerSyncUploadRejectionBus.events.listen(schedule);
+      return () {
+        cancelled = true;
+        textController.removeListener(retryPending);
+        subscription.cancel();
+      };
+    }, [post.id, textController]);
 
     useEffect(() {
       final repository = ref.read(commentRepositoryProvider);
@@ -452,6 +516,8 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                         : 'Fellowship Member';
                                     final replyTarget = replyingTo.value;
 
+                                    lastCommentText.value = text;
+                                    lastReplyTarget.value = replyTarget;
                                     final newComment = Comment(
                                       id: 'c_${DateTime.now().millisecondsSinceEpoch}',
                                       postId: post.id,
@@ -463,6 +529,7 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                           : selectedTone.value,
                                       timestamp: DateTime.now(),
                                     );
+                                    lastCommentId.value = newComment.id;
 
                                     // Clear right away so the reply doesn't look unsent
                                     // while the network write is still in flight.
