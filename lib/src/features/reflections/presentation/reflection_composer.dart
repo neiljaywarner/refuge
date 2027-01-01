@@ -13,6 +13,7 @@ import '../../branding/presentation/brand_config_provider.dart';
 import '../domain/post.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
 import '../../memes/domain/calm_meme.dart';
+import '../../auth/presentation/demo_read_only_notice.dart';
 import '../../memes/presentation/meme_gallery_modal.dart';
 
 /// Collapsed composer placeholder.
@@ -258,7 +259,9 @@ class ReflectionComposer extends HookWidget {
 
         lastSubmitted.value = text;
 
-        if (status == PostPublishStatus.pending) {
+        if (demoReadOnlyNoticeVisible()) {
+          showDemoReadOnlyNotice(context);
+        } else if (status == PostPublishStatus.pending) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               key: Key('reflection_publish_pending_snackbar'),
