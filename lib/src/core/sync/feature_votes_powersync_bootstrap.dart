@@ -310,7 +310,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
     final path = await (databasePath ?? _defaultDatabasePath());
     if (gaveUp) throw StateError('Database path arrived after the startup deadline');
     final database = opened = (openDatabase ?? _defaultOpenDatabase)(
-      schema: _bootstrapSchema,
+      schema: _bootstrapSchemaFor(flavor: flavor, savedPostsBackendMode: savedPostsBackendMode),
       path: path,
     );
     await (initializeDatabase != null ? initializeDatabase(database) : database.initialize());
@@ -364,7 +364,20 @@ void _publishUploadFailure(GatewayUploadFailure? failure) {
 
 const _databaseName = 'belong_feature_votes.db';
 
-final _bootstrapSchema = Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]);
+/// Startup schema. `belong_saved_posts` is synced only when pre-prod Saved Posts
+/// runs on PowerSync, so bookmarks upload and sync back across browsers.
+Schema _bootstrapSchemaFor({
+  required AppFlavor flavor,
+  required BackendMode savedPostsBackendMode,
+}) => Schema([
+  ...refugeSyncSchemaFor(
+    savedPostsUploadsEnabled: savedPostsUploadsEnabledFor(
+      isProduction: flavor.isProduction,
+      savedPostsBackendMode: savedPostsBackendMode,
+    ),
+  ).tables,
+  syncOwnerTable,
+]);
 
 /// Browsers store databases by name. Native apps need a writable directory.
 Future<String> _defaultDatabasePath() async =>
