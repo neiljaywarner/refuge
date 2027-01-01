@@ -34,8 +34,8 @@ class FeatureVotesPowerSyncHandle {
     required this._getIdToken,
     this._httpClient,
     required this._sharedTabDrain,
-    String? Function()? demoToken,
-  }) : _demoToken = demoToken;
+    this._demoToken,
+  });
 
   /// Opened local PowerSync SQLite database.
   final PowerSyncDatabase database;
@@ -272,8 +272,9 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   Future<void> Function(PowerSyncDatabase database)? initializeDatabase,
   Duration initializeTimeout = const Duration(seconds: 10),
 }) async {
-  if (flavor.isProduction || (backendMode != .powersync && savedPostsBackendMode != .powersync))
+  if (flavor.isProduction || (backendMode != .powersync && savedPostsBackendMode != .powersync)) {
     return null;
+  }
   final endpoints = endpointConfig ?? resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
   if (endpoints == null) return null;
 
