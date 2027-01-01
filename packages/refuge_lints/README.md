@@ -1,4 +1,4 @@
-# belong_lints
+# refuge_lints
 
 Analyzer plugin for Belong-specific rules:
 

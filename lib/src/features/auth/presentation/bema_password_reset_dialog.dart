@@ -36,7 +36,7 @@ class BemaPasswordResetDialog extends ConsumerStatefulWidget {
 }
 
 // Legacy State kept until a HookConsumerWidget retrofit. Controller plus simple fields.
-// ignore: belong_lints/prefer_hook_widget
+// ignore: refuge_lints/prefer_hook_widget
 class _BemaPasswordResetDialogState extends ConsumerState<BemaPasswordResetDialog> {
   late final TextEditingController _email = TextEditingController(text: widget.initialEmail);
   String? _error;

@@ -44,7 +44,7 @@ const buildTimeMsDefine = 'BUILD_TIME_MS';
 const releaseTagDefine = 'RELEASE_TAG';
 
 /// Default commit URL prefix. Empty hides the URL until a tenant supplies a host.
-const belongGitCommitUrlPrefix = '';
+const refugeGitCommitUrlPrefix = '';
 
 final RegExp _fullGitSha = RegExp(r'^[0-9a-f]{40}$');
 final RegExp _epochMillis = RegExp(r'^[1-9]\d{0,12}$');
@@ -87,7 +87,7 @@ class AboutBuildIdentity {
     this.gitCommitSha = '',
     this.buildTimeMs = '',
     this.releaseTag = '',
-    this.commitUrlPrefix = belongGitCommitUrlPrefix,
+    this.commitUrlPrefix = refugeGitCommitUrlPrefix,
   });
 
   /// Identity of this binary. Empty when the defines were not passed.

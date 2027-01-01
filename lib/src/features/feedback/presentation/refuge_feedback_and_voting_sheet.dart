@@ -360,8 +360,8 @@ final featureVotingProvider = NotifierProvider<FeatureVotingNotifier, List<Votab
 ///    can see what is actively in progress before Oct 31 and upvote priorities).
 /// 2. **Literal 3-Intent Feedback Funnel ("Private Feedback, Public Praise")**
 ///    evaluated in ADR-0007 (`docs/adr/0007-neurodivergent-first-ux-and-feedback-evaluation.md`).
-class BelongFeedbackAndVotingSheet extends HookConsumerWidget {
-  const BelongFeedbackAndVotingSheet({super.key, this.initialTabIndex = 0, this.screenshotBytes});
+class RefugeFeedbackAndVotingSheet extends HookConsumerWidget {
+  const RefugeFeedbackAndVotingSheet({super.key, this.initialTabIndex = 0, this.screenshotBytes});
 
   final int initialTabIndex;
   final Uint8List? screenshotBytes;
@@ -380,7 +380,7 @@ class BelongFeedbackAndVotingSheet extends HookConsumerWidget {
         heightFactor: 0.88,
         child: RepaintBoundary(
           key: feedbackSheetRepaintBoundaryKey,
-          child: BelongFeedbackAndVotingSheet(
+          child: RefugeFeedbackAndVotingSheet(
             initialTabIndex: initialTabIndex,
             screenshotBytes: screenshotBytes,
           ),

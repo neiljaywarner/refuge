@@ -16,15 +16,15 @@ import '../../../core/config/preview_mode_provider.dart';
 /// 1. Email & Password Sign-In
 /// 2. Account Registration with required ICOC church affiliation selection
 /// 3. Passwordless Magic Link Sign-In / Link consumption
-class BelongAuthSheet extends HookConsumerWidget {
-  const BelongAuthSheet({super.key, this.initialTab = 0});
+class RefugeAuthSheet extends HookConsumerWidget {
+  const RefugeAuthSheet({super.key, this.initialTab = 0});
 
   final int initialTab;
 
   /// Shows the dialog or sheet responsively.
   static Future<void> show(BuildContext context, {int initialTab = 0}) => showDialog<void>(
     context: context,
-    builder: (_) => BelongAuthSheet(initialTab: initialTab),
+    builder: (_) => RefugeAuthSheet(initialTab: initialTab),
   );
 
   @override

@@ -8,8 +8,8 @@ Parent epic: [#513](https://github.com/neiljaywarner/refuge/issues/513).
 
 | Check | Local hook | Pull request CI | Merge to `main` |
 | --- | --- | --- | --- |
-| `dart format -l 100` on staged Dart | pre-commit | `lib`, `test`, `tool`, `packages/belong_lints` at 100 columns | |
-| `dart analyze` for Belong lint rules | pre-commit | fails on any `belong_lints` diagnostic and pyramid_lint `dispose_controllers` | |
+| `dart format -l 100` on staged Dart | pre-commit | `lib`, `test`, `tool`, `packages/refuge_lints` at 100 columns | |
+| `dart analyze` for Belong lint rules | pre-commit | fails on any `refuge_lints` diagnostic and pyramid_lint `dispose_controllers` | |
 | Unit and widget tests | optional, see below | completeness check, then the manifest in `tool/ci_widget_test_manifest.txt`, 40% floor on `lcov.info` from that run | |
 | Privacy scan | pre-push | | |
 | Firebase Hosting (dev site on `main`; production on release) | | | deploy workflow |
@@ -51,7 +51,7 @@ That command does not start a device and does not call live Firebase or Appwrite
 
 ### Why did CI fail on `dart format`?
 
-CI runs `dart format --output=none --set-exit-if-changed -l 100` on `lib`, `test`, `tool`, and `packages/belong_lints`. `analysis_options.yaml` sets `formatter.line_length: 100` so editors match.
+CI runs `dart format --output=none --set-exit-if-changed -l 100` on `lib`, `test`, `tool`, and `packages/refuge_lints`. `analysis_options.yaml` sets `formatter.line_length: 100` so editors match.
 
 Fix a format failure with `dart format -l 100 <path>`. The pre-commit hook formats staged Dart files at the same width.
 
@@ -59,9 +59,9 @@ Fix a format failure with `dart format -l 100 <path>`. The pre-commit hook forma
 
 Under `lib/`, call `AppLogger.debug`, `AppLogger.info`, `AppLogger.warning`, or `AppLogger.error`. Do not call `print` or `developer.log`. `tool/` command-line scripts may still write to stdout.
 
-`custom_lint` 0.8.1 cannot be added on this SDK. It supports analyzer 8, and Dart 3.13 loads analyzer plugins through `analysis_server_plugin`. The same checks live in `packages/belong_lints`. Run `dart analyze` from the repository root to see them. `flutter analyze` on this SDK does not report those plugin diagnostics. Restart the analysis server after pulling the plugin.
+`custom_lint` 0.8.1 cannot be added on this SDK. It supports analyzer 8, and Dart 3.13 loads analyzer plugins through `analysis_server_plugin`. The same checks live in `packages/refuge_lints`. Run `dart analyze` from the repository root to see them. `flutter analyze` on this SDK does not report those plugin diagnostics. Restart the analysis server after pulling the plugin.
 
-CI runs `dart analyze` and fails the job when any `belong_lints` diagnostic or pyramid_lint `dispose_controllers` appears. Other analyzer errors already on `main` do not fail that step.
+CI runs `dart analyze` and fails the job when any `refuge_lints` diagnostic or pyramid_lint `dispose_controllers` appears. Other analyzer errors already on `main` do not fail that step.
 
 ### How do I run the read-only web/PWA smoke suite?
 
@@ -95,11 +95,11 @@ Example (synthetic test type only):
 class const Point(final int x, final int y);
 ```
 
-Production pilots include `CalmPushDisplay`, `AvatarCropResult`, and `lib/src/core/geometry/point.dart`. Do not use primary constructors on widgets, repositories, or types with heavy `factory` / side-effect logic. A custom `belong_lints` rule is optional later ([#609](https://github.com/neiljaywarner/refuge/issues/609)).
+Production pilots include `CalmPushDisplay`, `AvatarCropResult`, and `lib/src/core/geometry/point.dart`. Do not use primary constructors on widgets, repositories, or types with heavy `factory` / side-effect logic. A custom `refuge_lints` rule is optional later ([#609](https://github.com/neiljaywarner/refuge/issues/609)).
 
 ### Dot shorthands (#610)
 
-When the context type is known (for example `padding:` expects `EdgeInsets`), prefer constructor dot-shorthands: `const .symmetric(...)`, `const .all(...)`, `.circular(...)`, and enum-style `.start` on `CrossAxisAlignment`. Pilot started in `lib/src/core/presentation/`; most other `lib/` files use shorthands after [#632](https://github.com/neiljaywarner/refuge/issues/632). `home_screen.dart` may lag during parallel agent work. Skip shorthands when the analyzer reports `dot_shorthand_missing_context`. A custom `belong_lints` rule is deferred ([#610](https://github.com/neiljaywarner/refuge/issues/610)).
+When the context type is known (for example `padding:` expects `EdgeInsets`), prefer constructor dot-shorthands: `const .symmetric(...)`, `const .all(...)`, `.circular(...)`, and enum-style `.start` on `CrossAxisAlignment`. Pilot started in `lib/src/core/presentation/`; most other `lib/` files use shorthands after [#632](https://github.com/neiljaywarner/refuge/issues/632). `home_screen.dart` may lag during parallel agent work. Skip shorthands when the analyzer reports `dot_shorthand_missing_context`. A custom `refuge_lints` rule is deferred ([#610](https://github.com/neiljaywarner/refuge/issues/610)).
 
 ### Why did the deploy workflow fail before the Flutter build?
 
@@ -155,7 +155,7 @@ Prefer `RefugeTextStyles.of(context)` (`title`, `body`, `caption`, `emphasis`) o
 | --- | --- |
 | Hook says `dart: command not found` | Flutter's `bin` directory is on `PATH` in the hook's shell. |
 | Plugin diagnostics never appear in the IDE | Restart the Dart analysis server after `flutter pub get`. |
-| `flutter analyze` warns that a plugin failed to load | Run `flutter pub get` at the repo root so `packages/belong_lints` is fetched. |
+| `flutter analyze` warns that a plugin failed to load | Run `flutter pub get` at the repo root so `packages/refuge_lints` is fetched. |
 | Deploy log stops at "Missing Firebase credentials" | Add `FIREBASE_SERVICE_ACCOUNT` or `FIREBASE_TOKEN` in repository secrets. |
 | Preview channel or Hosting deploy returns 403 | The service account needs Firebase Hosting admin on project `belongonthespectrum`, plus **`roles/serviceusage.serviceUsageConsumer`** so the Firebase CLI can call Google APIs ([#627](https://github.com/neiljaywarner/refuge/issues/627)). |
 | Daily Test Lab upload returns 403 `storage.objects.create` on `gs://test-lab-*` | Secret `FIREBASE_SERVICE_ACCOUNT` is the hosting CI service account on project `belongonthespectrum`. The documented default Test Lab bucket requires project **`roles/editor`**. A bucket-level grant is only a workaround if that policy still denies `storage.objects.create` after Editor. A project-owned bucket via repository variable `FTL_RESULTS_BUCKET` avoids Editor. Commands: [Firebase Test Lab and Patrol](Firebase-Test-Lab-and-Patrol-Guide). |

@@ -14,19 +14,19 @@ import '../domain/fellowship_space.dart';
 /// Circle.so-style structured Spaces directory & navigation drawer view for
 /// **Belong on the Spectrum** (`Pinned`, `Welcome`, `Community`,
 /// `Actually Autistic`, and `Links`).
-class BelongSpacesDirectoryView extends HookConsumerWidget {
-  const BelongSpacesDirectoryView({
+class RefugeSpacesDirectoryView extends HookConsumerWidget {
+  const RefugeSpacesDirectoryView({
     super.key,
     required this.selectedSpaceSlug,
     required this.onSelectSpaceItem,
   });
 
   final String selectedSpaceSlug;
-  final ValueChanged<BelongSpaceItem> onSelectSpaceItem;
+  final ValueChanged<RefugeSpaceItem> onSelectSpaceItem;
 
   Future<void> _handleExternalLink(
     BuildContext context,
-    BelongSpaceItem item,
+    RefugeSpaceItem item,
     OrganizerRemoteConfig remoteConfig,
   ) async {
     final urlString = item.slug == 'link_dfw_church'
@@ -50,7 +50,7 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
     }
   }
 
-  Future<void> _handleInstallGuide(BuildContext context, BelongSpaceItem item) async {
+  Future<void> _handleInstallGuide(BuildContext context, RefugeSpaceItem item) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PhoneInstallGuideView(focus: item.phoneInstallFocus!),
@@ -59,14 +59,14 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
   }
 
   /// Belong keeps each room's catalog title. BEMA uses [bemaSpaceTitle].
-  String _spaceTitle(BelongSpaceItem item, {required bool bema}) {
+  String _spaceTitle(RefugeSpaceItem item, {required bool bema}) {
     if (!bema) return item.title;
     return bemaSpaceTitle(item.slug);
   }
 
   /// Belong keeps each room's catalog subtitle. BEMA renames the three rooms
   /// it shows.
-  String _spaceSubtitle(BelongSpaceItem item, {required bool bema}) {
+  String _spaceSubtitle(RefugeSpaceItem item, {required bool bema}) {
     if (!bema) return item.subtitle;
     return switch (item.slug) {
       'resources_videos' => 'This week’s episode, discussion video, and transcript.',
@@ -76,7 +76,7 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
     };
   }
 
-  SpaceItem _toSpaceItem(BelongSpaceItem item, {required bool bema, String? externalUrl}) =>
+  SpaceItem _toSpaceItem(RefugeSpaceItem item, {required bool bema, String? externalUrl}) =>
       SpaceItem(
         slug: item.slug,
         title: _spaceTitle(item, bema: bema),
@@ -93,7 +93,7 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
         },
       );
 
-  BelongSpaceItem? _belongItemForSlug(String slug) {
+  RefugeSpaceItem? _refugeItemForSlug(String slug) {
     for (final section in kBelongSpaceSections) {
       for (final item in section.items) {
         if (item.slug == slug) return item;
@@ -143,17 +143,17 @@ class BelongSpacesDirectoryView extends HookConsumerWidget {
       showMutedNotificationsTile: isMutedInSettings,
       onMutedNotificationsTap: () => CalmNotificationPreferencesSheet.show(context),
       onSelectSpaceItem: (item) {
-        final belongItem = _belongItemForSlug(item.slug);
+        final belongItem = _refugeItemForSlug(item.slug);
         if (belongItem != null) onSelectSpaceItem(belongItem);
       },
       onOpenInstallGuide: (item) {
-        final belongItem = _belongItemForSlug(item.slug);
+        final belongItem = _refugeItemForSlug(item.slug);
         if (belongItem != null) {
           _handleInstallGuide(context, belongItem);
         }
       },
       onOpenExternalLink: (item) {
-        final belongItem = _belongItemForSlug(item.slug);
+        final belongItem = _refugeItemForSlug(item.slug);
         if (belongItem != null) {
           _handleExternalLink(context, belongItem, remoteConfig);
         }

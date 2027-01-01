@@ -136,7 +136,7 @@ class RefugeMembersDirectoryView extends ConsumerStatefulWidget {
 }
 
 // Legacy State kept until a HookConsumerWidget retrofit. Search controller plus filters.
-// ignore: belong_lints/prefer_hook_widget
+// ignore: refuge_lints/prefer_hook_widget
 class _RefugeMembersDirectoryViewState extends ConsumerState<RefugeMembersDirectoryView> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';

@@ -24,7 +24,7 @@ import 'features/group_call/presentation/group_call_flow.dart';
 import 'features/auth/presentation/unverified_email_banner.dart';
 import 'features/branding/domain/community_brand_config.dart';
 import 'features/branding/presentation/brand_config_provider.dart';
-import 'features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 import 'features/feedback/presentation/feedback_drawing_canvas.dart';
 import 'features/group_call/data/belong_qa_stream_environment.dart';
 import 'features/group_call/data/stream_video_config.dart';
@@ -34,7 +34,7 @@ import 'features/group_call/domain/preview_join_call.dart';
 import 'features/group_call/presentation/group_call_preview_banner.dart';
 import 'features/group_call/presentation/preview_join_call_entry.dart';
 import 'features/fellowship_spaces/domain/fellowship_space.dart';
-import 'features/fellowship_spaces/presentation/belong_spaces_directory_view.dart';
+import 'features/fellowship_spaces/presentation/refuge_spaces_directory_view.dart';
 import 'features/messages/presentation/refuge_messages_view.dart';
 import 'features/messages/presentation/calm_notifications_view.dart';
 import 'features/navigation/presentation/belong_bottom_nav_bar.dart';
@@ -69,7 +69,7 @@ import 'features/sensory_themes/presentation/sensory_theme_controller.dart';
 /// Belong keeps the catalog title. BEMA uses the shorter room names, so the
 /// subheader and the space header both say Prayer.
 String homeSpaceTitle(CommunityBrandConfig brand, String slug) =>
-    brand.isBema ? bemaSpaceTitle(slug) : getBelongSpaceInfo(slug).title;
+    brand.isBema ? bemaSpaceTitle(slug) : getRefugeSpaceInfo(slug).title;
 
 /// First room shown on launch, and the room Back returns to.
 String defaultHomeSpace(CommunityBrandConfig brand) => brand.isBema ? 'study' : 'prayer';
@@ -133,7 +133,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     final commentCountsAsync = ref.watch(allCommentCountsProvider);
     final activeBottomTab = useState<BelongBottomTab>(BelongBottomTab.home);
     final homeSubView = useState<RefugeHomeSubView>(RefugeHomeSubView.feed);
-    final activeComingSoonItem = useState<BelongSpaceItem?>(null);
+    final activeComingSoonItem = useState<RefugeSpaceItem?>(null);
     final activeDirectMessageThreadId = useState<String?>(null);
     final highlightedPostId = useState<String?>(null);
     final easterEggTapCount = useState<int>(0);
@@ -236,7 +236,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
+        unawaited(RefugeFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 
@@ -313,7 +313,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
       }
 
       if (homeSubView.value == RefugeHomeSubView.spaces) {
-        return BelongSpacesDirectoryView(
+        return RefugeSpacesDirectoryView(
           selectedSpaceSlug: selectedSpace.value,
           onSelectSpaceItem: (item) {
             if (item.isComingSoon) {
@@ -1374,7 +1374,7 @@ class _RefugeSubHeaderBar extends StatelessWidget {
     Future<void> openVoteAndFeedback() async {
       final bytes = await captureRepaintBoundary(rootFeedbackRepaintBoundaryKey);
       if (context.mounted) {
-        unawaited(BelongFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
+        unawaited(RefugeFeedbackAndVotingSheet.show(context, screenshotBytes: bytes));
       }
     }
 
