@@ -13,6 +13,7 @@ import 'src/core/config/app_flavor.dart';
 import 'src/core/config/feature_votes_backend_mode.dart';
 import 'src/core/config/saved_posts_backend_mode.dart';
 import 'src/core/config/posts_backend_mode.dart';
+import 'src/features/messages/data/powersync_direct_message_store.dart';
 import 'src/features/reflections/data/posts_sync_providers.dart';
 import 'src/core/sync/feature_votes_powersync_bootstrap.dart';
 import 'src/features/feedback/data/feature_votes_providers.dart';
@@ -178,6 +179,8 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
       commentsMode: commentsBackendMode,
     );
   }
+
+  if (featureVotesSync != null) bindDirectMessagesDatabase(featureVotesSync.database);
 
   startClientSessionAudit();
   runApp(

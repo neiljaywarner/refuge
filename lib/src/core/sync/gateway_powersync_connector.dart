@@ -146,6 +146,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     'belong_saved_posts',
     'belong_posts',
     'belong_comments',
+    'direct_messages',
   };
 
   static const _conclusiveRejects = {400, 403, 409, 413, 422};
