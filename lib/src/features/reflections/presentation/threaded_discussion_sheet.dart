@@ -70,9 +70,9 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
     final pendingSend = useRef<_PendingCommentSend?>(null);
     final isPaused = ref.watch(isCurrentMemberBannedProvider);
 
-    final lastCommentId = useRef<String?>(null);
     final lastCommentText = useRef<String?>(null);
     final lastReplyTarget = useRef<Comment?>(null);
+    final outstandingComments = useRef(<String, _OutstandingComment>{});
 
     useEffect(() {
       var cancelled = false;
@@ -82,17 +82,19 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
         if (!context.mounted) return;
         final owner = write.authorId?.trim() ?? '';
         if (owner.isNotEmpty && owner != currentProfile.userId) return;
-        final expectedId = lastCommentId.value;
-        if (expectedId != null && write.id != expectedId) return;
-        if (expectedId == null && write.content.trim() != (lastCommentText.value ?? '')) {
-          if (textController.text.trim().isNotEmpty) return;
+        final outstanding = outstandingComments.value[write.id];
+        if (outstanding == null) {
+          if (outstandingComments.value.isNotEmpty) return;
+          if (write.content.trim() != (lastCommentText.value ?? '')) {
+            if (textController.text.trim().isNotEmpty) return;
+          }
         }
         final draft = write.content.trim();
         final restored = restoreFailedCommentComposer(
           textController: textController,
           replyingTo: replyingTo,
           text: draft,
-          replyTarget: lastReplyTarget.value,
+          replyTarget: outstanding?.replyTarget ?? lastReplyTarget.value,
         );
         sendNoticePending.value = false;
         if (!restored) {
@@ -102,7 +104,10 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
           return;
         }
         pendingSend.value = null;
-        lastCommentId.value = null;
+        outstandingComments.value = {
+          for (final entry in outstandingComments.value.entries)
+            if (entry.key != write.id) entry.key: entry.value,
+        };
         powerSyncUploadRejectionBus.consume(write);
         sendNotice.value = 'This reply was not saved. Your words are still here.';
       }
@@ -529,7 +534,10 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                           : selectedTone.value,
                                       timestamp: DateTime.now(),
                                     );
-                                    lastCommentId.value = newComment.id;
+                                    outstandingComments.value = {
+                                      ...outstandingComments.value,
+                                      newComment.id: _OutstandingComment(replyTarget: replyTarget),
+                                    };
 
                                     // Clear right away so the reply doesn't look unsent
                                     // while the network write is still in flight.
@@ -862,6 +870,12 @@ bool restoreFailedCommentComposer({
   textController.text = text;
   replyingTo.value = replyTarget;
   return true;
+}
+
+class _OutstandingComment {
+  const _OutstandingComment({required this.replyTarget});
+
+  final Comment? replyTarget;
 }
 
 class _PendingCommentSend {

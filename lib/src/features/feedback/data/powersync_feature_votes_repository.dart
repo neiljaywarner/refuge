@@ -18,12 +18,14 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
   }) : _inner = InMemoryFeatureVotesRepository(seed: seed, clock: clock),
        database = null,
        requireSyncOwner = false,
+       hasCompletedFirstSync = null,
        _clock = clock ?? DateTime.now;
 
   PowerSyncFeatureVotesRepository.synced({
     required this.database,
     this.requireSyncOwner = false,
     DateTime Function()? clock,
+    this.hasCompletedFirstSync,
   }) : _inner = null,
        _clock = clock ?? DateTime.now;
 
@@ -36,6 +38,7 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
   /// an account change would otherwise be cleared, or sent as the next member.
   final bool requireSyncOwner;
   final DateTime Function() _clock;
+  final bool Function()? hasCompletedFirstSync;
 
   /// True when reads and votes go through the injected PowerSync database.
   bool get usesLocalSyncStore => database != null;
@@ -78,6 +81,38 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
     }
     return _requireDatabase().writeTransaction((tx) async {
       if (requireSyncOwner) {
+        bool firstSyncDone;
+        if (hasCompletedFirstSync != null) {
+          firstSyncDone = hasCompletedFirstSync!();
+        } else if (database?.currentStatus.hasSynced != true) {
+          firstSyncDone = false;
+        } else {
+          // Check SQLite directly so a replica cleared via powersync_clear(0)
+          // on member switch cannot pass a stale in-memory currentStatus.hasSynced.
+          final statusRow = await tx.getOptional(
+            'SELECT powersync_offline_sync_status() AS status',
+          );
+          final rawStatus = statusRow?['status'];
+          final decoded = rawStatus is String && rawStatus.isNotEmpty
+              ? jsonDecode(rawStatus)
+              : null;
+          // PowerSync reports sync completion per priority. Like the SDK, treat
+          // the replica as downloaded only when its full-sync entry has synced.
+          final priorities = decoded is Map ? decoded['priority_status'] : null;
+          firstSyncDone = false;
+          if (priorities is List) {
+            for (final entry in priorities) {
+              if (entry is Map &&
+                  entry['priority'] == StreamPriority.fullSyncPriority.priorityNumber) {
+                firstSyncDone = entry['has_synced'] == true && entry['last_synced_at'] is int;
+                break;
+              }
+            }
+          }
+        }
+        if (!firstSyncDone) {
+          throw StateError('The vote was not saved because votes have not finished downloading');
+        }
         final owner = await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}');
         if (owner?['uid'] != voterId) {
           throw StateError('The vote was not saved because the account is still changing');
