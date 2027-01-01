@@ -1,0 +1,63 @@
+name: Accountability M0 CI
+
+on:
+  pull_request:
+    paths:
+      - 'packages/refuge_accountability_core/**'
+      - 'packages/refuge_accountability_storage/**'
+      - 'packages/refuge_accountability_ui/**'
+      - 'apps/refuge_accountability_example/**'
+      - '.github/workflows/accountability-m0.yml'
+  push:
+    branches: [develop]
+    paths:
+      - 'packages/refuge_accountability_core/**'
+      - 'packages/refuge_accountability_storage/**'
+      - 'packages/refuge_accountability_ui/**'
+      - 'apps/refuge_accountability_example/**'
+      - '.github/workflows/accountability-m0.yml'
+
+jobs:
+  accountability-m0:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.7"
+          channel: stable
+          cache: true
+
+      - name: Core package (pure Dart)
+        working-directory: packages/refuge_accountability_core
+        run: |
+          dart pub get
+          dart format --output=none --set-exit-if-changed -l 100 lib test
+          dart analyze --fatal-infos
+          dart test
+
+      - name: Storage package (PowerSync local-only)
+        working-directory: packages/refuge_accountability_storage
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed -l 100 lib test
+          flutter analyze --fatal-infos
+          flutter test
+
+      - name: UI package
+        working-directory: packages/refuge_accountability_ui
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed -l 100 lib test
+          flutter analyze --fatal-infos
+          flutter test
+
+      - name: Example app tests and web PWA build
+        working-directory: apps/refuge_accountability_example
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed -l 100 lib test
+          flutter analyze --fatal-infos
+          flutter test
+          flutter build web
