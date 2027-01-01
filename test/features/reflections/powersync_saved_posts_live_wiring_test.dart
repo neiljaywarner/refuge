@@ -13,6 +13,7 @@ import 'package:refuge4serverpod/src/core/sync/gateway_powersync_connector.dart'
 import 'package:refuge4serverpod/src/core/sync/saved_posts_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_saved_posts_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_fallback_journal.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_providers.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_store.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/firestore_saved_posts_repository.dart';
@@ -372,11 +373,22 @@ void main() {
       expect(connector.lastUploadFailure, isNull);
     });
 
+    test('default schema enables belong_saved_posts uploads on pre-prod (#1259)', () {
+      final defaultTable = refugeSyncSchemaFor().tables.firstWhere(
+        (table) => table.name == 'belong_saved_posts',
+      );
+      expect(defaultTable.localOnly, isFalse);
+
+      final localOnlyTable = refugeSyncSchemaFor(savedPostsUploadsEnabled: false).tables
+          .firstWhere((table) => table.name == 'belong_saved_posts');
+      expect(localOnlyTable.localOnly, isTrue);
+    });
+
     test('without server support a bookmark stays local and votes still upload', () async {
       final tempDir = await Directory.systemTemp.createTemp('saved-posts-local-only-');
       addTearDown(() => tempDir.delete(recursive: true));
       final database = PowerSyncDatabase(
-        schema: refugeSyncSchemaFor(),
+        schema: refugeSyncSchemaFor(savedPostsUploadsEnabled: false),
         path: '${tempDir.path}/saved_posts.db',
       );
       addTearDown(database.close);
@@ -418,6 +430,147 @@ void main() {
       expect(uploadedTables, ['feature_votes']);
       expect(await database.getNextCrudTransaction(), isNull);
       expect(await repo.readSavedIds('member-a'), {'p1'});
+    });
+  });
+
+  group('PowerSync fallback replay journal reconciliation (#1212)', () {
+    late Directory tempDir;
+    late String dbPath;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      resetSavedPostsRepositorySelection();
+      tempDir = await Directory.systemTemp.createTemp('saved-posts-reconcile-');
+      dbPath = '${tempDir.path}/saved_posts_reconcile.db';
+    });
+
+    tearDown(() async {
+      resetSavedPostsRepositorySelection();
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    Future<PowerSyncDatabase> openDatabase() async {
+      final db = PowerSyncDatabase(schema: refugeSyncSchemaFor(), path: dbPath);
+      await db.initialize();
+      return db;
+    }
+
+    test('removal during unbound fallback does not resurrect when SQLite is bound again', () async {
+      // Session 1: SQLite is bound and member-a saves post-1.
+      final db1 = await openDatabase();
+      bindSavedPostsDatabase(db1);
+      final store1 = SavedPostsStore(customUserId: 'member-a', environment: 'dev');
+      await store1.persistToggle(
+        postId: 'post-1',
+        isSaved: true,
+        allSavedIds: {'post-1'},
+        savedPosts: const [],
+      );
+      expect(await store1.readSavedIds(), {'post-1'});
+      // Drain initial PUT so we can verify the later reconciled DELETE queues cleanly.
+      while (true) {
+        final tx = await db1.getNextCrudTransaction();
+        if (tx == null) break;
+        await tx.complete();
+      }
+      await db1.close();
+
+      // Session 2: startup bootstrap failed (no DB bound), PowerSync mode falls back to Firestore.
+      resetSavedPostsRepositorySelection();
+      setSavedPostsBackendModeForTesting(.powersync);
+      expect(resolveSavedPostsRepository(environment: 'dev'), isA<FirestoreSavedPostsRepository>());
+      final store2 = SavedPostsStore(customUserId: 'member-a', environment: 'dev');
+      await store2.persistToggle(
+        postId: 'post-1',
+        isSaved: false,
+        allSavedIds: const {},
+        savedPosts: const [],
+      );
+      expect(await store2.readSavedIds(), isEmpty);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNotNull);
+
+      // Session 3: SQLite is bound again; reconciliation removes the stale SQLite row first.
+      final db3 = await openDatabase();
+      addTearDown(db3.close);
+      bindSavedPostsDatabase(db3);
+      final store3 = SavedPostsStore(customUserId: 'member-a', environment: 'dev');
+      expect(await store3.readSavedIds(), isEmpty);
+      expect(await store3.readSavedPostSnapshots(), isEmpty);
+      expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNull);
+
+      final pending = await db3.getNextCrudTransaction();
+      expect(pending, isNotNull);
+      expect(pending!.crud.single.table, 'belong_saved_posts');
+      expect(pending.crud.single.op, UpdateType.delete);
+      expect(pending.crud.single.id, 'member-a|post-1');
+    });
+
+    test('fallback save and remove-then-resave reconcile to latest state per account', () async {
+      final db1 = await openDatabase();
+      bindSavedPostsDatabase(db1);
+      final repo1 = resolveSavedPostsRepository(environment: 'dev');
+      await repo1.save(
+        uid: 'member-a',
+        postId: 'post-1',
+        data: const {'content': 'old', 'savedAt': '2026-12-26T10:00:00.000Z'},
+      );
+      await repo1.save(
+        uid: 'member-b',
+        postId: 'post-1',
+        data: const {'content': 'member-b-keep', 'savedAt': '2026-12-26T10:00:00.000Z'},
+      );
+      await db1.close();
+
+      // Unbound fallback: member-a removes then re-saves post-1, and adds post-2.
+      resetSavedPostsRepositorySelection();
+      setSavedPostsBackendModeForTesting(.powersync);
+      final fallback = resolveSavedPostsRepository(environment: 'dev');
+      await fallback.remove(uid: 'member-a', postId: 'post-1');
+      await fallback.save(
+        uid: 'member-a',
+        postId: 'post-1',
+        data: const {'content': 'resaved', 'savedAt': '2026-12-27T10:00:00.000Z'},
+      );
+      await fallback.save(
+        uid: 'member-a',
+        postId: 'post-2',
+        data: const {'content': 'added-in-fallback', 'savedAt': '2026-12-27T11:00:00.000Z'},
+      );
+
+      // Rebind SQLite: member-a gets latest reconciled state; member-b is untouched.
+      final db2 = await openDatabase();
+      addTearDown(db2.close);
+      bindSavedPostsDatabase(db2);
+      final rebound = resolveSavedPostsRepository(environment: 'dev');
+
+      expect(await rebound.readSavedIds('member-a'), {'post-1', 'post-2'});
+      final snapshotsA = {
+        for (final s in await rebound.readSavedSnapshots('member-a')) s.postId: s,
+      };
+      expect(snapshotsA['post-1']?.data['content'], 'resaved');
+      expect(snapshotsA['post-2']?.data['content'], 'added-in-fallback');
+
+      expect(await rebound.readSavedIds('member-b'), {'post-1'});
+      final snapshotsB = await rebound.readSavedSnapshots('member-b');
+      expect(snapshotsB.single.data['content'], 'member-b-keep');
+    });
+
+    test('production and explicit Firestore mode do not record fallback journal entries', () async {
+      resetSavedPostsRepositorySelection();
+      setSavedPostsBackendModeForTesting(.powersync);
+      final prodRepo = resolveSavedPostsRepository(environment: 'prod');
+      await prodRepo.remove(uid: 'member-a', postId: 'post-1');
+
+      setSavedPostsBackendModeForTesting(.firestore);
+      final firestoreDevRepo = resolveSavedPostsRepository(environment: 'dev');
+      await firestoreDevRepo.remove(uid: 'member-a', postId: 'post-1');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNull);
     });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:powersync/powersync.dart';
 
@@ -8,12 +9,39 @@ import '../../../core/logging/app_logger.dart';
 import '../domain/saved_posts_repository.dart';
 import 'firestore_saved_posts_repository.dart';
 import 'powersync_saved_posts_repository.dart';
+import 'saved_posts_fallback_journal.dart';
 
 PowerSyncSavedPostsRepository? _sharedSyncedSavedPosts;
 PowerSyncDatabase? _sharedSyncedDatabase;
 BackendMode? _boundBackendMode;
 PowerSyncDatabase? _boundDatabase;
 bool _hasLoggedPowerSyncWarning = false;
+final SavedPostsFallbackJournal _fallbackJournal = SavedPostsFallbackJournal();
+
+/// Firestore fallback used when PowerSync was requested but no SQLite database
+/// is bound. Records mutations in [_fallbackJournal] so removals and saves
+/// reconcile into SQLite once a database is bound again (#1212).
+class _FallbackFirestoreSavedPostsRepository extends FirestoreSavedPostsRepository {
+  _FallbackFirestoreSavedPostsRepository({required this._journal});
+
+  final SavedPostsFallbackJournal _journal;
+
+  @override
+  Future<void> save({
+    required String uid,
+    required String postId,
+    required Map<String, dynamic> data,
+  }) async {
+    await super.save(uid: uid, postId: postId, data: data);
+    await _journal.recordSave(uid: uid, postId: postId, data: data);
+  }
+
+  @override
+  Future<void> remove({required String uid, required String postId}) async {
+    await super.remove(uid: uid, postId: postId);
+    await _journal.recordRemove(uid: uid, postId: postId);
+  }
+}
 
 /// Selects the PowerSync [database] for Saved Posts, for Riverpod readers and
 /// [SavedPostsStore] alike.
@@ -26,6 +54,13 @@ void bindSavedPostsDatabase(PowerSyncDatabase database, {BackendMode? backendMod
   _boundBackendMode = backendMode ?? .powersync;
 }
 
+/// Overrides the selected backend mode without binding a database, for tests
+/// covering the unbound PowerSync fallback path (#1212).
+@visibleForTesting
+void setSavedPostsBackendModeForTesting(BackendMode? backendMode) {
+  _boundBackendMode = backendMode;
+}
+
 /// Clears the bound backend. Tests call this so a later store does not keep a
 /// previous container's PowerSync database.
 void resetSavedPostsRepositorySelection() {
@@ -33,6 +68,7 @@ void resetSavedPostsRepositorySelection() {
   _boundDatabase = null;
   _sharedSyncedSavedPosts = null;
   _sharedSyncedDatabase = null;
+  _fallbackJournal.resetInFlight();
 }
 
 SavedPostsRepository _powerSyncRepository(PowerSyncDatabase? database) {
@@ -44,11 +80,14 @@ SavedPostsRepository _powerSyncRepository(PowerSyncDatabase? database) {
       );
       _hasLoggedPowerSyncWarning = true;
     }
-    return FirestoreSavedPostsRepository();
+    return _FallbackFirestoreSavedPostsRepository(journal: _fallbackJournal);
   }
   if (!identical(_sharedSyncedDatabase, database) || _sharedSyncedSavedPosts == null) {
     _sharedSyncedDatabase = database;
-    _sharedSyncedSavedPosts = PowerSyncSavedPostsRepository.synced(database: database);
+    _sharedSyncedSavedPosts = PowerSyncSavedPostsRepository.synced(
+      database: database,
+      fallbackJournal: _fallbackJournal,
+    );
   }
   return _sharedSyncedSavedPosts!;
 }
