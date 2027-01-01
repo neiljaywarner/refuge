@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,4 +166,51 @@ void main() {
       expect(lastSignal, CalibrationSignal.more);
     },
   );
+
+  testWidgets('failed async save keeps the private note and does not show success', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final goal = AccountabilityGoal.create(title: 'Evening walk');
+    const settlement = RhythmSettlement(
+      settledTier: RhythmTier.gentle,
+      pendingTier: RhythmTier.gentle,
+      isSettled: true,
+      remainingQuietWindow: Duration.zero,
+    );
+    final save = Completer<void>();
+
+    await tester.pumpWidget(
+      _wrapNarrow2x(
+        Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: RefugeCheckInCard(
+              goal: goal,
+              latestCheckIn: null,
+              settlement: settlement,
+              onCheckIn: ({required CheckInStatus status, String? privateNote}) => save.future,
+              onCalibrationSignal: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Keep this note');
+    await tester.ensureVisible(find.text('On Track'));
+    await tester.tap(find.text('On Track'));
+    await tester.pump();
+    expect(find.text('Check-in saved.'), findsNothing);
+    expect(find.text('Keep this note'), findsOneWidget);
+
+    save.completeError(StateError('save failed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Check-in saved.'), findsNothing);
+    expect(find.text('Could not save check-in. Your note is still here.'), findsOneWidget);
+    expect(find.text('Keep this note'), findsOneWidget);
+  });
 }

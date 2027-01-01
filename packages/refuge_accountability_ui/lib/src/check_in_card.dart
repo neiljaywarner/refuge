@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -6,7 +8,10 @@ import 'package:refuge_accountability_core/refuge_accountability_core.dart';
 import 'accountability_theme.dart';
 import 'calibration_dial.dart';
 
-typedef CheckInSubmitCallback = void Function({required CheckInStatus status, String? privateNote});
+typedef CheckInSubmitCallback = FutureOr<void> Function({
+  required CheckInStatus status,
+  String? privateNote,
+});
 
 /// Calm goal card combining one-tap check-ins, optional local-only private note,
 /// shame-free Need Grace feedback, rhythm calibration dial, and optional share.
@@ -37,9 +42,14 @@ class RefugeCheckInCard extends HookWidget {
     final theme = Theme.of(context);
     final lastStatusLabel = latestCheckIn?.status.partnerSafeLabel ?? 'Not yet checked in';
 
-    void submit(CheckInStatus status) {
+    Future<void> submit(CheckInStatus status) async {
       final rawNote = noteController.text.trim();
-      onCheckIn(status: status, privateNote: rawNote.isEmpty ? null : rawNote);
+      try {
+        await onCheckIn(status: status, privateNote: rawNote.isEmpty ? null : rawNote);
+      } catch (_) {
+        confirmationMessage.value = 'Could not save check-in. Your note is still here.';
+        return;
+      }
       noteController.clear();
       confirmationMessage.value = status == CheckInStatus.needGrace
           ? needGraceConfirmationMessage
@@ -79,15 +89,15 @@ class RefugeCheckInCard extends HookWidget {
               runSpacing: 8,
               children: [
                 FilledButton.tonal(
-                  onPressed: () => submit(CheckInStatus.onTrack),
+                  onPressed: () => unawaited(submit(CheckInStatus.onTrack)),
                   child: Text(CheckInStatus.onTrack.label),
                 ),
                 FilledButton.tonal(
-                  onPressed: () => submit(CheckInStatus.showingUp),
+                  onPressed: () => unawaited(submit(CheckInStatus.showingUp)),
                   child: Text(CheckInStatus.showingUp.label),
                 ),
                 OutlinedButton(
-                  onPressed: () => submit(CheckInStatus.needGrace),
+                  onPressed: () => unawaited(submit(CheckInStatus.needGrace)),
                   child: Text(CheckInStatus.needGrace.label),
                 ),
               ],
