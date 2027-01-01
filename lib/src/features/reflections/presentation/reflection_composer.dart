@@ -12,6 +12,9 @@ import '../../fellowship_spaces/domain/fellowship_space.dart';
 import '../../memes/domain/calm_meme.dart';
 import '../../auth/presentation/demo_read_only_notice.dart';
 import '../../memes/presentation/meme_gallery_modal.dart';
+import '../../storage/data/inline_post_photo_upload.dart';
+import '../../storage/data/gateway_storage_repository.dart';
+import '../../storage/data/storage_repository.dart';
 
 /// Collapsed composer placeholder.
 ///
@@ -45,6 +48,12 @@ const kToneOptions = [
   '[Praise Report]',
   '[Other]',
 ];
+
+/// Storage repository from the nearest [ProviderScope], or `null` in hosts without one.
+StorageRepository? _storageOrNull(BuildContext context) {
+  final scope = context.getInheritedWidgetOfExactType<UncontrolledProviderScope>();
+  return scope?.container.read(storageRepositoryProvider);
+}
 
 /// Composes unhurried reflections using declarative Flutter Hooks for text editing controllers.
 class ReflectionComposer extends HookWidget {
@@ -151,11 +160,35 @@ class ReflectionComposer extends HookWidget {
 
       isPublishing.value = true;
       try {
+        var imageUrlToPublish = effectiveImageUrl;
+        final storage = _storageOrNull(context);
+        if (storage is GatewayStorageRepository && isInlineImageDataUrl(effectiveImageUrl)) {
+          try {
+            imageUrlToPublish = await uploadInlinePostPhoto(
+              storage: storage,
+              imageUrl: effectiveImageUrl,
+              spaceSlug: selectedSpace,
+            );
+          } on InlinePostPhotoUploadException catch (error) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                key: const Key('reflection_photo_upload_failed_snackbar'),
+                content: Text(error.message, style: const TextStyle(fontSize: 12)),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                duration: const Duration(seconds: 4),
+              ),
+            );
+            return;
+          }
+          if (!context.mounted) return;
+        }
+
         final status = await onSubmit(
           content: text,
           toneTag: selectedTone.value,
           specialInterestTag: specialInterest,
-          imageUrl: effectiveImageUrl,
+          imageUrl: imageUrlToPublish,
         );
         if (!context.mounted) return;
 
