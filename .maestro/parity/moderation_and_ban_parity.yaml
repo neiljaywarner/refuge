@@ -28,10 +28,12 @@ tags:
     direction: DOWN
     timeout: 20000
 - tapOn: ".*Members Section & Directory.*"
+# Caleb Stone is no longer listed in the dev directory. Open the first listed
+# member instead. Match the card (starts with its initials), not its Message button.
 - extendedWaitUntil:
-    visible: ".*Caleb Stone.*"
+    visible: "BT.*Bema Demo Tester.*"
     timeout: 20000
-- tapOn: ".*Caleb Stone.*"
+- tapOn: "BT.*Bema Demo Tester.*"
 # The directory shows the same name, so wait for a control that only the
 # member profile dialog has before the negative checks.
 - extendedWaitUntil:
