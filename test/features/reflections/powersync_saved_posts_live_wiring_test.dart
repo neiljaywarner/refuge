@@ -9,6 +9,7 @@ import 'package:powersync/powersync.dart';
 import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart';
 import 'package:refuge4serverpod/src/core/config/saved_posts_backend_mode.dart';
+import 'package:refuge4serverpod/src/core/sync/feature_votes_sync_schema.dart';
 import 'package:refuge4serverpod/src/core/sync/gateway_powersync_connector.dart';
 import 'package:refuge4serverpod/src/core/sync/saved_posts_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
@@ -572,5 +573,189 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNull);
     });
+
+    test(
+      'ownership-rejected save and remove persist in fallback journal and replay on claim',
+      () async {
+        final db = PowerSyncDatabase(
+          schema: Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]),
+          path: dbPath,
+        );
+        addTearDown(db.close);
+        await db.initialize();
+
+        Future<void> setOwner(String uid) async {
+          await db.execute('DELETE FROM sync_owner');
+          await db.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', uid]);
+        }
+
+        // Member A currently owns sync_owner (simulating the brief auth-switch window).
+        await setOwner('member-a');
+        final journal = SavedPostsFallbackJournal();
+        final repo = PowerSyncSavedPostsRepository.synced(
+          database: db,
+          fallbackJournal: journal,
+          clock: () => DateTime.utc(2026, 12, 27, 12),
+        );
+
+        // Member B saves post-1 while member A still owns sync_owner.
+        await repo.save(
+          uid: 'member-b',
+          postId: 'post-1',
+          data: const {'content': 'queued during switch'},
+        );
+        // Nothing enters member A's SQLite queue, yet member B reads the saved post immediately.
+        expect(await db.getNextCrudTransaction(), isNull);
+        expect(await repo.readSavedIds('member-b'), {'post-1'});
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(savedPostsFallbackJournalKey('member-b')), isNotNull);
+
+        // Once member B claims sync_owner, the journaled save replays into SQLite & ps_crud.
+        await setOwner('member-b');
+        expect(await repo.readSavedIds('member-b'), {'post-1'});
+        expect(prefs.getString(savedPostsFallbackJournalKey('member-b')), isNull);
+        final putTx = await db.getNextCrudTransaction();
+        expect(putTx, isNotNull);
+        expect(putTx!.crud.single.id, 'member-b|post-1');
+        expect(putTx.crud.single.op, UpdateType.put);
+        await putTx.complete();
+
+        // Member A temporarily owns sync_owner again while member B removes post-1.
+        await setOwner('member-a');
+        await repo.remove(uid: 'member-b', postId: 'post-1');
+        expect(await db.getNextCrudTransaction(), isNull);
+        expect(await repo.readSavedIds('member-b'), isEmpty);
+
+        // Once member B owns sync_owner again, the removal replays and enqueues DELETE.
+        await setOwner('member-b');
+        expect(await repo.readSavedIds('member-b'), isEmpty);
+        expect(prefs.getString(savedPostsFallbackJournalKey('member-b')), isNull);
+        final deleteTx = await db.getNextCrudTransaction();
+        expect(deleteTx, isNotNull);
+        expect(deleteTx!.crud.single.id, 'member-b|post-1');
+        expect(deleteTx.crud.single.op, UpdateType.delete);
+      },
+    );
+
+    test(
+      'ownership-rejected save and remove throw StateError when no fallback journal exists',
+      () async {
+        final db = PowerSyncDatabase(
+          schema: Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]),
+          path: dbPath,
+        );
+        addTearDown(db.close);
+        await db.initialize();
+        await db.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-a']);
+
+        final repo = PowerSyncSavedPostsRepository.synced(database: db);
+        await expectLater(
+          repo.save(uid: 'member-b', postId: 'post-1', data: const {'content': 'blocked'}),
+          throwsStateError,
+        );
+        await expectLater(repo.remove(uid: 'member-b', postId: 'post-1'), throwsStateError);
+        expect(await db.getNextCrudTransaction(), isNull);
+      },
+    );
+
+    test('remove clears stale pending journal save when ownership flips before delete', () async {
+      final db = PowerSyncDatabase(
+        schema: Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]),
+        path: dbPath,
+      );
+      addTearDown(db.close);
+      await db.initialize();
+
+      // Seed an existing row for member-b, then hand sync_owner to member-a.
+      await db.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-b']);
+      final journal = SavedPostsFallbackJournal();
+      final repo = PowerSyncSavedPostsRepository.synced(database: db, fallbackJournal: journal);
+      await repo.save(
+        uid: 'member-b',
+        postId: 'post-1',
+        data: const {'content': 'initial', 'savedAt': '2026-12-26T10:00:00.000Z'},
+      );
+      await db.execute('DELETE FROM sync_owner');
+      await db.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-a']);
+      await journal.recordSave(
+        uid: 'member-b',
+        postId: 'post-1',
+        data: const {'content': 'stale-journal-save', 'savedAt': '2026-12-27T10:00:00.000Z'},
+      );
+
+      // Flip sync_owner to member-b between the reconcile callback and the delete.
+      await journal.applyMutation(
+        uid: 'member-b',
+        postId: 'post-1',
+        fallbackEntry: const SavedPostsFallbackEntry(isSave: false),
+        onReconcileSave: (_, _) async {
+          await db.execute('DELETE FROM sync_owner');
+          await db.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-b']);
+          return false;
+        },
+        onReconcileRemove: (_) async => false,
+        apply: () async {
+          await db.execute('DELETE FROM belong_saved_posts WHERE user_id = ? AND post_id = ?', [
+            'member-b',
+            'post-1',
+          ]);
+          return true;
+        },
+      );
+
+      // The stale pending save was cleared and cannot resurrect post-1 on read.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(savedPostsFallbackJournalKey('member-b')), isNull);
+      expect(await repo.readSavedIds('member-b'), isEmpty);
+    });
+
+    test(
+      'pending removal stays in journal until downloaded server row is deleted or sync finishes',
+      () async {
+        final db = await openDatabase();
+        addTearDown(db.close);
+        final journal = SavedPostsFallbackJournal();
+        await journal.recordRemove(uid: 'member-a', postId: 'post-1');
+
+        var synced = false;
+        final repo = PowerSyncSavedPostsRepository.synced(
+          database: db,
+          fallbackJournal: journal,
+          hasInitialSyncCompleted: () => synced,
+        );
+
+        // Fresh local DB before initial sync: 0 rows match locally, so keep the removal pending.
+        expect(await repo.readSavedIds('member-a'), isEmpty);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNotNull);
+        expect(await db.getNextCrudTransaction(), isNull);
+
+        // Simulate PowerSync downloading the server row directly into ps_data__belong_saved_posts.
+        await db.execute('INSERT INTO ps_data__belong_saved_posts (id, data) VALUES (?, ?)', [
+          'member-a|post-1',
+          jsonEncode({
+            'user_id': 'member-a',
+            'post_id': 'post-1',
+            'data': jsonEncode({'id': 'post-1', 'content': 'from-server', 'isSaved': true}),
+            'saved_at': '2026-12-26T10:00:00.000Z',
+          }),
+        ]);
+
+        // Next read reconciles against the downloaded row, queues DELETE, and clears the journal.
+        expect(await repo.readSavedIds('member-a'), isEmpty);
+        expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNull);
+        final deleteTx = await db.getNextCrudTransaction();
+        expect(deleteTx, isNotNull);
+        expect(deleteTx!.crud.single.table, 'belong_saved_posts');
+        expect(deleteTx.crud.single.id, 'member-a|post-1');
+        expect(deleteTx.crud.single.op, UpdateType.delete);
+
+        // After initial sync completes, removing an already-absent post clears the journal cleanly.
+        synced = true;
+        await journal.recordRemove(uid: 'member-a', postId: 'already-gone');
+        expect(await repo.readSavedIds('member-a'), isEmpty);
+        expect(prefs.getString(savedPostsFallbackJournalKey('member-a')), isNull);
+      },
+    );
   });
 }

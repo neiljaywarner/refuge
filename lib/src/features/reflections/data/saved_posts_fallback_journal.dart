@@ -75,33 +75,103 @@ class SavedPostsFallbackJournal {
       final prefs = await _safePrefs();
       if (prefs == null) return;
       final key = savedPostsFallbackJournalKey(owner);
-      final raw = prefs.getString(key);
-      if (raw == null || raw.isEmpty) return;
-      final entries = _decode(raw);
-      if (entries.isEmpty) {
-        await prefs.remove(key);
-        return;
-      }
-      final pending = Map<String, SavedPostsFallbackEntry>.from(entries);
-      try {
-        for (final entry in entries.entries) {
-          final applied = entry.value.isSave
-              ? await onSave(entry.key, entry.value.data ?? const <String, dynamic>{})
-              : await onRemove(entry.key);
-          if (applied) {
-            pending.remove(entry.key);
-          }
-        }
-      } finally {
-        if (pending.isEmpty) {
-          await prefs.remove(key);
-        } else {
-          await prefs.setString(key, _encode(pending));
-        }
-      }
+      final pending = await _reconcileLoaded(
+        prefs: prefs,
+        key: key,
+        onSave: onSave,
+        onRemove: onRemove,
+      );
       remaining = Map<String, SavedPostsFallbackEntry>.unmodifiable(pending);
     });
     return remaining;
+  }
+
+  /// Reconciles pending fallback entries for [uid], then runs [apply] for
+  /// [postId] inside the same per-member serialization chain.
+  ///
+  /// When [apply] returns `true`, any stale pending entry for `(uid, postId)`
+  /// is removed so it cannot resurrect or overwrite the applied write. When
+  /// [apply] returns `false`, [fallbackEntry] is persisted so reads reflect it
+  /// immediately and a later reconcile replays it once the database accepts it.
+  ///
+  /// Returns `true` when the mutation was either applied to SQLite or durably
+  /// persisted in the journal, and `false` only when [SharedPreferences] was
+  /// unavailable and [apply] returned `false`.
+  Future<bool> applyMutation({
+    required String uid,
+    required String postId,
+    required SavedPostsFallbackEntry fallbackEntry,
+    required Future<bool> Function(String postId, Map<String, dynamic> data) onReconcileSave,
+    required Future<bool> Function(String postId) onReconcileRemove,
+    required Future<bool> Function() apply,
+  }) async {
+    final owner = uid.trim();
+    if (owner.isEmpty || postId.trim().isEmpty) return true;
+    var preserved = false;
+    await _serialize(owner, () async {
+      final prefs = await _safePrefs();
+      if (prefs == null) {
+        preserved = await apply();
+        return;
+      }
+      final key = savedPostsFallbackJournalKey(owner);
+      final pending = await _reconcileLoaded(
+        prefs: prefs,
+        key: key,
+        onSave: onReconcileSave,
+        onRemove: onReconcileRemove,
+      );
+      final applied = await apply();
+      if (applied) {
+        pending.remove(postId);
+      } else {
+        pending[postId] = fallbackEntry;
+      }
+      await _persist(prefs, key, pending);
+      preserved = true;
+    });
+    return preserved;
+  }
+
+  Future<Map<String, SavedPostsFallbackEntry>> _reconcileLoaded({
+    required SharedPreferences prefs,
+    required String key,
+    required Future<bool> Function(String postId, Map<String, dynamic> data) onSave,
+    required Future<bool> Function(String postId) onRemove,
+  }) async {
+    final raw = prefs.getString(key);
+    if (raw == null || raw.isEmpty) return <String, SavedPostsFallbackEntry>{};
+    final entries = _decode(raw);
+    if (entries.isEmpty) {
+      await prefs.remove(key);
+      return <String, SavedPostsFallbackEntry>{};
+    }
+    final pending = Map<String, SavedPostsFallbackEntry>.from(entries);
+    try {
+      for (final entry in entries.entries) {
+        final applied = entry.value.isSave
+            ? await onSave(entry.key, entry.value.data ?? const <String, dynamic>{})
+            : await onRemove(entry.key);
+        if (applied) {
+          pending.remove(entry.key);
+        }
+      }
+    } finally {
+      await _persist(prefs, key, pending);
+    }
+    return pending;
+  }
+
+  Future<void> _persist(
+    SharedPreferences prefs,
+    String key,
+    Map<String, SavedPostsFallbackEntry> pending,
+  ) async {
+    if (pending.isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, _encode(pending));
+    }
   }
 
   Future<void> _serialize(String owner, Future<void> Function() action) {
