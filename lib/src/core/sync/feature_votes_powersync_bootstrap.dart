@@ -34,6 +34,7 @@ class FeatureVotesPowerSyncHandle {
     required this._getIdToken,
     this._httpClient,
     required this._sharedTabDrain,
+    required this._shutdownDrainTimeout,
     this._demoToken,
   });
 
@@ -57,6 +58,8 @@ class FeatureVotesPowerSyncHandle {
   var _drainingOwnedQueue = false;
   Future<void>? _activeDrain;
   var _disposed = false;
+  final Duration _shutdownDrainTimeout;
+  final _connectors = <GatewayPowerSyncConnector>{};
   final _uploadFailures = StreamController<GatewayUploadFailure?>.broadcast();
 
   String? _lastAuthUid;
@@ -108,6 +111,13 @@ class FeatureVotesPowerSyncHandle {
         return;
       }
       await _claimQueue(uid);
+      // Forget replaced connectors that no longer touch the database.
+      for (final old in _connectors.toList()) {
+        if (!old.hasActiveUploads) {
+          unawaited(old.cancelUploads());
+          _connectors.remove(old);
+        }
+      }
       final connector = _connector = GatewayPowerSyncConnector(
         gatewayBaseUrl: endpoints.gatewayBaseUrl,
         powerSyncUrl: endpoints.powerSyncUrl,
@@ -120,6 +130,7 @@ class FeatureVotesPowerSyncHandle {
         onUploadConfirmed: () => _recordUploadFailure(null),
         expectedOwnerUid: uid,
       );
+      _connectors.add(connector);
       await database.connect(connector: connector);
       // Writes queued before this claim or member change must not wait for a new edit:
       // the shared worker may upload through another member's connector, which skips them.
@@ -204,7 +215,19 @@ class FeatureVotesPowerSyncHandle {
     // A pending sign-in may have started the timer after the first cancellation.
     _ownedQueueTimer?.cancel();
     _ownedQueueTimer = null;
-    // Let an in-flight drain release the cross-tab upload lock before the database closes.
+    // Give an in-flight drain a short chance to finish. Then cancel all uploads
+    // and release their cross-tab locks before the database closes.
+    final activeDrain = _activeDrain;
+    if (activeDrain != null && _drainingOwnedQueue) {
+      final deadline = Completer<void>();
+      final timer = Timer(_shutdownDrainTimeout, () => deadline.complete());
+      try {
+        await Future.any<void>([activeDrain, deadline.future]);
+      } finally {
+        timer.cancel();
+      }
+    }
+    await Future.wait([for (final connector in _connectors) connector.cancelUploads()]);
     await _activeDrain;
     await database.disconnect();
     await database.close();
@@ -272,6 +295,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
   bool sharedTabDrain = kIsWeb,
   Future<void> Function(PowerSyncDatabase database)? initializeDatabase,
   Duration initializeTimeout = const Duration(seconds: 10),
+  Duration shutdownDrainTimeout = const Duration(seconds: 5),
 }) async {
   if (flavor.isProduction || (backendMode != .powersync && savedPostsBackendMode != .powersync)) {
     return null;
@@ -301,6 +325,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
       getIdToken: getIdToken ?? _defaultGetIdToken,
       httpClient: httpClient,
       sharedTabDrain: sharedTabDrain,
+      shutdownDrainTimeout: shutdownDrainTimeout,
       demoToken: () => preProdDemoSessionStore.session?.token,
     );
     handle._listenDemoSessions();

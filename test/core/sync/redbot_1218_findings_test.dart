@@ -131,29 +131,92 @@ void main() {
       expect(voted.votes, 1);
     });
 
+    Future<void> completeFullSync({int? priority}) async {
+      await database.execute(
+        'INSERT OR REPLACE INTO ps_sync_state (priority, last_synced_at) VALUES (?, ?)',
+        [
+          priority ?? StreamPriority.fullSyncPriority.priorityNumber,
+          DateTime.now().microsecondsSinceEpoch,
+        ],
+      );
+      // Reopen so the SDK loads the persisted sync status, as on an app restart.
+      await database.close();
+      database = PowerSyncDatabase(
+        schema: Schema([...featureVotesSyncSchema.tables, syncOwnerTable]),
+        path: '${tempDir.path}/fresh.db',
+      );
+      await database.initialize();
+    }
+
+    Future<List<Object?>> priorityStatus() async {
+      final row = await database.getOptional('SELECT powersync_offline_sync_status() AS status');
+      final status = jsonDecode(row!['status']! as String) as Map<String, Object?>;
+      return status['priority_status']! as List<Object?>;
+    }
+
+    test('a vote is saved through the default path after a full sync', () async {
+      await completeFullSync();
+      expect(database.currentStatus.hasSynced, isTrue);
+      expect(await priorityStatus(), contains(containsPair('has_synced', true)));
+      final repo = PowerSyncFeatureVotesRepository.synced(
+        database: database,
+        requireSyncOwner: true,
+      );
+      final voted = await repo.vote(featureId: 'feature-1', voterId: 'member-a', wantVoted: true);
+      expect(voted.votes, 1);
+      expect((await repo.readVote('feature-1'))?.voterIds, ['member-a']);
+      expect(await database.getNextCrudTransaction(), isNotNull);
+    });
+
+    test('a partial sync does not allow a vote through the default path', () async {
+      await completeFullSync(priority: 1);
+      final repo = PowerSyncFeatureVotesRepository.synced(
+        database: database,
+        requireSyncOwner: true,
+      );
+      await expectLater(
+        repo.vote(featureId: 'feature-1', voterId: 'member-a', wantVoted: true),
+        throwsStateError,
+      );
+      expect(await database.getNextCrudTransaction(), isNull);
+    });
+
     test(
       'clearing the replica on member switch resets offline sync status and blocks votes',
       () async {
+        await completeFullSync();
+        final repo = PowerSyncFeatureVotesRepository.synced(
+          database: database,
+          requireSyncOwner: true,
+        );
+        await repo.vote(featureId: 'feature-1', voterId: 'member-a', wantVoted: true);
+        expect(
+          await priorityStatus(),
+          contains(
+            allOf(
+              containsPair('priority', StreamPriority.fullSyncPriority.priorityNumber),
+              containsPair('has_synced', true),
+            ),
+          ),
+        );
+
         await database.writeTransaction((tx) async {
           await tx.execute('SELECT powersync_clear(0)');
           await tx.execute('DELETE FROM sync_owner');
           await tx.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', ['owner', 'member-b']);
         });
-        final statusRow = await database.getOptional(
-          'SELECT powersync_offline_sync_status() AS status',
+        final cleared = await priorityStatus();
+        expect(
+          cleared.whereType<Map<Object?, Object?>>().any((entry) => entry['has_synced'] == true),
+          isFalse,
         );
-        final status = jsonDecode(statusRow!['status']! as String) as Map<String, Object?>;
-        expect(status['has_synced'], isNot(true));
 
-        final repo = PowerSyncFeatureVotesRepository.synced(
-          database: database,
-          requireSyncOwner: true,
-        );
         await expectLater(
           repo.vote(featureId: 'feature-1', voterId: 'member-b', wantVoted: true),
           throwsStateError,
         );
         expect(await database.getNextCrudTransaction(), isNull);
+        expect(await database.getOptional('SELECT id FROM feature_votes'), isNull);
       },
     );
 

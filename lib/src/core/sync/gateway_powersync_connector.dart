@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -87,6 +88,52 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   final bool _ownsClient;
   final String? expectedOwnerUid;
 
+  final _uploadCancellation = Completer<void>();
+  final _activeUploads = <Completer<void>>{};
+
+  /// Whether any upload through this connector is still using the database.
+  bool get hasActiveUploads => _activeUploads.isNotEmpty;
+
+  /// Cancels uploads and waits until they have released their upload leases.
+  ///
+  /// Queued transactions that were not completed stay in the database for a
+  /// later upload. The connector cannot upload again after cancellation.
+  Future<void> cancelUploads() async {
+    if (!_uploadCancellation.isCompleted) _uploadCancellation.complete();
+    await Future.wait([for (final upload in _activeUploads) upload.future]);
+  }
+
+  void _checkUploadActive() {
+    if (_uploadCancellation.isCompleted) {
+      throw const GatewayAuthException(409, 'Upload cancelled during shutdown');
+    }
+  }
+
+  Future<T> _awaitUpload<T>(Future<T> operation) {
+    if (_uploadCancellation.isCompleted) {
+      operation.ignore();
+      return Future<T>.error(const GatewayAuthException(409, 'Upload cancelled during shutdown'));
+    }
+    return Future.any<T>([
+      operation,
+      _uploadCancellation.future.then<T>(
+        (_) => throw const GatewayAuthException(409, 'Upload cancelled during shutdown'),
+      ),
+    ]);
+  }
+
+  Future<void> _trackUpload(Future<void> Function() action) async {
+    final done = Completer<void>();
+    _activeUploads.add(done);
+    try {
+      _checkUploadActive();
+      await action();
+    } finally {
+      _activeUploads.remove(done);
+      done.complete();
+    }
+  }
+
   /// True only after the latest `/batch` upload received a 2xx response.
   var lastUploadConfirmed = false;
 
@@ -118,7 +165,14 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   }
 
   @override
-  Future<PowerSyncCredentials?> fetchCredentials() async {
+  Future<PowerSyncCredentials?> fetchCredentials() {
+    if (_uploadCancellation.isCompleted) return Future.value();
+    // The SDK disconnects only after its credential request returns, so shutdown
+    // must interrupt credential retrieval as well as uploads.
+    return _awaitUpload(_fetchCredentials());
+  }
+
+  Future<PowerSyncCredentials?> _fetchCredentials() async {
     final demo = demoToken?.call()?.trim();
     if (demo != null && demo.isNotEmpty) {
       _requireSecureGateway();
@@ -131,7 +185,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         expiresAt: PowerSyncCredentials.getExpiryDate(resolved),
       );
     }
-    final idToken = (await getIdToken())?.trim();
+    final idToken = (await getIdToken().timeout(requestTimeout))?.trim();
     if (idToken == null || idToken.isEmpty) return null;
     _requireSecureGateway();
 
@@ -195,7 +249,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     final renew = renewDemoToken;
     if (renew == null) return null;
     try {
-      return (await renew())?.trim();
+      return (await renew().timeout(requestTimeout))?.trim();
     } on Exception {
       return null;
     }
@@ -209,7 +263,11 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   /// Databases whose `sync_upload_lock` table this isolate already created.
   static final _lockTablesReady = Expando<bool>('sync_upload_lock ready');
 
-  static Future<void> _ensureUploadLockTable(PowerSyncDatabase database) async {
+  static Future<void> _ensureUploadLockTable(
+    PowerSyncDatabase database,
+    void Function() checkActive,
+  ) async {
+    checkActive();
     if (_lockTablesReady[database] ?? false) return;
     await database.execute(
       'CREATE TABLE IF NOT EXISTS sync_upload_lock '
@@ -223,13 +281,17 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   /// Browser tabs share one database, and on web the shared sync worker uploads
   /// through whichever tab connected first. The tab that owns the queue may
   /// upload it directly, so every upload path takes this lock first.
-  static Future<String?> _claimUploadLock(PowerSyncDatabase database) async {
-    await _ensureUploadLockTable(database);
+  static Future<String?> _claimUploadLock(
+    PowerSyncDatabase database,
+    void Function() checkActive,
+  ) async {
+    await _ensureUploadLockTable(database, checkActive);
     final holder = '$_lockHolder-${_lockCounter++}';
     final now = DateTime.now().millisecondsSinceEpoch;
     await database.execute(
       'INSERT OR IGNORE INTO sync_upload_lock (id, holder, expires_at) VALUES (1, NULL, 0)',
     );
+    checkActive();
     await database.execute(
       'UPDATE sync_upload_lock SET holder = ?, expires_at = ? '
       'WHERE id = 1 AND (holder IS NULL OR expires_at < ?)',
@@ -240,12 +302,17 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   }
 
   /// Extends [holder]'s lease. Returns false when another uploader took the lock.
-  static Future<bool> _renewUploadLock(PowerSyncDatabase database, String holder) async {
+  static Future<bool> _renewUploadLock(
+    PowerSyncDatabase database,
+    String holder,
+    void Function() checkActive,
+  ) async {
     final expires = DateTime.now().millisecondsSinceEpoch + _uploadLockLease.inMilliseconds;
     await database.execute(
       'UPDATE sync_upload_lock SET expires_at = ? WHERE id = 1 AND holder = ?',
       [expires, holder],
     );
+    checkActive();
     final row = await database.getOptional('SELECT holder FROM sync_upload_lock WHERE id = 1');
     return row?['holder'] == holder;
   }
@@ -263,25 +330,31 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   ///
   /// Does nothing while another member owns the queue, so it never uploads or
   /// discards rows queued by that member.
-  Future<void> uploadOwnedQueue(PowerSyncDatabase database) async {
+  Future<void> uploadOwnedQueue(PowerSyncDatabase database) => _trackUpload(() async {
     if (expectedOwnerUid != null) {
       final owner = (await database.getOptional('SELECT uid FROM sync_owner'))?['uid'];
       if (owner != expectedOwnerUid) return;
     }
+    _checkUploadActive();
     if (await database.getNextCrudTransaction() == null) return;
+    _checkUploadActive();
     await uploadData(database);
-  }
+  });
 
   @override
-  Future<void> uploadData(PowerSyncDatabase database) async {
+  Future<void> uploadData(PowerSyncDatabase database) =>
+      _trackUpload(() => _uploadLocked(database));
+
+  Future<void> _uploadLocked(PowerSyncDatabase database) async {
     String? holder;
     for (var attempt = 0; holder == null; attempt++) {
-      holder = await _claimUploadLock(database);
+      _checkUploadActive();
+      holder = await _claimUploadLock(database, _checkUploadActive);
       if (holder != null) break;
       if (attempt >= 400) {
         throw const GatewayAuthException(409, 'Another tab is uploading the queue');
       }
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await _awaitUpload(Future<void>.delayed(const Duration(milliseconds: 50)));
     }
     try {
       await _uploadTransactions(database, holder);
@@ -291,8 +364,11 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
   }
 
   /// Renews [holder]'s lease, or stops this upload when another uploader took the lock.
-  static Future<void> _requireUploadLock(PowerSyncDatabase database, String holder) async {
-    if (!await _renewUploadLock(database, holder)) {
+  Future<void> _requireUploadLock(PowerSyncDatabase database, String holder) async {
+    _checkUploadActive();
+    final renewed = await _renewUploadLock(database, holder, _checkUploadActive);
+    _checkUploadActive();
+    if (!renewed) {
       throw const GatewayAuthException(409, 'Another tab took over the upload lock');
     }
   }
@@ -305,6 +381,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
     CrudTransaction tx,
   ) async {
     await _requireUploadLock(database, holder);
+    _checkUploadActive();
     await tx.complete();
   }
 
@@ -313,6 +390,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
       // Keep the lease alive across a long backlog, and stop if another tab took the lock.
       await _requireUploadLock(database, holder);
       final tx = await database.getNextCrudTransaction();
+      _checkUploadActive();
       if (tx == null) break;
       final crud = [
         for (final entry in tx.crud)
@@ -326,40 +404,45 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
 
       lastUploadConfirmed = false;
       _requireSecureGateway();
-      final credentials = await getCredentialsCached();
+      final credentials = await _awaitUpload(getCredentialsCached());
+      _checkUploadActive();
       if (credentials == null || credentials.token.isEmpty) {
         throw const GatewayAuthException(401, 'Not signed in for batch upload');
       }
 
       if (expectedOwnerUid != null) {
         final owner = (await database.getOptional('SELECT uid FROM sync_owner'))?['uid'];
+        _checkUploadActive();
         if (owner != expectedOwnerUid) {
           throw const GatewayAuthException(409, 'Upload queue belongs to another member');
         }
       }
-      // Credential retrieval has no timeout. If the lease lapsed meanwhile and another
+      // If the lease lapsed during credential retrieval and another
       // uploader sent this transaction and later ones, posting the saved copy now would
       // resend it out of order.
       await _requireUploadLock(database, holder);
 
-      final response = await _httpClient
-          .post(
-            _endpoint('/batch'),
-            headers: {
-              'authorization': 'Bearer ${credentials.token}',
-              'content-type': 'application/json',
-              'accept': 'application/json',
-            },
-            body: jsonEncode({'crud': crud}),
-          )
-          .timeout(requestTimeout);
+      final response = await _awaitUpload(
+        _httpClient
+            .post(
+              _endpoint('/batch'),
+              headers: {
+                'authorization': 'Bearer ${credentials.token}',
+                'content-type': 'application/json',
+                'accept': 'application/json',
+              },
+              body: jsonEncode({'crud': crud}),
+            )
+            .timeout(requestTimeout),
+      );
+      _checkUploadActive();
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         lastUploadConfirmed = true;
         lastUploadFailure = null;
         await _completeIfHeld(database, holder, tx);
         try {
-          onUploadConfirmed?.call();
+          if (!_uploadCancellation.isCompleted) onUploadConfirmed?.call();
         } on Object {
           // Delivery already completed; a notification failure must not fail the upload.
         }
@@ -374,7 +457,7 @@ class GatewayPowerSyncConnector extends PowerSyncBackendConnector {
         lastUploadFailure = failure;
         await _completeIfHeld(database, holder, tx);
         try {
-          onUploadRejected?.call(failure);
+          if (!_uploadCancellation.isCompleted) onUploadRejected?.call(failure);
         } on Object {
           // Surface the refusal even if the notification sink throws.
         }

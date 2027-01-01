@@ -32,6 +32,7 @@ test/core/sync/preprod_demo_connector_test.dart
 test/core/sync/preprod_demo_expiry_test.dart
 test/core/sync/redbot_1218_findings_test.dart
 test/core/sync/secure_origin_test.dart
+test/core/sync/shutdown_drain_1223_test.dart
 test/core/sync/upload_lock_1223_test.dart
 test/core/theme/refuge_text_styles_test.dart
 test/features/about/about_build_stamp_test.dart

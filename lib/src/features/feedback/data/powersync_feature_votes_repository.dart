@@ -96,7 +96,19 @@ class PowerSyncFeatureVotesRepository implements FeatureVotesRepository {
           final decoded = rawStatus is String && rawStatus.isNotEmpty
               ? jsonDecode(rawStatus)
               : null;
-          firstSyncDone = decoded is Map && decoded['has_synced'] == true;
+          // PowerSync reports sync completion per priority. Like the SDK, treat
+          // the replica as downloaded only when its full-sync entry has synced.
+          final priorities = decoded is Map ? decoded['priority_status'] : null;
+          firstSyncDone = false;
+          if (priorities is List) {
+            for (final entry in priorities) {
+              if (entry is Map &&
+                  entry['priority'] == StreamPriority.fullSyncPriority.priorityNumber) {
+                firstSyncDone = entry['has_synced'] == true && entry['last_synced_at'] is int;
+                break;
+              }
+            }
+          }
         }
         if (!firstSyncDone) {
           throw StateError('The vote was not saved because votes have not finished downloading');
