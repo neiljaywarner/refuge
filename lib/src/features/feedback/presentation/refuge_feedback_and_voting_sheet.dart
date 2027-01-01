@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:refuge_feedback_ui/refuge_feedback_ui.dart';
 
 import '../../../core/presentation/system_insets.dart';
 import '../../storage/data/storage_repository.dart';
@@ -18,9 +17,7 @@ import '../data/vote_storage_service.dart';
 import '../domain/feature_votes_repository.dart';
 import '../domain/feedback_and_voting_models.dart';
 import '../domain/feedback_source_stamp.dart';
-import '../domain/feedback_success_copy.dart';
 import '../domain/local_feedback_receipt.dart';
-import '../domain/optional_feedback_contact.dart';
 import 'feedback_drawing_canvas.dart';
 
 /// State notifier managing community feature votes via the pluggable
@@ -355,6 +352,126 @@ final featureVotingProvider = NotifierProvider<FeatureVotingNotifier, List<Votab
   FeatureVotingNotifier.new,
 );
 
+const _belongFeedbackCopy = RefugeFeedbackCopy(
+  sheetTitle: 'Belong Roadmap & Feedback',
+  sheetSubtitle: '1-tap feature voting + literal, low-pressure feedback',
+  starRatingTitle: 'How do you like Belong on the Spectrum?',
+  neutralPromptTitle: 'What would make Belong clearer or calmer for you?',
+);
+
+FeedbackSentiment _toAppSentiment(RefugeFeedbackSentiment sentiment) => switch (sentiment) {
+  RefugeFeedbackSentiment.happy => FeedbackSentiment.happy,
+  RefugeFeedbackSentiment.neutral => FeedbackSentiment.neutral,
+  RefugeFeedbackSentiment.sad => FeedbackSentiment.sad,
+};
+
+String _formatFeedbackError(Object error) {
+  if (error is FirebaseException) {
+    return 'Could not submit feedback to cloud: ${error.message ?? error.code}. '
+        'Your note and drawing are safely preserved so you can retry.';
+  }
+  return 'Could not submit feedback: $error. '
+      'Your note and drawing are safely preserved so you can retry.';
+}
+
+class _BelongFeedbackSubmissionSink implements RefugeFeedbackSubmissionSink {
+  const _BelongFeedbackSubmissionSink({
+    required this.storageRepository,
+    required this.votingNotifier,
+  });
+
+  final StorageRepository storageRepository;
+  final FeatureVotingNotifier votingNotifier;
+
+  @override
+  Future<RefugeFeedbackSubmissionResult> submit(RefugeFeedbackSubmissionRequest request) async {
+    final sentiment = _toAppSentiment(request.sentiment);
+    String? attachmentUrl;
+    final attachmentBytes = request.drawingAttachment;
+
+    if (attachmentBytes != null) {
+      attachmentUrl = await storageRepository.uploadFeedbackAttachment(
+        bytes: attachmentBytes,
+        filename: 'scribble_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+    }
+
+    final result = await votingNotifier.submitFeedback(
+      sentiment: sentiment,
+      message: request.message,
+      rating: request.rating,
+      contactEmail: request.contact,
+      attachmentUrl: attachmentUrl,
+      screenshotAttachment: attachmentBytes,
+      submissionId: request.submissionId,
+    );
+
+    final hostedUpload = FeedbackAttachmentRef.isHostedUpload(attachmentUrl);
+    final keptDrawing = attachmentBytes != null && !hostedUpload;
+    final stamp = FeedbackSourceStamp.current();
+    final summary = StringBuffer()
+      ..writeln(
+        '[Belong ${request.rating}★ · ${sentiment.label} (${sentiment.subtitle})] ${request.message}',
+      )
+      ..writeln('Source environment: ${stamp.sourceEnvironment} (${stamp.sourceHost})');
+    if (request.contact != null && request.contact!.isNotEmpty) {
+      summary.writeln('From: ${request.contact}');
+    }
+    if (keptDrawing) {
+      summary.writeln('Drawing saved with this note.');
+    } else if (hostedUpload) {
+      summary.writeln('Attachment: $attachmentUrl');
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: summary.toString()))
+          .timeout(const Duration(milliseconds: 100));
+    } on Exception catch (_) {}
+
+    return RefugeFeedbackSubmissionResult(
+      isPrivateTriage: result.isPrivateTriage,
+      externalReferenceNumber: result.githubIssueNumber,
+      keptDrawing: keptDrawing,
+      hasHostedAttachment: hostedUpload,
+    );
+  }
+}
+
+class _BelongFeedbackReceiptStore implements RefugeFeedbackReceiptStore {
+  const _BelongFeedbackReceiptStore();
+
+  @override
+  Future<List<RefugeFeedbackReceipt>> loadReceipts() async {
+    final items = await LocalFeedbackReceiptStore.loadReceipts();
+    return [
+      for (final item in items)
+        RefugeFeedbackReceipt(
+          id: item.id,
+          message: item.message,
+          sentimentLabel: item.sentimentLabel,
+          sentimentEmoji: item.sentimentEmoji,
+          rating: item.rating,
+          contact: item.contact,
+          hasDrawing: item.hasDrawing,
+          timestamp: item.timestamp,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> saveReceipt(RefugeFeedbackReceipt receipt) => LocalFeedbackReceiptStore.saveReceipt(
+    LocalFeedbackReceipt(
+      id: receipt.id,
+      message: receipt.message,
+      sentimentLabel: receipt.sentimentLabel,
+      sentimentEmoji: receipt.sentimentEmoji,
+      rating: receipt.rating,
+      contact: receipt.contact,
+      hasDrawing: receipt.hasDrawing,
+      timestamp: receipt.timestamp,
+    ),
+  );
+}
+
 /// Clean, neurodivergent-affirming modal sheet combining:
 /// 1. **Feature Voting & WIP Roadmap** (so members testing the preview tonight
 ///    can see what is actively in progress before Oct 31 and upvote priorities).
@@ -389,855 +506,145 @@ class RefugeFeedbackAndVotingSheet extends HookConsumerWidget {
     ),
   );
 
-  static String starLiteralDescription(int stars) => switch (stars) {
-    5 => '5 ★ · Love it! Works great',
-    4 => '4 ★ · Good experience',
-    3 => "3 ★ · It's okay, could be better",
-    2 => '2 ★ · Frustrating / Needs work',
-    _ => '1 ★ · Broken / Very confusing',
-  };
+  static String starLiteralDescription(int stars) => refugeFeedbackStarDescription(stars);
 
-  static FeedbackSentiment sentimentForStars(int stars) {
-    if (stars >= 4) return FeedbackSentiment.happy;
-    if (stars == 3) return FeedbackSentiment.neutral;
-    return FeedbackSentiment.sad;
-  }
+  static FeedbackSentiment sentimentForStars(int stars) =>
+      _toAppSentiment(refugeFeedbackSentimentForStars(stars));
 
   /// Displays a friendly, neurodivergent-affirming dialog confirming whether
   /// the user wants to discard unsaved feedback text or drawing strokes.
-  static Future<bool> confirmDiscardDraft(BuildContext context) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        final colorScheme = Theme.of(dialogContext).colorScheme;
-        return AlertDialog(
-          key: const Key('confirm_discard_feedback_dialog'),
-          title: const Text('Discard unsaved feedback?'),
-          content: const Text(
-            'You have written a message or drawn on a screenshot that has not been sent yet. '
-            'If you leave now, your draft will be discarded.',
-          ),
-          actions: [
-            TextButton(
-              key: const Key('discard_feedback_cancel_button'),
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Keep Editing'),
-            ),
-            FilledButton(
-              key: const Key('discard_feedback_confirm_button'),
-              style: FilledButton.styleFrom(
-                backgroundColor: colorScheme.error,
-                foregroundColor: colorScheme.onError,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Discard'),
-            ),
-          ],
-        );
-      },
-    );
-    return result ?? false;
-  }
+  static Future<bool> confirmDiscardDraft(BuildContext context) =>
+      RefugeFeedbackSheet.confirmDiscardDraft(context, copy: _belongFeedbackCopy);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tabController = useTabController(initialLength: 2, initialIndex: initialTabIndex);
-    final selectedSentiment = useState<FeedbackSentiment>(FeedbackSentiment.happy);
-    final selectedStarRating = useState<int>(5);
-    final userChoseSentiment = useState(false);
-    final userChoseStarRating = useState(false);
-    final feedbackController = useTextEditingController();
-    useListenable(feedbackController);
-    final contactController = useTextEditingController();
-    final contactError = useState<String?>(null);
-    final drawingAttachment = useState<Uint8List?>(null);
-    final isSubmitting = useState<bool>(false);
-    final submittedMessage = useState<String?>(null);
-    final feedbackScrollController = useScrollController();
-    final localReceipts = useState<List<LocalFeedbackReceipt>>([]);
-    final currentSubmissionId = useRef<String?>(null);
-
-    useEffect(() {
-      LocalFeedbackReceiptStore.loadReceipts().then((items) {
-        localReceipts.value = items;
-      });
-      return null;
-    }, []);
-
-    void publishFeedbackResult(String message) {
-      submittedMessage.value = message;
-      if (feedbackScrollController.hasClients) {
-        feedbackScrollController.jumpTo(0);
-      }
-    }
-
     final features = ref.watch(featureVotingProvider);
+    final voteError = ref.watch(voteSaveErrorMessageProvider);
+    final storageRepository = ref.read(storageRepositoryProvider);
+    final votingNotifier = ref.read(featureVotingProvider.notifier);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final bottomInset = SystemInsets.bottom(MediaQuery.of(context));
     final listPadding = EdgeInsets.fromLTRB(16, 16, 16, 24 + bottomInset);
 
-    final hasUnsavedDraft =
-        feedbackController.text.trim().isNotEmpty || drawingAttachment.value != null;
-    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > _largeTextScaleThreshold;
-
-    return PopScope(
-      canPop: !hasUnsavedDraft && !isSubmitting.value,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        if (isSubmitting.value) return;
-        final shouldDiscard = await confirmDiscardDraft(context);
-        if (shouldDiscard && context.mounted) {
-          Navigator.of(context).pop();
-        }
-      },
-      child: Column(
-        children: [
-          // The title and tabs grow with system text. Cap them and scroll so
-          // the voting list below still has room on a phone (#927). At the
-          // default size this is the same column as before.
-          _FeedbackSheetHeader(
-            isLargeText: isLargeText,
-            maxHeight: MediaQuery.sizeOf(context).height * 0.34,
-            child: Column(
-              mainAxisSize: .min,
-              children: [
-                Padding(
-                  padding: const .fromLTRB(20, 4, 20, 8),
-                  child: Row(
-                    children: [
-                      Icon(Icons.how_to_vote_outlined, color: colorScheme.primary),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          children: [
-                            Text(
-                              'Belong Roadmap & Feedback',
-                              style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            Text(
-                              '1-tap feature voting + literal, low-pressure feedback',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        key: const Key('close_feedback_sheet_button'),
-                        tooltip: 'Close',
-                        onPressed: () async {
-                          if (isSubmitting.value) return;
-                          if (hasUnsavedDraft) {
-                            final shouldDiscard = await confirmDiscardDraft(context);
-                            if (shouldDiscard && context.mounted) {
-                              Navigator.of(context).pop();
-                            }
-                          } else {
-                            Navigator.of(context).pop();
-                          }
-                        },
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                ),
-                TabBar(
-                  controller: tabController,
-                  // At large type the two labels no longer share a phone width.
-                  // Scrolling keeps each label intact instead of overflowing.
-                  isScrollable: isLargeText,
-                  tabAlignment: isLargeText ? .start : .fill,
-                  tabs: [
-                    Tab(
-                      key: const Key('tab_feature_voting'),
-                      child: _webLabeledButton(
-                        label: 'Vote on Features',
-                        identifier: 'tab_vote_on_features',
-                        onTap: () => tabController.animateTo(0),
-                        child: const Text('Vote on Features'),
-                      ),
-                    ),
-                    Tab(
-                      key: const Key('tab_private_feedback'),
-                      child: _webLabeledButton(
-                        label: 'Share Feedback',
-                        identifier: 'tab_share_feedback',
-                        onTap: () => tabController.animateTo(1),
-                        child: const Text('Share Feedback'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: tabController,
-              children: [
-                // TAB 1: Feature Voting & Active WIP Board
-                ListView(
-                  padding: listPadding,
-                  children: [
-                    Container(
-                      padding: const .all(12),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer.withValues(alpha: 0.45),
-                        borderRadius: .circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.touch_app_outlined, color: colorScheme.primary, size: 20),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Tap the thumb to upvote! Features with the most community support are built first.',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onPrimaryContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (ref.watch(voteSaveErrorMessageProvider) != null) ...[
-                      const SizedBox(height: 12),
-                      _VoteSaveErrorBanner(message: ref.watch(voteSaveErrorMessageProvider)!),
-                    ],
-                    const SizedBox(height: 12),
-                    for (final item in features)
-                      Card(
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          side: BorderSide(
-                            color: item.userVoted
-                                ? colorScheme.primary
-                                : colorScheme.outlineVariant,
-                            width: item.userVoted ? 2.0 : 1.0,
-                          ),
-                          borderRadius: .circular(12),
-                        ),
-                        margin: const .only(bottom: 12),
-                        child: Padding(
-                          padding: const .all(14),
-                          child: Column(
-                            crossAxisAlignment: .start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Container(
-                                      padding: const .symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: item.stage == FeatureStage.workInProgress
-                                            ? colorScheme.primary.withValues(alpha: 0.15)
-                                            : colorScheme.surfaceContainerHighest,
-                                        borderRadius: .circular(6),
-                                      ),
-                                      child: Text(
-                                        item.stage.badgeLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: textTheme.labelSmall?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: item.stage == FeatureStage.workInProgress
-                                              ? colorScheme.primary
-                                              : colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _VoteTallyButton(
-                                    item: item,
-                                    onToggle: () {
-                                      ref.read(featureVotingProvider.notifier).toggleVote(item.id);
-                                    },
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                item.title,
-                                style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                item.description,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (formatTrackedGitHubIssues(item).isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  formatTrackedGitHubIssues(item),
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: colorScheme.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-
-                // TAB 2: Industry-Standard 1-5 Star Rating + Literal 3-Intent Feedback Funnel (PWA, Web & Mobile)
-                ListView(
-                  controller: feedbackScrollController,
-                  padding: listPadding,
-                  children: [
-                    if (submittedMessage.value != null) ...[
-                      _FeedbackResultBanner(message: submittedMessage.value!),
-                      const SizedBox(height: 12),
-                    ],
-                    // 1-5 Star Rating Card ("How do you like Belong on the Spectrum?")
-                    Card(
-                      key: const Key('star_rating_bar'),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(color: colorScheme.outlineVariant),
-                        borderRadius: .circular(12),
-                      ),
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                      margin: const .only(bottom: 12),
-                      child: Padding(
-                        padding: const .all(14),
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.stars_rounded, color: colorScheme.primary, size: 20),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'How do you like Belong on the Spectrum?',
-                                    style: textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Tap a star (1–5) or pick a category below. Every star has a clear literal meaning — works on Web, PWA, Android & iOS:',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: .spaceEvenly,
-                              children: [
-                                for (int star = 1; star <= 5; star++)
-                                  IconButton(
-                                    key: Key('star_rating_$star'),
-                                    tooltip: '',
-                                    onPressed: () {
-                                      HapticFeedback.selectionClick();
-                                      selectedStarRating.value = star;
-                                      userChoseStarRating.value = true;
-                                      if (!userChoseSentiment.value) {
-                                        selectedSentiment.value = sentimentForStars(star);
-                                      }
-                                      submittedMessage.value = null;
-                                    },
-                                    iconSize: 32,
-                                    icon: Icon(
-                                      star <= selectedStarRating.value
-                                          ? Icons.star_rounded
-                                          : Icons.star_outline_rounded,
-                                      color: star <= selectedStarRating.value
-                                          ? Colors.amber.shade600
-                                          : colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Center(
-                              child: Container(
-                                key: const Key('star_rating_literal_label'),
-                                padding: const .symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.primaryContainer.withValues(alpha: 0.6),
-                                  borderRadius: .circular(999),
-                                ),
-                                child: Text(
-                                  starLiteralDescription(selectedStarRating.value),
-                                  style: textTheme.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onPrimaryContainer,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // Sentiment Cards (Works Great / Idea / Bug)
-                    for (final sentiment in FeedbackSentiment.values)
-                      Card(
-                        key: Key('sentiment_${sentiment.name}'),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          side: BorderSide(
-                            color: selectedSentiment.value == sentiment
-                                ? colorScheme.primary
-                                : colorScheme.outlineVariant,
-                            width: selectedSentiment.value == sentiment ? 2.0 : 1.0,
-                          ),
-                          borderRadius: .circular(12),
-                        ),
-                        margin: const .only(bottom: 10),
-                        color: selectedSentiment.value == sentiment
-                            ? colorScheme.primaryContainer.withValues(alpha: 0.3)
-                            : null,
-                        child: InkWell(
-                          borderRadius: .circular(12),
-                          onTap: () {
-                            selectedSentiment.value = sentiment;
-                            userChoseSentiment.value = true;
-                            if (!userChoseStarRating.value) {
-                              selectedStarRating.value = switch (sentiment) {
-                                FeedbackSentiment.happy => 5,
-                                FeedbackSentiment.neutral => 3,
-                                FeedbackSentiment.sad => 1,
-                              };
-                            }
-                            feedbackController.clear();
-                            submittedMessage.value = null;
-                          },
-                          child: Padding(
-                            padding: const .all(12),
-                            child: Row(
-                              children: [
-                                Text(sentiment.emoji, style: const TextStyle(fontSize: 24)),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: .start,
-                                    children: [
-                                      Text(
-                                        sentiment.label,
-                                        style: textTheme.titleSmall?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      Text(
-                                        sentiment.subtitle,
-                                        style: textTheme.bodySmall?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (selectedSentiment.value == sentiment)
-                                  Icon(Icons.check_circle, color: colorScheme.primary),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    const SizedBox(height: 12),
-                    // Feedback Form
-                    Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(color: colorScheme.outlineVariant),
-                        borderRadius: .circular(12),
-                      ),
-                      child: Padding(
-                        padding: const .all(14),
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          children: [
-                            Text(
-                              selectedSentiment.value.promptTitle,
-                              style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              key: const Key('feedback_message_input'),
-                              controller: feedbackController,
-                              maxLines: 4,
-                              decoration: InputDecoration(
-                                hintText: selectedSentiment.value.promptHint,
-                                border: const OutlineInputBorder(),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              key: const Key('feedback_contact_input'),
-                              controller: contactController,
-                              onChanged: (value) {
-                                contactError.value = OptionalFeedbackContact.errorText(value);
-                              },
-                              decoration: InputDecoration(
-                                labelText: 'Optional name or email (if you would like a reply)',
-                                errorText: contactError.value,
-                                errorMaxLines: 3,
-                                border: const OutlineInputBorder(),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            // Scribble / Drawing Attachment affordance
-                            if (drawingAttachment.value != null) ...[
-                              Container(
-                                key: const Key('attached_scribble_preview_container'),
-                                padding: const .all(8),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                                  borderRadius: .circular(10),
-                                  border: Border.all(color: colorScheme.outlineVariant),
-                                ),
-                                child: Row(
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: .circular(6),
-                                      child: Image.memory(
-                                        drawingAttachment.value!,
-                                        key: const Key('attached_scribble_thumbnail'),
-                                        width: 60,
-                                        height: 40,
-                                        fit: BoxFit.cover,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: .start,
-                                        mainAxisSize: .min,
-                                        children: [
-                                          const Text(
-                                            'Scribble Annotated Screenshot',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          Text(
-                                            '${drawingAttachment.value!.lengthInBytes ~/ 1024} KB kept with this note (not uploaded)',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: colorScheme.onSurfaceVariant,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    IconButton(
-                                      key: const Key('remove_scribble_attachment_button'),
-                                      tooltip: 'Remove scribble',
-                                      icon: const Icon(Icons.close, size: 18),
-                                      onPressed: () => drawingAttachment.value = null,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                            ] else ...[
-                              OutlinedButton.icon(
-                                key: const Key('open_feedback_drawing_button'),
-                                onPressed: () async {
-                                  final live = await captureEnclosingScreenshot(context);
-                                  final screenshot = live ?? screenshotBytes;
-                                  if (!context.mounted) return;
-                                  final result = await FeedbackDrawingDialog.show(
-                                    context,
-                                    screenshotBytes: screenshot,
-                                  );
-                                  if (result != null && result.isNotEmpty) {
-                                    drawingAttachment.value = result;
-                                  }
-                                },
-                                icon: const Icon(Icons.draw_outlined, size: 18),
-                                label: const Text(
-                                  'Draw / Annotate on Screenshot',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                            ],
-                            Wrap(
-                              spacing: 10,
-                              runSpacing: 8,
-                              children: [
-                                FilledButton.icon(
-                                  key: const Key('submit_feedback_button'),
-                                  onPressed: isSubmitting.value
-                                      ? null
-                                      : () async {
-                                          final text = feedbackController.text.trim();
-                                          final contact = contactController.text.trim();
-                                          final contactProblem = OptionalFeedbackContact.errorText(
-                                            contact,
-                                          );
-                                          contactError.value = contactProblem;
-                                          if (text.isEmpty) {
-                                            publishFeedbackResult(
-                                              'Please enter a short note so we can read your thoughts.',
-                                            );
-                                            return;
-                                          }
-                                          if (contactProblem != null) {
-                                            submittedMessage.value = null;
-                                            return;
-                                          }
-                                          isSubmitting.value = true;
-                                          try {
-                                            currentSubmissionId.value ??=
-                                                'feedback_${DateTime.now().millisecondsSinceEpoch}';
-                                            final sentiment = selectedSentiment.value;
-                                            String? attachmentUrl;
-                                            final attachmentBytes = drawingAttachment.value;
-
-                                            if (attachmentBytes != null) {
-                                              final storageRepo = ref.read(
-                                                storageRepositoryProvider,
-                                              );
-                                              attachmentUrl = await storageRepo
-                                                  .uploadFeedbackAttachment(
-                                                    bytes: attachmentBytes,
-                                                    filename:
-                                                        'scribble_${DateTime.now().millisecondsSinceEpoch}.png',
-                                                  );
-                                            }
-
-                                            final result = await ref
-                                                .read(featureVotingProvider.notifier)
-                                                .submitFeedback(
-                                                  sentiment: sentiment,
-                                                  message: text,
-                                                  rating: selectedStarRating.value,
-                                                  contactEmail: contact.isNotEmpty ? contact : null,
-                                                  attachmentUrl: attachmentUrl,
-                                                  screenshotAttachment: attachmentBytes,
-                                                  submissionId: currentSubmissionId.value,
-                                                );
-
-                                            final hostedUpload =
-                                                FeedbackAttachmentRef.isHostedUpload(attachmentUrl);
-                                            final keptDrawing =
-                                                attachmentBytes != null && !hostedUpload;
-                                            final stamp = FeedbackSourceStamp.current();
-                                            final summary = StringBuffer()
-                                              ..writeln(
-                                                '[Belong ${selectedStarRating.value}★ · ${sentiment.label} (${sentiment.subtitle})] $text',
-                                              )
-                                              ..writeln(
-                                                'Source environment: ${stamp.sourceEnvironment} (${stamp.sourceHost})',
-                                              );
-                                            if (contact.isNotEmpty) {
-                                              summary.writeln('From: $contact');
-                                            }
-                                            if (keptDrawing) {
-                                              summary.writeln('Drawing saved with this note.');
-                                            } else if (hostedUpload) {
-                                              summary.writeln('Attachment: $attachmentUrl');
-                                            }
-                                            try {
-                                              await Clipboard.setData(
-                                                ClipboardData(text: summary.toString()),
-                                              ).timeout(const Duration(milliseconds: 100));
-                                            } catch (_) {}
-
-                                            if (sentiment.isPrivateTriage ||
-                                                result.githubIssueNumber != null) {
-                                              publishFeedbackResult(
-                                                feedbackSavedForOrganizers(
-                                                  hasReplyEmail:
-                                                      OptionalFeedbackContact.looksLikeEmail(
-                                                        contact,
-                                                      ),
-                                                  keptDrawing: keptDrawing,
-                                                ),
-                                              );
-                                            } else {
-                                              const saved =
-                                                  'Thank you for your encouragement! Your praise was recorded and shared with our organizers.';
-                                              publishFeedbackResult(
-                                                keptDrawing
-                                                    ? '$saved Your drawing is saved with the note.'
-                                                    : saved,
-                                              );
-                                            }
-                                            // Persist local receipt so member always has proof of "What I Entered" (#852)
-                                            final receipt = LocalFeedbackReceipt(
-                                              id: DateTime.now().millisecondsSinceEpoch.toString(),
-                                              message: text,
-                                              sentimentLabel: sentiment.label,
-                                              sentimentEmoji: sentiment.emoji,
-                                              rating: selectedStarRating.value,
-                                              contact: contact.isNotEmpty ? contact : null,
-                                              hasDrawing: keptDrawing || hostedUpload,
-                                              timestamp: DateTime.now(),
-                                            );
-                                            await LocalFeedbackReceiptStore.saveReceipt(receipt);
-                                            localReceipts.value = [receipt, ...localReceipts.value];
-
-                                            feedbackController.clear();
-                                            drawingAttachment.value = null;
-                                            currentSubmissionId.value = null;
-                                          } on FirebaseException catch (e) {
-                                            publishFeedbackResult(
-                                              'Could not submit feedback to cloud: ${e.message ?? e.code}. '
-                                              'Your note and drawing are safely preserved so you can retry.',
-                                            );
-                                          } catch (e) {
-                                            publishFeedbackResult(
-                                              'Could not submit feedback: $e. '
-                                              'Your note and drawing are safely preserved so you can retry.',
-                                            );
-                                          } finally {
-                                            isSubmitting.value = false;
-                                          }
-                                        },
-                                  icon: isSubmitting.value
-                                      ? const Icon(Icons.hourglass_empty_rounded, size: 18)
-                                      : const Icon(Icons.send_rounded, size: 18),
-                                  label: Text(
-                                    selectedSentiment.value.isPrivateTriage
-                                        ? 'Send Private Feedback'
-                                        : 'Share Praise & Encouragement',
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (localReceipts.value.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      _RecentSubmissionsHistoryCard(
-                        receipts: localReceipts.value,
-                        colorScheme: colorScheme,
-                        textTheme: textTheme,
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+    return RefugeFeedbackSheet(
+      submissionSink: _BelongFeedbackSubmissionSink(
+        storageRepository: storageRepository,
+        votingNotifier: votingNotifier,
       ),
-    );
-  }
-}
-
-class _RecentSubmissionsHistoryCard extends StatelessWidget {
-  const _RecentSubmissionsHistoryCard({
-    required this.receipts,
-    required this.colorScheme,
-    required this.textTheme,
-  });
-
-  final List<LocalFeedbackReceipt> receipts;
-  final ColorScheme colorScheme;
-  final TextTheme textTheme;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    key: const Key('recent_submissions_history_card'),
-    elevation: 0,
-    shape: RoundedRectangleBorder(
-      side: BorderSide(color: colorScheme.outlineVariant),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: ExpansionTile(
-      key: const Key('recent_submissions_expansion_tile'),
-      initiallyExpanded: true,
-      tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-      childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-      leading: Icon(Icons.history_rounded, color: colorScheme.primary, size: 20),
-      title: Text(
-        'Your Recent Submissions (${receipts.length})',
-        style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-      ),
-      subtitle: Text(
-        'Saved locally so you can review what you entered',
-        style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-      ),
-      children: receipts.map((r) {
-        final timeStr =
-            '${r.timestamp.month}/${r.timestamp.day} at ${r.timestamp.hour.toString().padLeft(2, '0')}:${r.timestamp.minute.toString().padLeft(2, '0')}';
-        return Container(
-          key: Key('feedback_receipt_${r.id}'),
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      receiptStore: const _BelongFeedbackReceiptStore(),
+      screenshotBytes: screenshotBytes,
+      copy: _belongFeedbackCopy,
+      headerIcon: Icons.how_to_vote_outlined,
+      initialTabIndex: initialTabIndex,
+      onFormatError: _formatFeedbackError,
+      leadingTab: RefugeFeedbackLeadingTab(
+        label: 'Vote on Features',
+        tabKey: const Key('tab_feature_voting'),
+        webIdentifier: 'tab_vote_on_features',
+        builder: (_) => ListView(
+          padding: listPadding,
+          children: [
+            Container(
+              padding: const .all(12),
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+                borderRadius: .circular(12),
+              ),
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Text(r.sentimentEmoji, style: const TextStyle(fontSize: 14)),
-                      const SizedBox(width: 6),
-                      Text(
-                        r.sentimentLabel,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                      if (r.rating != null) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          '${r.rating}★',
-                          style: const TextStyle(fontSize: 11, color: Colors.amber),
-                        ),
-                      ],
-                      if (r.hasDrawing) ...[
-                        const SizedBox(width: 6),
-                        const Icon(Icons.draw_outlined, size: 13),
-                      ],
-                    ],
-                  ),
-                  Text(
-                    timeStr,
-                    style: textTheme.bodySmall?.copyWith(
-                      fontSize: 10,
-                      color: colorScheme.onSurfaceVariant,
+                  Icon(Icons.touch_app_outlined, color: colorScheme.primary, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Tap the thumb to upvote! Features with the most community support are built first.',
+                      style: textTheme.bodySmall?.copyWith(color: colorScheme.onPrimaryContainer),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(r.message, style: textTheme.bodySmall?.copyWith(fontSize: 12)),
-              if (r.contact != null && r.contact!.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Contact: ${r.contact}',
-                  style: textTheme.bodySmall?.copyWith(
-                    fontSize: 10,
-                    fontStyle: FontStyle.italic,
-                    color: colorScheme.onSurfaceVariant,
+            ),
+            if (voteError != null) ...[
+              const SizedBox(height: 12),
+              _VoteSaveErrorBanner(message: voteError),
+            ],
+            const SizedBox(height: 12),
+            for (final item in features)
+              Card(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(
+                    color: item.userVoted ? colorScheme.primary : colorScheme.outlineVariant,
+                    width: item.userVoted ? 2.0 : 1.0,
+                  ),
+                  borderRadius: .circular(12),
+                ),
+                margin: const .only(bottom: 12),
+                child: Padding(
+                  padding: const .all(14),
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const .symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: item.stage == FeatureStage.workInProgress
+                                    ? colorScheme.primary.withValues(alpha: 0.15)
+                                    : colorScheme.surfaceContainerHighest,
+                                borderRadius: .circular(6),
+                              ),
+                              child: Text(
+                                item.stage.badgeLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: item.stage == FeatureStage.workInProgress
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _VoteTallyButton(
+                            item: item,
+                            onToggle: () => votingNotifier.toggleVote(item.id),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        item.title,
+                        style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.description,
+                        style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+                      ),
+                      if (formatTrackedGitHubIssues(item).isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          formatTrackedGitHubIssues(item),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
-            ],
-          ),
-        );
-      }).toList(),
-    ),
-  );
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _VoteSaveErrorBanner extends StatelessWidget {
@@ -1268,32 +675,6 @@ class _VoteSaveErrorBanner extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Text scale above which the feedback header scrolls and the tabs stop sharing
-/// the width. The header and the tabs both use this cutoff.
-const double _largeTextScaleThreshold = 1.15;
-
-/// Scrolls the feedback title and tabs only when system text is large.
-class _FeedbackSheetHeader extends StatelessWidget {
-  const _FeedbackSheetHeader({
-    required this.isLargeText,
-    required this.maxHeight,
-    required this.child,
-  });
-
-  final bool isLargeText;
-  final double maxHeight;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!isLargeText) return child;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: SingleChildScrollView(child: child),
     );
   }
 }
@@ -1340,53 +721,4 @@ class _VoteTallyButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _FeedbackResultBanner extends StatelessWidget {
-  const _FeedbackResultBanner({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
-      key: const Key('feedback_success_banner'),
-      padding: const .all(10),
-      decoration: BoxDecoration(color: colorScheme.primaryContainer, borderRadius: .circular(8)),
-      child: Semantics(
-        identifier: 'feedback_submit_result',
-        label: message,
-        container: true,
-        child: Text(
-          message,
-          style: textTheme.bodySmall?.copyWith(
-            color: colorScheme.onPrimaryContainer,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Web Maestro drops some button labels. This node keeps [label] as the
-/// accessible name and [identifier] as the resource id. Mobile is unchanged.
-Widget _webLabeledButton({
-  required String label,
-  required String identifier,
-  required VoidCallback onTap,
-  required Widget child,
-}) {
-  if (!kIsWeb) return child;
-  return Semantics(
-    label: label,
-    identifier: identifier,
-    button: true,
-    container: true,
-    excludeSemantics: true,
-    onTap: onTap,
-    child: child,
-  );
 }
