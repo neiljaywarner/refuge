@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:refuge_accountability_core/refuge_accountability_core.dart';
 import 'package:refuge_accountability_example/src/accountability_app.dart';
+import 'package:refuge_accountability_example/src/shared_calm_card.dart';
 import 'package:refuge_accountability_storage/refuge_accountability_storage.dart';
 
 Future<void> _scrollTo(WidgetTester tester, String text) async {
@@ -67,9 +68,13 @@ void main() {
     await _scrollTo(tester, 'Share Calm Update');
     await tester.tap(find.text('Share Calm Update'));
     await tester.pumpAndSettle();
+    expect(find.text('Preview Calm Card'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Share Calm Update'));
+    await tester.pumpAndSettle();
     expect(shared, isNotNull);
     expect(shared, contains('Morning stretch'));
     expect(shared, contains('Need Grace'));
+    expect(shared, contains('#/card?'));
 
     await tester.runAsync(repo.close);
 
@@ -90,5 +95,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Morning stretch'), findsOneWidget);
     expect(find.text('Enable Accountability'), findsNothing);
+  });
+
+  testWidgets('shared calm card opens read-only without changing local goals', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final dir = await Directory.systemTemp.createTemp('accountability-card-it-');
+    addTearDown(() async {
+      if (dir.existsSync()) {
+        await dir.delete(recursive: true);
+      }
+    });
+    final repo = (await tester.runAsync(
+      () => PowerSyncAccountabilityRepository.open(path: '${dir.path}/card.db'),
+    ))!;
+    addTearDown(() async {
+      await repo.close();
+    });
+    await tester.runAsync(() => repo.setModuleEnabled(enabled: true));
+    final goal = AccountabilityGoal.create(
+      title: 'Recipient goal',
+      visibility: GoalVisibility.withFriend,
+    );
+    await tester.runAsync(() => repo.createGoal(goal));
+
+    const card = SharedCalmCard(
+      goalTitle: 'Friend evening walk',
+      statusLabel: 'Need Grace',
+      rhythmLabel: 'Gentle (1x/wk)',
+    );
+    final uri = SharedCalmCardCodec.buildShareUri(
+      baseUri: Uri.parse('https://example.org/'),
+      card: card,
+    );
+
+    await tester.pumpWidget(
+      RefugeAccountabilityApp(repository: repo, initialSharedCardInput: uri.toString()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Shared Calm Card'), findsOneWidget);
+    expect(find.text('Friend evening walk'), findsOneWidget);
+    expect(find.text('Need Grace'), findsOneWidget);
+    expect(find.text('Read-only snapshot'), findsOneWidget);
+
+    await tester.tap(find.text('Open My Goals'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recipient goal'), findsOneWidget);
+    final states = await tester.runAsync(repo.readLatestStates);
+    expect(states, hasLength(1));
+    expect(states!.single.goal.title, 'Recipient goal');
   });
 }
