@@ -49,7 +49,7 @@ const preProdSampleTables = [
 /// Compile-time opt-in for uploading `belong_saved_posts` through PowerSync
 /// `/batch`.
 ///
-/// Defaults to `false` until the pre-prod Serverpod gateway `POST /batch`
+/// Defaults to `false` until the pre-prod sync gateway `POST /batch`
 /// allowlist (`crud_gateway.dart` in `neiljaywarner/refuge-powersync-demo`)
 /// supports `belong_saved_posts`; enabling uploads against a gateway that
 /// rejects the table with HTTP 400/422 causes `GatewayPowerSyncConnector` to
