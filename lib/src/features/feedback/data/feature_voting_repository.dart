@@ -13,6 +13,7 @@ import '../domain/vote_tally.dart';
 import 'github_feedback_client.dart';
 import 'member_feedback_bridge.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 import 'resilient_feature_voting_repository.dart';
 import 'vote_persist_failure_bus.dart';
 import 'vote_storage_service.dart';
@@ -334,6 +335,7 @@ class FirebaseFeatureVotingRepository
   FeedbackSourceStamp get feedbackSource => sourceStamp ?? super.feedbackSource;
 
   FirebaseFirestore? get firestore {
+    if (preProdDemoSkipsFirestore) return null;
     if (customFirestore != null) return customFirestore;
     try {
       return FirebaseFirestore.instance;
