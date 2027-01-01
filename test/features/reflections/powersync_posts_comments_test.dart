@@ -5,15 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:powersync/powersync.dart';
 import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart';
 import 'package:refuge4serverpod/src/core/config/posts_backend_mode.dart';
+import 'package:refuge4serverpod/src/core/sync/powersync_upload_rejection.dart';
 import 'package:refuge4serverpod/src/core/sync/saved_posts_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/pending_post_outbox.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/posts_sync_providers.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_queue_owner.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/comment.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/post.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -373,6 +376,93 @@ void main() {
         throwsStateError,
       );
       expect(await comments.getComments(postId: 'post-1'), isEmpty);
+    });
+
+    test('a persisted outbox reflection is uploaded when PowerSync becomes available', () async {
+      SharedPreferences.setMockInitialValues({});
+      final pending = Post(
+        id: 'post-outbox',
+        authorName: 'Community member',
+        spaceKey: 'general_chat',
+        toneTag: 'Support',
+        content: 'Queued before PowerSync opened.',
+        timestamp: DateTime.utc(2026, 12, 27, 18),
+        reactions: const {},
+        authorId: 'member-a',
+        publishStatus: PostPublishStatus.pending,
+      );
+      final outbox = PendingPostOutbox(environment: 'prod', accountId: 'member-a');
+      expect(await outbox.enqueue(pending), isTrue);
+
+      final repo = PowerSyncPostRepository(
+        database: database,
+        fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+        currentUid: () => 'member-a',
+      );
+      await repo.adoptAccount('member-a');
+      final posts = await repo.getPosts(spaceKey: 'general_chat');
+      expect(posts.map((post) => post.id), contains('post-outbox'));
+      expect(
+        posts.singleWhere((post) => post.id == 'post-outbox').content,
+        'Queued before PowerSync opened.',
+      );
+      expect(await ids('belong_posts'), contains('post-outbox'));
+      expect(await outbox.ids(), isNot(contains('post-outbox')));
+    });
+
+    test('a rejected post stays out of later feed reads', () async {
+      final fallback = LocalPostRepository(isDevMode: false, initialPosts: []);
+      final repo = PowerSyncPostRepository(
+        database: database,
+        fallback: fallback,
+        currentUid: () => 'member-a',
+      );
+      await repo.adoptAccount('member-a');
+      final created = await repo.createPost(
+        Post(
+          id: 'post-refused',
+          authorName: 'Community member',
+          spaceKey: 'general_chat',
+          toneTag: 'Support',
+          content: 'Please keep these words.',
+          timestamp: DateTime.utc(2026, 12, 27, 18),
+          reactions: const {},
+          authorId: 'member-a',
+        ),
+      );
+      expect(created.publishStatus, PostPublishStatus.confirmed);
+      expect(
+        (await repo.getPosts(spaceKey: 'general_chat')).map((post) => post.id),
+        contains('post-refused'),
+      );
+
+      powerSyncUploadRejectionBus.publish(
+        const PowerSyncRejectedWrite(
+          table: 'belong_posts',
+          id: 'post-refused',
+          content: 'Please keep these words.',
+          authorId: 'member-a',
+          spaceKey: 'general_chat',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        (await repo.getPosts(spaceKey: 'general_chat')).map((post) => post.id),
+        isNot(contains('post-refused')),
+      );
+      expect(
+        (await repo.watchPosts(spaceKey: 'general_chat').first).map((post) => post.id),
+        isNot(contains('post-refused')),
+      );
+      expect(await ids('belong_posts'), contains('post-refused'));
+      powerSyncUploadRejectionBus.consume(
+        const PowerSyncRejectedWrite(
+          table: 'belong_posts',
+          id: 'post-refused',
+          content: 'Please keep these words.',
+        ),
+      );
     });
 
     test('imported bookmark snapshot is dropped on sign-out and account switch', () async {

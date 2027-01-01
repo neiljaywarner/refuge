@@ -99,7 +99,7 @@ class ReflectionComposer extends HookWidget {
     final altTextController = useTextEditingController();
     final customImageUrl = useState<String>('');
 
-    final lastSubmitted = useRef<String?>(null);
+    final submittedDrafts = useRef(<String>[]);
 
     useEffect(() {
       var cancelled = false;
@@ -123,8 +123,8 @@ class ReflectionComposer extends HookWidget {
         final owner = write.authorId?.trim() ?? '';
         if (owner.isNotEmpty && owner != _composerAccountId()) return;
         final draft = write.content.trim();
-        final mine = lastSubmitted.value == draft;
-        final remounted = lastSubmitted.value == null && contentController.text.trim().isEmpty;
+        final mine = submittedDrafts.value.contains(draft);
+        final remounted = submittedDrafts.value.isEmpty && contentController.text.trim().isEmpty;
         if (draft.isEmpty || (!mine && !remounted)) return;
         final current = contentController.text.trim();
         // New typing stays. The rejected draft remains pending until the
@@ -137,7 +137,10 @@ class ReflectionComposer extends HookWidget {
           contentController.text = draft;
           isExpanded.value = true;
         }
-        lastSubmitted.value = null;
+        submittedDrafts.value = [
+          for (final submitted in submittedDrafts.value)
+            if (submitted != draft) submitted,
+        ];
         powerSyncUploadRejectionBus.consume(write);
         showNotice('This reflection was not saved. Your words are still here.');
       }
@@ -237,7 +240,10 @@ class ReflectionComposer extends HookWidget {
         if (!context.mounted) return;
 
         if (status == PostPublishStatus.failed) {
-          lastSubmitted.value = null;
+          submittedDrafts.value = [
+            for (final submitted in submittedDrafts.value)
+              if (submitted != text) submitted,
+          ];
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               key: Key('reflection_publish_failed_snackbar'),
@@ -257,7 +263,7 @@ class ReflectionComposer extends HookWidget {
         altTextController.clear();
         attachedMeme.value = null;
 
-        lastSubmitted.value = text;
+        submittedDrafts.value = [...submittedDrafts.value, text];
 
         if (demoReadOnlyNoticeVisible()) {
           showDemoReadOnlyNotice(context);

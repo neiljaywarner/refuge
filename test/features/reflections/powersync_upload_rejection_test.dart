@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:powersync/powersync.dart';
@@ -10,8 +11,12 @@ import 'package:refuge4serverpod/src/core/sync/gateway_powersync_connector.dart'
 import 'package:refuge4serverpod/src/core/sync/powersync_upload_rejection.dart';
 import 'package:refuge4serverpod/src/core/sync/saved_posts_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/auth/domain/preprod_demo_account.dart';
+import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/comment_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/local_comment_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/post.dart';
 import 'package:refuge4serverpod/src/features/reflections/presentation/reflection_composer.dart';
+import 'package:refuge4serverpod/src/features/reflections/presentation/threaded_discussion_sheet.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -211,6 +216,149 @@ void main() {
     );
   });
 
+  testWidgets('an earlier refused reflection is restored after a later publish', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReflectionComposer(
+            selectedSpace: 'general_chat',
+            primaryColor: Colors.teal,
+            isContrast: false,
+            onSubmit: ({
+              required String content,
+              required String toneTag,
+              String? specialInterestTag,
+              String? imageUrl,
+            }) async => PostPublishStatus.confirmed,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('reflection_composer_input')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('reflection_composer_input')), 'First words');
+    await tester.tap(find.byKey(const Key('publish_reflection_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('reflection_composer_input')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('reflection_composer_input')), 'Second words');
+    await tester.tap(find.byKey(const Key('publish_reflection_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('First words'), findsNothing);
+    expect(find.text('Second words'), findsNothing);
+
+    powerSyncUploadRejectionBus.publish(
+      const PowerSyncRejectedWrite(
+        table: 'belong_posts',
+        id: 'post-first-refused',
+        content: 'First words',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('First words'), findsOneWidget);
+    expect(find.text('This reflection was not saved. Your words are still here.'), findsOneWidget);
+    powerSyncUploadRejectionBus.consume(
+      const PowerSyncRejectedWrite(
+        table: 'belong_posts',
+        id: 'post-first-refused',
+        content: 'First words',
+      ),
+    );
+  });
+
+  testWidgets('an earlier refused comment is restored after a later reply', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1200, 2400);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final comments = LocalCommentRepository(isDevMode: false, initialComments: []);
+    final post = Post(
+      id: 'post-thread',
+      authorName: 'Community member',
+      spaceKey: 'general_chat',
+      toneTag: 'Support',
+      content: 'A quiet evening reflection.',
+      timestamp: DateTime.utc(2026, 12, 27, 18),
+      reactions: const {},
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          commentRepositoryProvider.overrideWithValue(comments),
+          memberProfileProvider.overrideWith(
+            () => _SignedInProfile(
+              const MemberProfile(
+                displayName: 'Fellow Member',
+                email: 'member@belongonthespectrum.com',
+                bio: 'Quiet fellowship',
+                comfortBadges: ['Quiet fellowship'],
+                isSignedIn: true,
+                userId: 'member-a',
+              ),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                key: const Key('open_sheet_button'),
+                onPressed: () => ThreadedDiscussionSheet.show(context, post: post),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open_sheet_button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('comment_input_field')), 'First reply');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('submit_comment_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('comment_input_field')), 'Second reply');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('submit_comment_button')));
+    await tester.pumpAndSettle();
+
+    final thread = await comments.getComments(postId: 'post-thread');
+    final first = thread.singleWhere((comment) => comment.content == 'First reply');
+
+    powerSyncUploadRejectionBus.publish(
+      PowerSyncRejectedWrite(
+        table: 'belong_comments',
+        id: first.id,
+        content: 'First reply',
+        postId: 'post-thread',
+        authorId: 'member-a',
+      ),
+    );
+    // The sheet restores on a post-frame callback, which does not schedule a
+    // frame by itself once the idle composer has settled.
+    tester.binding.scheduleFrame();
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('comment_input_field'))).controller?.text,
+      'First reply',
+    );
+    expect(find.text('This reply was not saved. Your words are still here.'), findsOneWidget);
+    powerSyncUploadRejectionBus.consume(
+      PowerSyncRejectedWrite(
+        table: 'belong_comments',
+        id: first.id,
+        content: 'First reply',
+        postId: 'post-thread',
+      ),
+    );
+  });
+
   test('a rejected PATCH keeps the previously synced post', () async {
     await insertPost('post-kept', 'Already synced.');
     final bus = PowerSyncUploadRejectionBus();
@@ -237,4 +385,13 @@ void main() {
     );
     expect(bus.pending.single.id, 'post-kept');
   });
+}
+
+class _SignedInProfile extends MemberProfileNotifier {
+  _SignedInProfile(this.initial);
+
+  final MemberProfile initial;
+
+  @override
+  MemberProfile build() => initial;
 }
