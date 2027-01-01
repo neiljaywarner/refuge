@@ -1,0 +1,20 @@
+name: refuge_feedback_ui
+description: Reusable Refuge private member feedback sheet, form, validation, and safe-area inset UI.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.13.5
+  flutter: ">=3.47.7"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_hooks: ^0.21.3+1
+  refuge_drawing_canvas_ui:
+    path: ../refuge_drawing_canvas_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
