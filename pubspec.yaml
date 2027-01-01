@@ -71,6 +71,8 @@ dependencies:
     path: packages/refuge_notification_prefs_ui
   refuge_account_deletion_ui:
     path: packages/refuge_account_deletion_ui
+  refuge_moderation_ui:
+    path: packages/refuge_moderation_ui
   refuge_drawing_canvas_ui:
     path: packages/refuge_drawing_canvas_ui
   refuge_image_crop_ui:

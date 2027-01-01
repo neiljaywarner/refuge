@@ -1209,9 +1209,16 @@ class RefugeHomeScreen extends HookConsumerWidget {
             Padding(
               padding: const .only(right: 8),
               child: Semantics(
+                container: true,
                 button: true,
                 identifier: 'profile_avatar_button',
+                // Keep the web semantics node to one short label. Merging the
+                // label, tooltip, and initials creates transparent DOM text
+                // that overflows the 28dp avatar and intercepts taps on the
+                // search clear button below it (#1346).
                 label: 'Member Profile',
+                excludeSemantics: true,
+                onTap: () => MemberProfileDialog.show(context),
                 child: InkWell(
                   key: const Key('belong_profile_avatar_button'),
                   borderRadius: .circular(999),
