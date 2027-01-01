@@ -53,7 +53,7 @@ dart run tool/run_firebase_test_lab.dart \
   --target integration_test/patrol_ftl_attach_media_test.dart
 ```
 
-The Patrol target uses an in-memory GIF double. It does not call Giphy, log a key, or publish a reflection. The Maestro flow asserts Attach media on a dev build and does not post. Native SDK tabs still come from `belongGiphySettings` / `kNativeGiphyFeatures` ([#763](https://github.com/neiljaywarner/refuge/issues/763)).
+The Patrol target uses an in-memory GIF double. It does not call Giphy, log a key, or publish a reflection. The Maestro flow asserts Attach media on a dev build and does not post. Native SDK tabs still come from `refugeGiphySettings` / `kNativeGiphyFeatures` ([#763](https://github.com/neiljaywarner/refuge/issues/763)).
 
 ### Attribution stays where search lives
 

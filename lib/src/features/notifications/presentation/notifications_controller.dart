@@ -9,13 +9,13 @@ import '../../messages/data/direct_message_mailbox.dart';
 import '../../profile/domain/member_profile.dart';
 import '../data/app_launcher_badge_service.dart';
 import '../data/member_notification_store.dart';
-import '../domain/belong_notification.dart';
+import '../domain/refuge_notification.dart';
 import '../domain/notification_navigation_target.dart';
 
 export '../domain/notification_navigation_target.dart';
 
 /// Active filter chip for Calm Notifications
-enum BelongNotificationFilter {
+enum RefugeNotificationFilter {
   inbox,
   mentions,
   directMessages,
@@ -23,19 +23,19 @@ enum BelongNotificationFilter {
   following;
 
   String get label => switch (this) {
-    BelongNotificationFilter.inbox => 'Inbox',
-    BelongNotificationFilter.mentions => 'Mentions',
-    BelongNotificationFilter.directMessages => 'Direct Messages',
-    BelongNotificationFilter.threads => 'Threads',
-    BelongNotificationFilter.following => 'Following',
+    RefugeNotificationFilter.inbox => 'Inbox',
+    RefugeNotificationFilter.mentions => 'Mentions',
+    RefugeNotificationFilter.directMessages => 'Direct Messages',
+    RefugeNotificationFilter.threads => 'Threads',
+    RefugeNotificationFilter.following => 'Following',
   };
 }
 
 /// Simulated in-memory notification seed for development & testing (#328, #329, #442).
-final List<BelongNotification> kInitialNotifications = [
-  BelongNotification(
+final List<RefugeNotification> kInitialNotifications = [
+  RefugeNotification(
     id: 'notif-mention-1',
-    type: BelongNotificationType.mention,
+    type: RefugeNotificationType.mention,
     authorName: 'Sarah L.',
     postTitle: 'Markan Chiasms',
     timestamp: DateTime(2026, 10, 22, 11, 55),
@@ -43,9 +43,9 @@ final List<BelongNotification> kInitialNotifications = [
     spaceKey: 'theology',
     postId: 'post-markan-chiasms',
   ),
-  BelongNotification(
+  RefugeNotification(
     id: 'notif-dm-1',
-    type: BelongNotificationType.directMessage,
+    type: RefugeNotificationType.directMessage,
     authorName: 'Marty',
     postTitle: 'Direct Message',
     commentSnippet: 'Welcome to Belong! Let me know if you need any sensory adjustments.',
@@ -53,9 +53,9 @@ final List<BelongNotification> kInitialNotifications = [
     isRead: false,
     conversationId: 'thread-marty',
   ),
-  BelongNotification(
+  RefugeNotification(
     id: 'notif-reply-1',
-    type: BelongNotificationType.reply,
+    type: RefugeNotificationType.reply,
     authorName: 'Elena R.',
     postTitle: 'Prayer & Healing',
     timestamp: DateTime(2026, 10, 22, 11, 0),
@@ -63,9 +63,9 @@ final List<BelongNotification> kInitialNotifications = [
     spaceKey: 'prayer',
     postId: 'post-prayer-healing',
   ),
-  BelongNotification(
+  RefugeNotification(
     id: 'notif-like-1',
-    type: BelongNotificationType.like,
+    type: RefugeNotificationType.like,
     authorName: 'David M.',
     postTitle: 'Sensory Friendly Worship',
     timestamp: DateTime(2026, 10, 22, 9, 0),
@@ -73,9 +73,9 @@ final List<BelongNotification> kInitialNotifications = [
     spaceKey: 'fellowship',
     postId: 'post-sensory-worship',
   ),
-  BelongNotification(
+  RefugeNotification(
     id: 'notif-following-1',
-    type: BelongNotificationType.following,
+    type: RefugeNotificationType.following,
     authorName: 'Pastor Thomas',
     postTitle: 'Psalm 23 Meditations',
     timestamp: DateTime(2026, 10, 20, 12, 0),
@@ -96,12 +96,12 @@ const Set<String> _belongSeedNotificationIds = {
 /// True for the Belong demo bell items (welcome DM, Markan chiasms, and the
 /// other seeded titles). Identified by the known demo notification ids, not
 /// by title or snippet text — a real notice can say "belong" (#1035 CodeRabbit).
-bool isBelongSeedNotification(BelongNotification notification) =>
+bool isBelongSeedNotification(RefugeNotification notification) =>
     _belongSeedNotificationIds.contains(notification.id);
 
 /// Drops Belong demo notices when [bema] is true. Other brands keep [notifications].
-List<BelongNotification> notificationsForBrand({
-  required List<BelongNotification> notifications,
+List<RefugeNotification> notificationsForBrand({
+  required List<RefugeNotification> notifications,
   required bool bema,
 }) {
   if (!bema) return notifications;
@@ -112,8 +112,8 @@ List<BelongNotification> notificationsForBrand({
 }
 
 /// StateNotifier / Notifier managing the in-app calm notification collection.
-class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
-  BelongNotificationsNotifier({this.badgeService, this.initialList}) {
+class RefugeNotificationsNotifier extends Notifier<List<RefugeNotification>> {
+  RefugeNotificationsNotifier({this.badgeService, this.initialList}) {
     if (badgeService != null) {
       _explicitBadgeService = badgeService;
     }
@@ -123,16 +123,16 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
   }
 
   final AppLauncherBadgeService? badgeService;
-  final List<BelongNotification>? initialList;
+  final List<RefugeNotification>? initialList;
 
   AppLauncherBadgeService? _explicitBadgeService;
-  List<BelongNotification>? _explicitInitialList;
-  List<BelongNotification>? _unitTestState;
-  List<BelongNotification>? _seeds;
-  StreamSubscription<List<BelongNotification>>? _remoteSub;
+  List<RefugeNotification>? _explicitInitialList;
+  List<RefugeNotification>? _unitTestState;
+  List<RefugeNotification>? _seeds;
+  StreamSubscription<List<RefugeNotification>>? _remoteSub;
 
   @override
-  List<BelongNotification> get state {
+  List<RefugeNotification> get state {
     try {
       return super.state;
     } catch (_) {
@@ -141,7 +141,7 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
   }
 
   @override
-  set state(List<BelongNotification> value) {
+  set state(List<RefugeNotification> value) {
     _unitTestState = value;
     try {
       super.state = value;
@@ -149,7 +149,7 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
     _syncBadge(value);
   }
 
-  void _syncBadge(List<BelongNotification> list) {
+  void _syncBadge(List<RefugeNotification> list) {
     final unread = list.where((n) => !n.isRead).length;
     AppLauncherBadgeService? badge = _explicitBadgeService;
     if (badge == null) {
@@ -178,7 +178,7 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
     }
   }
 
-  List<BelongNotification> _seededItems() {
+  List<RefugeNotification> _seededItems() {
     final now = DateTime.now();
     final explicit = _explicitInitialList ?? initialList;
     if (explicit != null) return explicit;
@@ -238,7 +238,7 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
   }
 
   @override
-  List<BelongNotification> build() {
+  List<RefugeNotification> build() {
     final items = _seededItems();
     _seeds = items;
     _unitTestState = items;
@@ -261,7 +261,7 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
     ];
   }
 
-  void addNotification(BelongNotification notification) {
+  void addNotification(RefugeNotification notification) {
     state = [notification, ...state];
   }
 
@@ -273,9 +273,9 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
     String? commentSnippet,
   }) {
     addNotification(
-      BelongNotification(
+      RefugeNotification(
         id: 'mention-${DateTime.now().millisecondsSinceEpoch}',
-        type: BelongNotificationType.mention,
+        type: RefugeNotificationType.mention,
         authorName: authorName,
         postTitle: postTitle,
         postId: postId,
@@ -305,9 +305,9 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
     required String snippet,
   }) {
     addNotification(
-      BelongNotification(
+      RefugeNotification(
         id: 'dm-${DateTime.now().millisecondsSinceEpoch}',
-        type: BelongNotificationType.directMessage,
+        type: RefugeNotificationType.directMessage,
         authorName: senderName,
         postTitle: 'Direct Message',
         commentSnippet: snippet,
@@ -328,20 +328,20 @@ class BelongNotificationsNotifier extends Notifier<List<BelongNotification>> {
 }
 
 /// Main provider for calm notifications.
-final belongNotificationsProvider =
-    NotifierProvider<BelongNotificationsNotifier, List<BelongNotification>>(
-      BelongNotificationsNotifier.new,
+final refugeNotificationsProvider =
+    NotifierProvider<RefugeNotificationsNotifier, List<RefugeNotification>>(
+      RefugeNotificationsNotifier.new,
     );
 
 /// Active filter chip state provider.
-final notificationActiveFilterProvider = StateProvider<BelongNotificationFilter>(
-  (ref) => BelongNotificationFilter.inbox,
+final notificationActiveFilterProvider = StateProvider<RefugeNotificationFilter>(
+  (ref) => RefugeNotificationFilter.inbox,
 );
 
 /// Computed provider returning total count of unread notifications.
 final unreadNotificationCountProvider = Provider<int>((ref) {
   final list = notificationsForBrand(
-    notifications: ref.watch(belongNotificationsProvider),
+    notifications: ref.watch(refugeNotificationsProvider),
     bema: ref.watch(communityBrandConfigProvider).isBema,
   );
   return list.where((n) => !n.isRead).length;
@@ -351,26 +351,26 @@ final unreadNotificationCountProvider = Provider<int>((ref) {
 final unreadNotificationsCountProvider = unreadNotificationCountProvider;
 
 /// Computed provider filtering the notification feed according to active filter chip.
-final filteredNotificationsProvider = Provider<List<BelongNotification>>((ref) {
+final filteredNotificationsProvider = Provider<List<RefugeNotification>>((ref) {
   final list = notificationsForBrand(
-    notifications: ref.watch(belongNotificationsProvider),
+    notifications: ref.watch(refugeNotificationsProvider),
     bema: ref.watch(communityBrandConfigProvider).isBema,
   );
   final filter = ref.watch(notificationActiveFilterProvider);
 
   return switch (filter) {
-    BelongNotificationFilter.inbox => list,
-    BelongNotificationFilter.mentions =>
-      list.where((n) => n.type == BelongNotificationType.mention).toList(),
-    BelongNotificationFilter.directMessages =>
-      list.where((n) => n.type == BelongNotificationType.directMessage).toList(),
-    BelongNotificationFilter.threads =>
-      list.where((n) => n.type == BelongNotificationType.reply).toList(),
-    BelongNotificationFilter.following =>
+    RefugeNotificationFilter.inbox => list,
+    RefugeNotificationFilter.mentions =>
+      list.where((n) => n.type == RefugeNotificationType.mention).toList(),
+    RefugeNotificationFilter.directMessages =>
+      list.where((n) => n.type == RefugeNotificationType.directMessage).toList(),
+    RefugeNotificationFilter.threads =>
+      list.where((n) => n.type == RefugeNotificationType.reply).toList(),
+    RefugeNotificationFilter.following =>
       list
           .where(
             (n) =>
-                n.type == BelongNotificationType.following || n.type == BelongNotificationType.like,
+                n.type == RefugeNotificationType.following || n.type == RefugeNotificationType.like,
           )
           .toList(),
   };

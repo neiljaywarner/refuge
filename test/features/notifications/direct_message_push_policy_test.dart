@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/direct_message_push_caller.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/domain/direct_message_push_policy.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 
@@ -40,16 +40,16 @@ void main() {
   test('belong demo notices stay for belong and drop for bema', () {
     final now = DateTime.utc(2026, 12, 7);
     final notifications = [
-      BelongNotification(
+      RefugeNotification(
         id: 'notif-mention-1',
-        type: BelongNotificationType.mention,
+        type: RefugeNotificationType.mention,
         authorName: 'Fellow Member',
         postTitle: 'Welcome',
         timestamp: now,
       ),
-      BelongNotification(
+      RefugeNotification(
         id: 'real-note',
-        type: BelongNotificationType.reply,
+        type: RefugeNotificationType.reply,
         authorName: 'Fellow Member',
         postTitle: 'A real notice can say belong',
         timestamp: now,
@@ -120,20 +120,13 @@ void main() {
     );
   });
 
-
   test('Bema may only send a disable-only registration update', () {
-    expect(
-      shouldExecuteDirectMessagePushCall(bema: false, action: 'send', enabled: true),
-      isTrue,
-    );
+    expect(shouldExecuteDirectMessagePushCall(bema: false, action: 'send', enabled: true), isTrue);
     expect(
       shouldExecuteDirectMessagePushCall(bema: false, action: 'register', enabled: true),
       isTrue,
     );
-    expect(
-      shouldExecuteDirectMessagePushCall(bema: true, action: 'send', enabled: true),
-      isFalse,
-    );
+    expect(shouldExecuteDirectMessagePushCall(bema: true, action: 'send', enabled: true), isFalse);
     expect(
       shouldExecuteDirectMessagePushCall(bema: true, action: 'register', enabled: true),
       isFalse,
@@ -166,10 +159,7 @@ void main() {
   test('Bema does not open a Belong seed thread as the active conversation', () {
     final threads = MessageThread.sampleThreads();
     final seedId = 'thread-welcome';
-    expect(
-      eligibleThreadForBrand(threads: threads, id: seedId, bema: false)?.id,
-      seedId,
-    );
+    expect(eligibleThreadForBrand(threads: threads, id: seedId, bema: false)?.id, seedId);
     expect(eligibleThreadForBrand(threads: threads, id: seedId, bema: true), isNull);
 
     final real = MessageThread(

@@ -7,7 +7,7 @@ import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 void main() {
   setUp(() {
@@ -144,7 +144,7 @@ void main() {
                       child: const Column(
                         children: [
                           Text('Client A (User 1)'),
-                          Expanded(child: BelongFeedbackAndVotingSheet()),
+                          Expanded(child: RefugeFeedbackAndVotingSheet()),
                         ],
                       ),
                     ),
@@ -156,7 +156,7 @@ void main() {
                       child: const Column(
                         children: [
                           Text('Client B (User 2)'),
-                          Expanded(child: BelongFeedbackAndVotingSheet()),
+                          Expanded(child: RefugeFeedbackAndVotingSheet()),
                         ],
                       ),
                     ),

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/calm_notifications_view.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/app_launcher_badge_service.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 
 import '../../helpers/text_scale.dart';
@@ -34,7 +34,7 @@ Future<void> _pumpNotifications(
   WidgetTester tester,
   double scale, {
   Size surface = largeTextPhoneSurface,
-  List<BelongNotification> notices = const [],
+  List<RefugeNotification> notices = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = surface;
@@ -50,8 +50,8 @@ Future<void> _pumpNotifications(
     ProviderScope(
       key: UniqueKey(),
       overrides: [
-        belongNotificationsProvider.overrideWith(
-          () => BelongNotificationsNotifier(initialList: notices, badgeService: _QuietBadge()),
+        refugeNotificationsProvider.overrideWith(
+          () => RefugeNotificationsNotifier(initialList: notices, badgeService: _QuietBadge()),
         ),
       ],
       child: MaterialApp(
@@ -160,9 +160,9 @@ void main() {
     tester,
   ) async {
     const surface = Size(568, 320);
-    final notice = BelongNotification(
+    final notice = RefugeNotification(
       id: 'compact-1',
-      type: BelongNotificationType.like,
+      type: RefugeNotificationType.like,
       authorName: 'Fellow Member',
       postTitle: 'A quiet note',
       timestamp: DateTime.utc(2026, 10, 22, 15),

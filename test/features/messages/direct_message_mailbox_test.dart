@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_mailbox.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_recipient.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 
 void main() {
   group('InMemoryDirectMessageMailbox', () {
@@ -49,7 +49,7 @@ void main() {
 
       final merged = mailbox.notificationsForUser(currentUserId: 'uid-bob', existing: const []);
       expect(merged, isNotEmpty);
-      final dm = merged.firstWhere((n) => n.type == BelongNotificationType.directMessage);
+      final dm = merged.firstWhere((n) => n.type == RefugeNotificationType.directMessage);
       expect(dm.displayMessage, contains('sent you a direct message'));
       expect(dm.displayMessage, contains(body));
     });

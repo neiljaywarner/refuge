@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
-import 'package:refuge4serverpod/src/features/fellowship_spaces/presentation/belong_spaces_directory_view.dart';
+import 'package:refuge4serverpod/src/features/fellowship_spaces/presentation/refuge_spaces_directory_view.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/notification_permissions_service.dart';
 import 'package:refuge4serverpod/src/features/notifications/domain/calm_notification_preferences.dart';
 
@@ -24,7 +24,7 @@ void main() {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: BelongSpacesDirectoryView(
+              body: RefugeSpacesDirectoryView(
                 selectedSpaceSlug: 'general_chat',
                 onSelectSpaceItem: (_) {},
               ),
@@ -62,7 +62,7 @@ void main() {
             ],
             child: MaterialApp(
               home: Scaffold(
-                body: BelongSpacesDirectoryView(
+                body: RefugeSpacesDirectoryView(
                   selectedSpaceSlug: 'general_chat',
                   onSelectSpaceItem: (_) {},
                 ),
