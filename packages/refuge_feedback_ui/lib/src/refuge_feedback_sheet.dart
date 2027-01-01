@@ -258,13 +258,29 @@ class RefugeFeedbackSheet extends HookWidget {
             child: leadingTab != null
                 ? TabBarView(
                     controller: tabController,
-                    children: [leadingTab!.builder(context), feedbackForm],
+                    children: [
+                      _KeepAliveTab(child: leadingTab!.builder(context)),
+                      _KeepAliveTab(child: feedbackForm),
+                    ],
                   )
                 : feedbackForm,
           ),
         ],
       ),
     );
+  }
+}
+
+/// Keeps a [TabBarView] page mounted so switching tabs does not dispose it.
+class _KeepAliveTab extends HookWidget {
+  const _KeepAliveTab({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    useAutomaticKeepAlive();
+    return child;
   }
 }
 

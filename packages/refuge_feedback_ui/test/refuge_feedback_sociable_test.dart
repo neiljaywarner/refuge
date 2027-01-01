@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,10 +9,14 @@ import 'package:refuge_feedback_ui/refuge_feedback_ui.dart';
 class _FakeFeedbackSubmissionSink implements RefugeFeedbackSubmissionSink {
   final List<RefugeFeedbackSubmissionRequest> requests = [];
   Object? errorToThrow;
+  Completer<void>? holdSubmit;
 
   @override
   Future<RefugeFeedbackSubmissionResult> submit(RefugeFeedbackSubmissionRequest request) async {
     requests.add(request);
+    if (holdSubmit != null) {
+      await holdSubmit!.future;
+    }
     if (errorToThrow != null) {
       throw errorToThrow!;
     }
@@ -69,6 +74,50 @@ void main() {
     );
 
     await tester.tap(find.byKey(const Key('open_sheet_button')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openTabbedFeedbackSheet(
+    WidgetTester tester, {
+    required RefugeFeedbackSubmissionSink sink,
+    Future<Uint8List?> Function(BuildContext context, Uint8List? screenshotBytes)?
+    onOpenDrawingDialog,
+    Size surfaceSize = const Size(800, 1400),
+  }) async {
+    tester.view.physicalSize = surfaceSize;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RefugeFeedbackSheet(
+            submissionSink: sink,
+            initialTabIndex: 1,
+            onCaptureScreenshot: (_) async => null,
+            onOpenDrawingDialog: onOpenDrawingDialog,
+            leadingTab: RefugeFeedbackLeadingTab(
+              label: 'Vote on Features',
+              tabKey: const Key('tab_feature_voting'),
+              webIdentifier: 'tab_vote_on_features',
+              builder: (_) => const Center(child: Text('Voting board')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> switchToVotingTab(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('tab_feature_voting')));
+    await tester.pumpAndSettle();
+    expect(find.text('Voting board'), findsOneWidget);
+  }
+
+  Future<void> switchToFeedbackTab(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('tab_private_feedback')));
     await tester.pumpAndSettle();
   }
 
@@ -222,6 +271,139 @@ void main() {
       await tester.tap(find.byKey(const Key('discard_feedback_confirm_button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('close_feedback_sheet_button')), findsNothing);
+    });
+  });
+
+  group('Tab switch keeps feedback draft and submission state', () {
+    testWidgets('typed draft, stars, and in-flight submit survive a tab switch', (tester) async {
+      final sink = _FakeFeedbackSubmissionSink()..holdSubmit = Completer<void>();
+      await openTabbedFeedbackSheet(tester, sink: sink);
+
+      await tester.tap(find.byKey(const Key('star_rating_2')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('feedback_message_input')),
+        'Draft that must survive a tab switch',
+      );
+      await tester.enterText(find.byKey(const Key('feedback_contact_input')), 'tester@example.com');
+      await tester.pumpAndSettle();
+
+      await switchToVotingTab(tester);
+      await switchToFeedbackTab(tester);
+
+      expect(find.text('Draft that must survive a tab switch'), findsOneWidget);
+      expect(find.text('2 ★ · Frustrating / Needs work'), findsOneWidget);
+      expect(find.text('tester@example.com'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('submit_feedback_button')));
+      await tester.pump();
+      expect(find.byIcon(Icons.hourglass_empty_rounded), findsOneWidget);
+
+      await switchToVotingTab(tester);
+      await tester.tap(find.byKey(const Key('close_feedback_sheet_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('close_feedback_sheet_button')), findsOneWidget);
+      expect(find.byKey(const Key('confirm_discard_feedback_dialog')), findsNothing);
+
+      sink.holdSubmit!.complete();
+      await tester.pumpAndSettle();
+      await switchToFeedbackTab(tester);
+
+      expect(sink.requests, hasLength(1));
+      expect(sink.requests.first.message, 'Draft that must survive a tab switch');
+      expect(find.text('Thanks! Your note was saved for organizers.'), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_empty_rounded), findsNothing);
+    });
+
+    testWidgets('attached drawing survives a tab switch and return', (tester) async {
+      final sink = _FakeFeedbackSubmissionSink();
+      final fakePng = Uint8List.fromList(const [
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+        0x00,
+        0x00,
+        0x00,
+        0x0D,
+        0x49,
+        0x48,
+        0x44,
+        0x52,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x08,
+        0x06,
+        0x00,
+        0x00,
+        0x00,
+        0x1F,
+        0x15,
+        0xC4,
+        0x89,
+        0x00,
+        0x00,
+        0x00,
+        0x0A,
+        0x49,
+        0x44,
+        0x41,
+        0x54,
+        0x78,
+        0x9C,
+        0x63,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x05,
+        0x00,
+        0x01,
+        0x0D,
+        0x0A,
+        0x2D,
+        0xB4,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x49,
+        0x45,
+        0x4E,
+        0x44,
+        0xAE,
+        0x42,
+        0x60,
+        0x82,
+      ]);
+
+      await openTabbedFeedbackSheet(
+        tester,
+        sink: sink,
+        onOpenDrawingDialog: (context, bytes) async => fakePng,
+      );
+
+      await tester.tap(find.byKey(const Key('open_feedback_drawing_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('attached_scribble_preview_container')), findsOneWidget);
+
+      await switchToVotingTab(tester);
+      await switchToFeedbackTab(tester);
+
+      expect(find.byKey(const Key('attached_scribble_preview_container')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('close_feedback_sheet_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('confirm_discard_feedback_dialog')), findsOneWidget);
     });
   });
 

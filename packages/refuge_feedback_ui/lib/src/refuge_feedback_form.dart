@@ -48,6 +48,9 @@ class RefugeFeedbackForm extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
+    // TabBarView disposes offscreen pages. Keep this form mounted so a tab
+    // switch cannot drop the draft, drawing, or in-flight submit state.
+    useAutomaticKeepAlive();
     final selectedSentiment = useState<RefugeFeedbackSentiment>(RefugeFeedbackSentiment.happy);
     final selectedStarRating = useState<int>(5);
     final userChoseSentiment = useState(false);
