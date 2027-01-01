@@ -1,0 +1,24 @@
+name: refuge_moderation_ui_example
+description: Standalone example of refuge_moderation_ui with in-memory moderation state.
+publish_to: 'none'
+version: 0.0.1
+
+environment:
+  sdk: ^3.13.5
+  flutter: ">=3.47.7"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  refuge_moderation_ui:
+    path: ..
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

@@ -11,6 +11,7 @@ import '../../../core/presentation/system_insets.dart';
 import '../../notifications/presentation/notifications_controller.dart';
 import '../data/direct_message_mailbox.dart';
 import '../data/direct_message_providers.dart';
+import '../data/powersync_direct_message_store.dart';
 import '../domain/message_recipient.dart';
 import '../domain/message_thread.dart';
 
@@ -64,7 +65,15 @@ class RefugeMessagesView extends HookConsumerWidget {
         if (!allowSamples) {
           threads.value = const <MessageThread>[];
         }
-        return null;
+        // A demo session has no Firebase user but still owns stored replies.
+        var cancelledDemo = false;
+        Future.microtask(() async {
+          final restored = await withStoredSampleReplies(threads.value);
+          if (!cancelledDemo) threads.value = restored;
+        });
+        return () {
+          cancelledDemo = true;
+        };
       }
       var cancelled = false;
       Future.microtask(() async {
@@ -75,6 +84,8 @@ class RefugeMessagesView extends HookConsumerWidget {
         } else if (!allowSamples) {
           threads.value = const <MessageThread>[];
         }
+        final restored = await withStoredSampleReplies(threads.value);
+        if (!cancelled) threads.value = restored;
       });
       return () {
         cancelled = true;
@@ -119,7 +130,18 @@ class RefugeMessagesView extends HookConsumerWidget {
       return null;
     }, [threads.value, brand.isBema]);
     Future<void> persistReply(MessageThread current, String text) async {
-      if (current.isSample) return;
+      if (current.isSample) {
+        // Sample threads are never delivered, but the reply is kept in local
+        // direct_messages so it is still there after reload (#1344).
+        final sent = activeThread.value!.messages.last;
+        await saveSampleThreadReply(
+          threadId: current.id,
+          messageId: sent.id,
+          body: text,
+          sentAt: sent.sentAt,
+        );
+        return;
+      }
 
       final user = currentUser();
       final senderId = user?.uid ?? 'guest-local';

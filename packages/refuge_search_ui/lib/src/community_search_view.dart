@@ -32,11 +32,32 @@ class CommunitySearchView<T> extends StatefulWidget {
 
 class _CommunitySearchViewState<T> extends State<CommunitySearchView<T>> {
   final TextEditingController _queryController = TextEditingController();
+  final FocusNode _queryFocusNode = FocusNode(debugLabel: 'community_search');
+  int _fieldGeneration = 0;
 
   @override
   void dispose() {
     _queryController.dispose();
+    _queryFocusNode.dispose();
     super.dispose();
+  }
+
+  void _clearQuery() {
+    _queryController.clear();
+    // On web, pressing clear blurs the accessibility input and removes its
+    // editing listeners. Flutter then regains focus without reattaching them,
+    // so further typing never reaches the controller. Start a fresh editing
+    // session while keeping the same controller.
+    setState(() => _fieldGeneration++);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final editable = _queryFocusNode.context?.findAncestorStateOfType<EditableTextState>();
+      if (editable != null) {
+        editable.requestKeyboard();
+      } else {
+        _queryFocusNode.requestFocus();
+      }
+    });
   }
 
   String get _query => _queryController.text.trim().toLowerCase();
@@ -55,24 +76,22 @@ class _CommunitySearchViewState<T> extends State<CommunitySearchView<T>> {
             Align(alignment: Alignment.centerLeft, child: Text(copy.title)),
             const Gap(10),
           ],
-          TextField(
-            key: const Key('community_search_text_field'),
-            controller: _queryController,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: copy.hintText,
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: query.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded),
-                      onPressed: () {
-                        _queryController.clear();
-                        setState(() {});
-                      },
-                    )
-                  : null,
-              border: OutlineInputBorder(borderRadius: .circular(12)),
-              isDense: true,
+          KeyedSubtree(
+            key: ValueKey<int>(_fieldGeneration),
+            child: TextField(
+              key: const Key('community_search_text_field'),
+              controller: _queryController,
+              focusNode: _queryFocusNode,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: copy.hintText,
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: query.isNotEmpty
+                    ? IconButton(icon: const Icon(Icons.clear_rounded), onPressed: _clearQuery)
+                    : null,
+                border: OutlineInputBorder(borderRadius: .circular(12)),
+                isDense: true,
+              ),
             ),
           ),
           const Gap(10),
