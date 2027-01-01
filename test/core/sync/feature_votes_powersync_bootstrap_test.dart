@@ -11,9 +11,11 @@ import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/core/sync/feature_votes_powersync_bootstrap.dart';
 import 'package:refuge4serverpod/src/core/sync/feature_votes_sync_schema.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_votes_providers.dart';
+import 'package:refuge4serverpod/src/features/feedback/data/firestore_feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_saved_posts_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_providers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -264,19 +266,128 @@ void main() {
           await until(() async => await handle.database.getNextCrudTransaction() == null);
 
           final kept = PowerSyncSavedPostsRepository.synced(database: handle.database);
-          expect(await kept.readSavedIds('member-a'), {'post-1'});
+          expect(await kept.readSavedIds('member-a'), isEmpty);
           expect(await kept.readSavedIds('member-b'), isEmpty);
 
           acceptUploads = true;
           await insertVote('vote-from-b');
-          await until(() => uploads.isNotEmpty);
+          await kept.save(
+            uid: 'member-b',
+            postId: 'post-2',
+            data: const {'content': 'member-b bookmark'},
+          );
+          await until(
+            () =>
+                uploads.any((upload) => upload.body.contains('vote-from-b')) &&
+                uploads.any((upload) => upload.body.contains('belong_saved_posts')),
+          );
 
           expect(uploads.map((upload) => upload.authorization).toSet(), {'Bearer jwt-id-member-b'});
           expect(uploads.any((upload) => upload.body.contains('vote-from-a')), isFalse);
+          expect(uploads.any((upload) => upload.body.contains('post-1')), isFalse);
           expect(uploads.any((upload) => upload.body.contains('vote-from-b')), isTrue);
-          expect(uploads.any((upload) => upload.body.contains('belong_saved_posts')), isFalse);
+          expect(
+            uploads.any(
+              (upload) =>
+                  upload.body.contains('belong_saved_posts') &&
+                  upload.body.contains('member-b|post-2'),
+            ),
+            isTrue,
+          );
         },
       );
     }
+
+    test('shouldOpenStartupPowerSyncDatabase honors Saved Posts independently (#1213)', () {
+      expect(
+        shouldOpenStartupPowerSyncDatabase(
+          isProduction: false,
+          featureVotesBackendMode: .firestore,
+          savedPostsBackendMode: .powersync,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldOpenStartupPowerSyncDatabase(
+          isProduction: false,
+          featureVotesBackendMode: .firestore,
+          savedPostsBackendMode: .firestore,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldOpenStartupPowerSyncDatabase(
+          isProduction: true,
+          featureVotesBackendMode: .powersync,
+          savedPostsBackendMode: .powersync,
+          postsBackendMode: .powersync,
+          commentsBackendMode: .powersync,
+        ),
+        isFalse,
+      );
+    });
+
+    test(
+      'opens startup PowerSync DB for Saved Posts while Feature Votes stays on Firestore (#1213)',
+      () async {
+        resetSavedPostsRepositorySelection();
+        addTearDown(resetSavedPostsRepositorySelection);
+        final tempDir = Directory.systemTemp.createTempSync('belong_ps_saved_only_');
+        addTearDown(() {
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        });
+
+        final openSyncDatabase = shouldOpenStartupPowerSyncDatabase(
+          isProduction: false,
+          featureVotesBackendMode: .firestore,
+          savedPostsBackendMode: .powersync,
+        );
+        expect(openSyncDatabase, isTrue);
+
+        final handle = await bootstrapFeatureVotesPowerSync(
+          flavor: .dev,
+          backendMode: openSyncDatabase ? .powersync : .firestore,
+          endpointConfig: const RefugeSyncEndpointConfig(
+            gatewayBaseUrl: 'https://belong-dev.refugesite.com',
+            powerSyncUrl: 'https://belong-dev.refugesite.com',
+          ),
+          getIdToken: (_) async => null,
+          authUids: const Stream.empty(),
+          databasePath: '${tempDir.path}/saved_posts_only.db',
+        );
+        expect(handle, isNotNull);
+        addTearDown(() async => handle!.dispose());
+
+        bindSavedPostsDatabase(handle!.database);
+
+        final container = ProviderContainer(
+          overrides: [
+            appFlavorProvider.overrideWithValue(.dev),
+            backendModeProvider.overrideWithValue(.firestore),
+            savedPostsBackendModeProvider.overrideWithValue(.powersync),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        expect(
+          container.read(featureVotesRepositoryProvider),
+          isA<FirestoreFeatureVotesRepository>(),
+        );
+        final savedRepo = container.read(savedPostsRepositoryProvider);
+        expect(savedRepo, isA<PowerSyncSavedPostsRepository>());
+        expect((savedRepo as PowerSyncSavedPostsRepository).usesLocalSyncStore, isTrue);
+
+        await savedRepo.save(
+          uid: 'member-a',
+          postId: 'post-1213',
+          data: const {'content': 'Saved while votes stay on Firestore'},
+        );
+        expect(await savedRepo.readSavedIds('member-a'), {'post-1213'});
+        final pending = await handle.database.getNextCrudTransaction();
+        expect(pending, isNotNull);
+        expect(pending!.crud.single.table, 'belong_saved_posts');
+        expect(pending.crud.single.op, UpdateType.put);
+      },
+    );
   });
 }

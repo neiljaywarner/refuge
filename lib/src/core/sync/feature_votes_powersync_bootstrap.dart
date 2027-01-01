@@ -110,9 +110,11 @@ class FeatureVotesPowerSyncHandle {
   /// Records [uid] as the queue owner, first dropping any other member's queue.
   ///
   /// This is one transaction because browser tabs share the database. A second
-  /// tab then sees the new owner and keeps votes that member already queued. The
-  /// clear is the statement [PowerSyncDatabase.disconnectAndClear] runs, except that
-  /// 0 keeps device-only tables. Bookmarks live there, stored per member.
+  /// tab then sees the new owner and keeps writes that member already queued.
+  /// The clear is the statement [PowerSyncDatabase.disconnectAndClear] runs,
+  /// except that `0` keeps device-only tables (such as `sync_owner`) while
+  /// dropping synced tables and `ps_crud` so a later member never uploads or
+  /// sees the previous member's queued votes or bookmarks.
   Future<void> _claimQueue(String uid) => database.writeTransaction((tx) async {
     final owner = (await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}'))?['uid'];
     if (owner == uid) return;
@@ -179,6 +181,24 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
   return RefugeSyncEndpointConfig(gatewayBaseUrl: resolved, powerSyncUrl: resolved);
 }
 
+/// True when non-production startup should open the shared PowerSync database.
+///
+/// Production always returns `false` so live Belong v1 stays locked to Firestore.
+/// Any individual feature flag selecting PowerSync opens the shared database
+/// without forcing other features off Firestore (#1213).
+bool shouldOpenStartupPowerSyncDatabase({
+  required bool isProduction,
+  required BackendMode featureVotesBackendMode,
+  required BackendMode savedPostsBackendMode,
+  BackendMode postsBackendMode = .firestore,
+  BackendMode commentsBackendMode = .firestore,
+}) =>
+    !isProduction &&
+    (featureVotesBackendMode == .powersync ||
+        savedPostsBackendMode == .powersync ||
+        postsBackendMode == .powersync ||
+        commentsBackendMode == .powersync);
+
 /// Opens and connects the non-prod Feature Votes [PowerSyncDatabase].
 ///
 /// Returns `null` when [flavor] is production, [backendMode] is Firestore,
@@ -208,7 +228,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
     final path = await (databasePath ?? _defaultDatabasePath());
     if (gaveUp) throw StateError('Database path arrived after the startup deadline');
     final database = opened = (openDatabase ?? _defaultOpenDatabase)(
-      schema: _bootstrapSchema,
+      schema: _bootstrapSchemaFor(flavor),
       path: path,
     );
     await (initializeDatabase != null ? initializeDatabase(database) : database.initialize());
@@ -245,7 +265,10 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
 
 const _databaseName = 'belong_feature_votes.db';
 
-final _bootstrapSchema = Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]);
+Schema _bootstrapSchemaFor(AppFlavor flavor) => Schema([
+  ...refugeSyncSchemaFor(savedPostsUploadsEnabled: !flavor.isProduction).tables,
+  syncOwnerTable,
+]);
 
 /// Browsers store databases by name. Native apps need a writable directory.
 Future<String> _defaultDatabasePath() async =>
