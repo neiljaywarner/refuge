@@ -22,7 +22,8 @@ void main() {
       expect($('Community Guidelines'), findsOneWidget);
       expect($('📜'), findsOneWidget);
       expect($('Guidelines description'), findsOneWidget);
-      expect($('Tracked on GitHub Roadmap • Issue #29'), findsOneWidget);
+      expect($('This space is still being prepared.'), findsOneWidget);
+      expect(find.textContaining('Issue #'), findsNothing);
       expect($(const ValueKey('pwa_guide_button')), findsNothing);
     });
 

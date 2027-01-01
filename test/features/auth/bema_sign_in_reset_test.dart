@@ -166,7 +166,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sign in to Belong on the Spectrum'), findsOneWidget);
-    expect(find.byKey(const Key('flavor_environment_chip_DEV')), findsOneWidget);
+    expect(find.byKey(const Key('flavor_environment_chip_DEV')), findsNothing);
     expect(find.text('Forgot your password?'), findsOneWidget);
     expect(find.byKey(const Key('sign_in_forgot_password')), findsOneWidget);
     expect(find.text('We email you a link to choose a new password.'), findsOneWidget);

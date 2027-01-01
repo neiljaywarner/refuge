@@ -45,13 +45,15 @@ void main() {
 
       // Verify title & version label
       expect($('Help & About Belong'), findsOneWidget);
-      expect($('Development / Pre-Prod Environment'), findsOneWidget);
+      expect($('Preview community'), findsOneWidget);
+      expect($('Development / Pre-Prod Environment'), findsNothing);
       expect($(const Key('auth_help_version_label')), findsOneWidget);
       expect($('Belong on the Spectrum (v0.9.9+9990)'), findsOneWidget);
 
       // Verify cross-environment switch button
       expect($(const Key('auth_help_switch_env_button')), findsOneWidget);
-      expect($('Open Public Community (belongonthespectrum.web.app)'), findsOneWidget);
+      expect($('Open the public community'), findsOneWidget);
+      expect(find.textContaining('web.app'), findsNothing);
 
       // Dismiss dialog
       await $(const Key('auth_help_dialog_dismiss_button')).tap();
@@ -70,9 +72,10 @@ void main() {
       await $(const Key('auth_help_and_about_button')).tap();
       await $.pumpAndSettle();
 
-      expect($('Production Environment'), findsOneWidget);
+      expect($('Public community'), findsOneWidget);
       expect($(const Key('auth_help_switch_env_button')), findsOneWidget);
-      expect($('Open Development Site (dev-belongonthespectrum.web.app)'), findsOneWidget);
+      expect($('Open the preview community'), findsOneWidget);
+      expect(find.textContaining('web.app'), findsNothing);
     });
   });
 }

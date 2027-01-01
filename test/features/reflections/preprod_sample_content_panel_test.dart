@@ -48,7 +48,8 @@ void main() {
         home: Scaffold(body: PreProdSampleContentList(samples: samples)),
       ),
     );
-    expect(find.text('Pre-prod sample reflections'), findsOneWidget);
+    expect(find.text('Sample reflections'), findsOneWidget);
+    expect(find.textContaining('pre-prod'), findsNothing);
     expect(find.text('Study • Community member'), findsOneWidget);
     expect(find.text('Psalm 23 talks about quiet waters.'), findsOneWidget);
     expect(find.text('2 comments'), findsOneWidget);

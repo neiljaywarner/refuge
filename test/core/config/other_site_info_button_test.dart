@@ -4,22 +4,22 @@ import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/core/config/other_site_info_button.dart';
 
 void main() {
-  test('dev notice points at the public site', () {
+  test('preview notice stays free of alternate domains', () {
     final notice = OtherSiteNotice.forFlavor(AppFlavor.dev);
-    expect(notice.message, contains('You are on the development site'));
-    expect(notice.message, contains('https://dev-belongonthespectrum.web.app/'));
-    expect(notice.message, contains('The public site is'));
-    expect(notice.message, contains('https://belongonthespectrum.web.app/'));
+    expect(notice.message, contains('preview of Belong'));
+    expect(notice.message, isNot(contains('http')));
+    expect(notice.message, isNot(contains('web.app')));
+    expect(notice.message, isNot(contains('development site')));
   });
 
-  test('prod notice points at the development site', () {
+  test('public notice stays free of alternate domains', () {
     final notice = OtherSiteNotice.forFlavor(AppFlavor.prod);
-    expect(notice.message, contains('You are on the public site'));
-    expect(notice.message, contains('The development site is'));
-    expect(notice.message, contains('https://dev-belongonthespectrum.web.app/'));
+    expect(notice.message, contains('public community site'));
+    expect(notice.message, isNot(contains('http')));
+    expect(notice.message, isNot(contains('web.app')));
   });
 
-  testWidgets('info icon opens the other-site explanation', (tester) async {
+  testWidgets('info icon opens the site explanation without hostnames', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: OtherSiteInfoButton(flavor: AppFlavor.prod)),
@@ -30,7 +30,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Which site is this?'), findsOneWidget);
-    expect(find.textContaining('You are on the public site'), findsOneWidget);
-    expect(find.textContaining('https://dev-belongonthespectrum.web.app/'), findsOneWidget);
+    expect(find.textContaining('public community site'), findsOneWidget);
+    expect(find.textContaining('web.app'), findsNothing);
   });
 }

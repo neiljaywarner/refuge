@@ -87,6 +87,7 @@ test/features/bema_weekly/bema_weekly_study_test.dart
 test/features/circle_home_navigation_test.dart
 test/features/circle_parity_release_readiness_bdd_test.dart
 test/features/concurrency/multi_user_concurrency_bdd_test.dart
+test/features/demo/belong_demo_polish_test.dart
 test/features/direct_messages_and_events_test.dart
 test/features/feed/feed_stream_resilience_test.dart
 test/features/feed_spaces_round_trip_test.dart

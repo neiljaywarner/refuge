@@ -77,9 +77,9 @@ class PreProdSampleContentList extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Pre-prod sample reflections', style: Theme.of(context).textTheme.titleSmall),
+          Text('Sample reflections', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 4),
-          const Text('Practice content for pre-prod. Not real member posts.'),
+          const Text('Practice posts for this demo. Not real member posts.'),
           for (final sample in samples) ...[
             const Divider(height: 16),
             Text(

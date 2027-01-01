@@ -8,8 +8,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'core/config/app_flavor.dart';
 import 'core/firebase/community_analytics_service.dart';
 import 'core/config/preview_mode_provider.dart';
-import 'core/presentation/flavor_environment_chip.dart';
-import 'core/theme/refuge_text_styles.dart';
+import 'core/presentation/belong_home_app_bar_title.dart';
+import 'core/presentation/demo_session_banner.dart';
 import 'core/firebase/organizer_remote_config_service.dart';
 import 'core/presentation/coming_soon_view.dart';
 import 'core/presentation/system_insets.dart';
@@ -712,20 +712,13 @@ class RefugeHomeScreen extends HookConsumerWidget {
 
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final largeFont = useLargeFontHomeLayout(textScale);
+    final narrowBar = MediaQuery.sizeOf(context).width < 380;
     final grownToolbar = textScale * 26 + 18;
     // Two title lines (15 and 11) plus padding. The bar grows with system
     // text instead of clipping the wordmark (#927).
     final toolbarHeight = textScale <= 1 || grownToolbar < kToolbarHeight
         ? kToolbarHeight
         : grownToolbar;
-    // The amber flavor chip needs about 40dp. On a phone it collides with the
-    // logo and the 48dp actions, including at the default font size.
-    final showFlavorChip =
-        brand.showEnvironmentBadge &&
-        flavor.environmentTag != null &&
-        textScale < 1.3 &&
-        MediaQuery.sizeOf(context).width >= 520;
-
     final showShareThought =
         largeFont &&
         activeBottomTab.value == BelongBottomTab.home &&
@@ -827,13 +820,6 @@ class RefugeHomeScreen extends HookConsumerWidget {
             padding: const .symmetric(horizontal: 4, vertical: 2),
             child: Row(
               children: [
-                // The DEV chip plus four 48dp actions overflow a phone once
-                // text is large. The chip stays at the default size. The
-                // sign-in wall still names the flavor.
-                if (showFlavorChip) ...[
-                  FlavorEnvironmentChip(tag: flavor.environmentTag!),
-                  const SizedBox(width: 6),
-                ],
                 if (brand.logoAssetPath.isNotEmpty) ...[
                   ClipRRect(
                     borderRadius: .circular(6),
@@ -848,111 +834,22 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   const SizedBox(width: 8),
                 ],
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    mainAxisSize: .min,
-                    children: [
-                      if (brand.isBema)
-                        const Column(
-                          crossAxisAlignment: .start,
-                          children: [
-                            Text(
-                              'BEMA',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 18,
-                                height: 1,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                            Text(
-                              'Discussion Group',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.2,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        )
-                      else
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Semantics(
-                                container: true,
-                                explicitChildNodes: true,
-                                child: Text(
-                                  brand.shortName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: RefugeTextStyles.of(context).emphasis
-                                      .copyWith(fontSize: 15),
-                                ),
-                              ),
-                            ),
-                            if (!brand.isBema) ...[
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  'Refuge',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: RefugeTextStyles.of(context).emphasis
-                                      .copyWith(fontSize: 12, fontWeight: FontWeight.w500),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      if (!brand.isBema)
-                        Row(
-                          children: [
-                            if (brand.showLiveStatus) ...[
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isLiveFeed
-                                      ? const Color(0xFF4CAF50)
-                                      : const Color(0xFF68A67D),
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                            ],
-                            Flexible(
-                              child: Semantics(
-                                identifier: 'active_sensory_theme_${currentMode.name}',
-                                label: brand.isBema
-                                    ? brand.tagline
-                                    : 'Active sensory theme ${_sensoryThemeLabel(currentMode)}',
-                                container: true,
-                                explicitChildNodes: true,
-                                child: Text(
-                                  brand.isBema
-                                      ? brand.tagline
-                                      : largeFont
-                                      ? '${homeSpaceTitle(brand, selectedSpace.value)} • '
-                                            '${isLiveFeed ? "Live" : "Resilient"}'
-                                      : 'Calm Tech • ${isLiveFeed ? "Live" : "Resilient"}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Theme.of(context).textTheme.bodySmall?.color
-                                        ?.withValues(alpha: 0.7),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
+                  child: Semantics(
+                    identifier: 'active_sensory_theme_${currentMode.name}',
+                    label: brand.isBema
+                        ? brand.tagline
+                        : 'Active sensory theme ${_sensoryThemeLabel(currentMode)}',
+                    container: true,
+                    explicitChildNodes: true,
+                    child: BelongHomeAppBarTitle(
+                      brand: brand,
+                      largeFont: largeFont,
+                      spaceTitle: homeSpaceTitle(brand, selectedSpace.value),
+                      isLiveFeed: isLiveFeed,
+                      subtitleColor: Theme.of(context).textTheme.bodySmall?.color
+                          ?.withValues(alpha: 0.7),
+                      liveDotColor: isLiveFeed ? const Color(0xFF4CAF50) : const Color(0xFF68A67D),
+                    ),
                   ),
                 ),
               ],
@@ -1008,7 +905,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
             ),
           // About moves into the home menu at large text. The icon plus the
           // menu button overflow a phone-width bar by a pixel or two.
-          if (!largeFont)
+          if (!largeFont && !narrowBar)
             Semantics(
               identifier: 'about_belong_info_button',
               child: IconButton(
@@ -1173,7 +1070,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               // it ellipsizes in a capped width. At 2 and above that cap leaves
               // no readable letters, so the control is the icon. The tooltip is
               // the accessible Sign In name.
-              child: textScale >= 2
+              child: textScale >= 2 || narrowBar
                   ? IconButton.filledTonal(
                       key: const Key('home_top_bar_sign_in_button'),
                       tooltip: 'Sign In',
@@ -1286,6 +1183,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                       constraints: const BoxConstraints(maxWidth: 820),
                       child: Column(
                         children: [
+                          const DemoSessionBanner(),
                           const UnverifiedEmailBanner(),
                           if (previewJoinCallSurface(
                                 previewEnabled:

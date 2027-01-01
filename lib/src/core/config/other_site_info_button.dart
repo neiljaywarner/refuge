@@ -27,11 +27,9 @@ class OtherSiteNotice {
   final String otherLabel;
   final String otherUrl;
 
-  String get message =>
-      'You are on the $hereLabel ($hereUrl). '
-      'The $otherLabel is $otherUrl. '
-      'The development site updates when the main branch changes. '
-      'The public site updates when a release is published.';
+  String get message => hereLabel == 'public site'
+      ? 'You are on the public community site. It updates when a release is published.'
+      : 'You are on a preview of Belong. New features can change as they are tried.';
 }
 
 /// Small info icon. Opens a dialog with this site and the other site's URL.

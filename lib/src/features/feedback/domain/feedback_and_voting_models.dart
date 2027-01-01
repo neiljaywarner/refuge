@@ -97,16 +97,14 @@ class VotableFeatureItem {
   );
 }
 
-/// Plain-language GitHub tracking line for a voting card.
+/// Plain-language tracking line for a voting card. Issue numbers stay internal.
 String formatTrackedGitHubIssues(VotableFeatureItem item) {
   final issues = [
     if (item.githubIssueNumber != null) item.githubIssueNumber!,
     ...item.alsoTrackedIn,
   ];
   if (issues.isEmpty) return '';
-  if (issues.length == 1) return 'Tracked in GitHub #${issues.first}';
-  final prefix = issues.sublist(0, issues.length - 1).map((n) => '#$n').join(', ');
-  return 'Tracked in GitHub $prefix and #${issues.last}';
+  return 'On the community roadmap';
 }
 
 /// Curated roadmap samples — only unfinished, organizer-approved priorities (#733).
@@ -129,7 +127,7 @@ const List<VotableFeatureItem> kDefaultBelongVotableFeatures = [
   VotableFeatureItem(
     id: 'planned-native-store-apps',
     title: 'Native iOS App Store and Google Play Apps',
-    description: 'Installable store apps alongside the website and Add to Home Screen PWA. Play release #45; App Store release #46.',
+    description: 'Installable store apps alongside the website and Add to Home Screen PWA.',
     stage: FeatureStage.planned,
     votes: 0,
     githubIssueNumber: 45,

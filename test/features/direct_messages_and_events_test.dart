@@ -126,7 +126,8 @@ void main() {
       expect(placeholder.description, 'Upcoming sensory-friendly meetups & gatherings');
       expect(placeholder.trackedIssueNumber, 28);
       expect($('Coming Soon'), findsOneWidget);
-      expect($('Tracked on GitHub Roadmap • Issue #28'), findsOneWidget);
+      expect($('This space is still being prepared.'), findsOneWidget);
+      expect(find.textContaining('Issue #'), findsNothing);
       expect($('Actually Autistic Weekly Online Fellowship'), findsNothing);
       expect($('Sensory-Friendly Board Game Night'), findsNothing);
       expect($('RSVP'), findsNothing);
