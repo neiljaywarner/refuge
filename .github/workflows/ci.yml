@@ -106,6 +106,25 @@ jobs:
           dart analyze --fatal-infos .
           dart test
 
+      - name: Extracted refuge_* packages
+        # Issue #1290. The root manifest and lint steps do not analyze or test
+        # packages/refuge_*/, so a broken package test could pass CI.
+        run: |
+          set -euo pipefail
+          for dir in packages/refuge_*/; do
+            [ -f "${dir}pubspec.yaml" ] || continue
+            echo "== ${dir}"
+            if grep -q 'sdk: flutter' "${dir}pubspec.yaml"; then
+              tool=flutter
+            else
+              tool=dart
+            fi
+            (cd "$dir" && "$tool" pub get && "$tool" analyze --fatal-infos .)
+            if [ -d "${dir}test" ]; then
+              (cd "$dir" && "$tool" test)
+            fi
+          done
+
       # The app still has analyzer errors that predate this workflow.
       # This step fails only when a new Belong or pyramid rule is violated.
       - name: Belong lint rules
