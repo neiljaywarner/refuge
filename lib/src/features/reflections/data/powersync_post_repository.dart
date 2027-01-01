@@ -364,10 +364,16 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
 
   Future<void> _ensurePost(String postId) async {
     if (!_signedIn) return;
+    // Capture the session before the read. _absorb records the session only
+    // after this read returns, so an account change during the read could
+    // otherwise restore the previous member's post into the new cache.
+    final generation = _sessionGeneration;
+    final uid = _viewerUid;
     try {
       final row = await database.getOptional('SELECT data FROM belong_posts WHERE id = ?', [
         postId,
       ]);
+      if (generation != _sessionGeneration || !_signedIn || _viewerUid != uid) return;
       final post = row == null ? null : _postFromData(row['data']);
       if (post != null) await _absorb([post]);
     } on Object {
