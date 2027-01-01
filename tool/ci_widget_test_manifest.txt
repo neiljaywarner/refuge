@@ -280,6 +280,7 @@ test/tool/no_serverpod_references_test.dart
 test/tool/preprod_backup_destination_test.dart
 test/tool/prune_client_session_audits_deadline_test.dart
 test/tool/prune_client_session_audits_test.dart
+test/tool/run_parity_suite_test.dart
 test/tool/scrub_and_seed_reflections_test.dart
 test/tool/session_audit_wiki_test.dart
 test/tool/verify_preprod_health_test.dart
