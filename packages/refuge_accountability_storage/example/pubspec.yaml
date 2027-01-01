@@ -1,0 +1,26 @@
+name: refuge_accountability_storage_example
+description: Isolated example for refuge_accountability_storage using a local PowerSync database.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.13.5
+  flutter: ">=3.47.7"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  refuge_accountability_core:
+    path: ../../refuge_accountability_core
+  refuge_accountability_storage:
+    path: ../
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

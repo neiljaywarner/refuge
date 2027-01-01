@@ -2,19 +2,22 @@ import 'package:powersync/powersync.dart';
 
 const String accountabilityGoalsTableName = 'accountability_goals';
 const String accountabilityCheckInsTableName = 'accountability_checkins';
+const String accountabilityGoalsSyncTableName = 'accountability_goals_sync';
+const String accountabilityCheckInsSyncTableName = 'accountability_checkins_sync';
 const String accountabilityPrivateNotesTableName = 'accountability_private_notes';
 const String accountabilityCalibrationEventsTableName = 'accountability_calibration_events';
 const String accountabilityAppSettingsTableName = 'accountability_app_settings';
 
 /// Builds the PowerSync schema for Accountability M0/M1.
 ///
-/// In M0 ([syncEnabled] == false), every table is [Table.localOnly] and the
-/// app never connects to a sync service.
+/// [accountability_goals] and [accountability_checkins] stay [Table.localOnly]
+/// under stable names, so reopening a populated M0 database never drops them.
 ///
-/// In M1 ([syncEnabled] == true), [accountability_goals] and
-/// [accountability_checkins] switch to synced tables with a single toggle
-/// without migrating or copying data, while private notes, raw calibration
-/// events, and device settings always remain strictly [Table.localOnly].
+/// When [syncEnabled] is true, separate synced tables
+/// [accountability_goals_sync] and [accountability_checkins_sync] are added.
+/// Existing local-only rows are copied into those tables; the local-only
+/// originals are kept. Private notes, raw calibration events, and device
+/// settings always remain strictly [Table.localOnly].
 Schema accountabilitySchema({bool syncEnabled = false}) {
   const goalColumns = [
     Column.text('title'),
@@ -34,17 +37,12 @@ Schema accountabilitySchema({bool syncEnabled = false}) {
     ]),
   ];
 
-  final goalsTable = syncEnabled
-      ? const Table(accountabilityGoalsTableName, goalColumns)
-      : const Table.localOnly(accountabilityGoalsTableName, goalColumns);
-
-  final checkInsTable = syncEnabled
-      ? const Table(accountabilityCheckInsTableName, checkInColumns, indexes: checkInIndexes)
-      : const Table.localOnly(
-          accountabilityCheckInsTableName,
-          checkInColumns,
-          indexes: checkInIndexes,
-        );
+  const goalsTable = Table.localOnly(accountabilityGoalsTableName, goalColumns);
+  const checkInsTable = Table.localOnly(
+    accountabilityCheckInsTableName,
+    checkInColumns,
+    indexes: checkInIndexes,
+  );
 
   const privateNotesTable = Table.localOnly(
     accountabilityPrivateNotesTableName,
@@ -84,6 +82,9 @@ Schema accountabilitySchema({bool syncEnabled = false}) {
   return Schema([
     goalsTable,
     checkInsTable,
+    if (syncEnabled) const Table(accountabilityGoalsSyncTableName, goalColumns),
+    if (syncEnabled)
+      const Table(accountabilityCheckInsSyncTableName, checkInColumns, indexes: checkInIndexes),
     privateNotesTable,
     calibrationEventsTable,
     appSettingsTable,

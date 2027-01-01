@@ -12,6 +12,7 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
   PowerSyncAccountabilityRepository({
     required PowerSyncDatabase database,
     CalibrationEngine? calibrationEngine,
+    this._syncEnabled = false,
   }) : _db = database,
        _engine = calibrationEngine ?? CalibrationEngine();
 
@@ -19,8 +20,13 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
 
   final PowerSyncDatabase _db;
   final CalibrationEngine _engine;
+  final bool _syncEnabled;
 
   /// Opens and initializes a standalone local-only PowerSync database at [path].
+  ///
+  /// Goals and check-ins stay in local-only tables with stable names. When
+  /// [syncEnabled] is true, existing rows are copied into separate synced
+  /// tables and the local-only originals are kept.
   static Future<PowerSyncAccountabilityRepository> open({
     required String path,
     bool syncEnabled = false,
@@ -31,10 +37,15 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
       path: path,
     );
     await database.initialize();
-    return PowerSyncAccountabilityRepository(
+    final repository = PowerSyncAccountabilityRepository(
       database: database,
       calibrationEngine: calibrationEngine,
+      syncEnabled: syncEnabled,
     );
+    if (syncEnabled) {
+      await repository._copyLocalRowsIntoSyncTables();
+    }
+    return repository;
   }
 
   @override
@@ -48,7 +59,7 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
 
   @override
   Future<void> setModuleEnabled({required bool enabled}) async {
-    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final nowIso = _encodeTimestamp(DateTime.now());
     await _db.execute(
       'INSERT OR REPLACE INTO $accountabilityAppSettingsTableName (id, value, updated_at) '
       'VALUES (?, ?, ?)',
@@ -62,16 +73,9 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
       'INSERT INTO $accountabilityGoalsTableName '
       '(id, title, rhythm, visibility, created_at, updated_at, archived) '
       'VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [
-        goal.id,
-        goal.title,
-        goal.rhythm.name,
-        goal.visibility.name,
-        goal.createdAt.toUtc().toIso8601String(),
-        goal.updatedAt.toUtc().toIso8601String(),
-        goal.archived ? 1 : 0,
-      ],
+      _goalValues(goal),
     );
+    await _mirrorGoal(goal);
     return goal;
   }
 
@@ -85,18 +89,19 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
         goal.title,
         goal.rhythm.name,
         goal.visibility.name,
-        goal.updatedAt.toUtc().toIso8601String(),
+        _encodeTimestamp(goal.updatedAt),
         goal.archived ? 1 : 0,
         goal.id,
       ],
     );
+    await _mirrorGoal(goal);
     return goal;
   }
 
   @override
   Future<CheckIn> saveCheckIn(CheckIn checkIn) async {
     await _db.writeTransaction((tx) async {
-      final createdAtIso = checkIn.createdAt.toUtc().toIso8601String();
+      final createdAtIso = _encodeTimestamp(checkIn.createdAt);
       await tx.execute(
         'INSERT INTO $accountabilityCheckInsTableName (id, goal_id, status, created_at) '
         'VALUES (?, ?, ?, ?)',
@@ -113,6 +118,14 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
           [noteId, checkIn.id, checkIn.goalId, note.trim(), createdAtIso],
         );
       }
+
+      if (_syncEnabled) {
+        await tx.execute(
+          'INSERT OR REPLACE INTO $accountabilityCheckInsSyncTableName '
+          '(id, goal_id, status, created_at) VALUES (?, ?, ?, ?)',
+          [checkIn.id, checkIn.goalId, checkIn.status.name, createdAtIso],
+        );
+      }
     });
     return checkIn;
   }
@@ -120,7 +133,7 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
   @override
   Future<CalibrationEvent> saveCalibrationEvent(CalibrationEvent event) async {
     await _db.writeTransaction((tx) async {
-      final occurredAtIso = event.occurredAt.toUtc().toIso8601String();
+      final occurredAtIso = _encodeTimestamp(event.occurredAt);
       await tx.execute(
         'INSERT INTO $accountabilityCalibrationEventsTableName '
         '(id, goal_id, signal, previous_tier, resulting_tier, occurred_at) '
@@ -144,15 +157,9 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
 
   @override
   Future<List<GoalLatestState>> readLatestStates({DateTime? now}) async {
-    final goalRows = await _db.getAll(
-      'SELECT id, title, rhythm, visibility, created_at, updated_at, archived '
-      'FROM $accountabilityGoalsTableName '
-      'WHERE archived = 0 '
-      'ORDER BY created_at DESC, id DESC',
-    );
+    final goals = await _readGoals();
     final results = <GoalLatestState>[];
-    for (final row in goalRows) {
-      final goal = _goalFromRow(row);
+    for (final goal in goals) {
       results.add(await _buildLatestState(goal, now: now));
     }
     return results;
@@ -173,25 +180,14 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
 
   @override
   Future<List<PartnerSafeExport>> exportPartnerSafeSnapshots({DateTime? now}) async {
-    final goalRows = await _db.getAll(
-      'SELECT id, title, rhythm, visibility, created_at, updated_at, archived '
-      'FROM $accountabilityGoalsTableName '
-      'WHERE archived = 0 '
-      'ORDER BY created_at DESC, id DESC',
-    );
-
+    final goals = await _readGoals();
     final exports = <PartnerSafeExport>[];
-    for (final row in goalRows) {
-      final goal = _goalFromRow(row);
-      // Read latest check-in status ONLY from accountability_checkins; never query private notes.
-      final latestRow = await _db.getOptional(
-        'SELECT id, goal_id, status, created_at '
-        'FROM $accountabilityCheckInsTableName '
-        'WHERE goal_id = ? '
-        'ORDER BY created_at DESC, id DESC LIMIT 1',
-        [goal.id],
-      );
-      final latestCheckIn = latestRow == null ? null : _checkInFromRow(latestRow);
+    for (final goal in goals) {
+      // Solo goals stay owner-only unless the user explicitly shares that goal.
+      if (goal.visibility == GoalVisibility.solo) {
+        continue;
+      }
+      final latestCheckIn = await _latestCheckIn(goal.id, includePrivateNote: false);
       final events = await _readCalibrationEvents(goal.id);
       final settlement = _engine.settle(settledTier: goal.rhythm, events: events, now: now);
       final statusLabel = latestCheckIn?.status.partnerSafeLabel ?? 'Not yet checked in';
@@ -216,16 +212,22 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
   @override
   Future<void> close() => _db.close();
 
-  Future<GoalLatestState> _buildLatestState(AccountabilityGoal goal, {DateTime? now}) async {
-    final checkInRow = await _db.getOptional(
-      'SELECT c.id, c.goal_id, c.status, c.created_at, n.body AS private_note '
-      'FROM $accountabilityCheckInsTableName c '
-      'LEFT JOIN $accountabilityPrivateNotesTableName n ON n.checkin_id = c.id '
-      'WHERE c.goal_id = ? '
-      'ORDER BY c.created_at DESC, c.id DESC LIMIT 1',
-      [goal.id],
+  Future<List<AccountabilityGoal>> _readGoals() async {
+    final goalRows = await _db.getAll(
+      'SELECT id, title, rhythm, visibility, created_at, updated_at, archived '
+      'FROM $accountabilityGoalsTableName '
+      'WHERE archived = 0',
     );
-    final latestCheckIn = checkInRow == null ? null : _checkInFromRow(checkInRow);
+    final goals = goalRows.map(_goalFromRow).toList()
+      ..sort((a, b) {
+        final byTime = b.createdAt.compareTo(a.createdAt);
+        return byTime != 0 ? byTime : b.id.compareTo(a.id);
+      });
+    return goals;
+  }
+
+  Future<GoalLatestState> _buildLatestState(AccountabilityGoal goal, {DateTime? now}) async {
+    final latestCheckIn = await _latestCheckIn(goal.id, includePrivateNote: true);
     final events = await _readCalibrationEvents(goal.id);
     final settlement = _engine.settle(settledTier: goal.rhythm, events: events, now: now);
     return GoalLatestState(
@@ -236,15 +238,95 @@ class PowerSyncAccountabilityRepository implements AccountabilityRepository {
     );
   }
 
+  Future<CheckIn?> _latestCheckIn(String goalId, {required bool includePrivateNote}) async {
+    final rows = includePrivateNote
+        ? await _db.getAll(
+            'SELECT c.id, c.goal_id, c.status, c.created_at, n.body AS private_note '
+            'FROM $accountabilityCheckInsTableName c '
+            'LEFT JOIN $accountabilityPrivateNotesTableName n ON n.checkin_id = c.id '
+            'WHERE c.goal_id = ?',
+            [goalId],
+          )
+        : await _db.getAll(
+            'SELECT id, goal_id, status, created_at '
+            'FROM $accountabilityCheckInsTableName '
+            'WHERE goal_id = ?',
+            [goalId],
+          );
+    if (rows.isEmpty) {
+      return null;
+    }
+    final checkIns = rows.map(_checkInFromRow).toList()
+      ..sort((a, b) {
+        final byTime = b.createdAt.compareTo(a.createdAt);
+        return byTime != 0 ? byTime : b.id.compareTo(a.id);
+      });
+    return checkIns.first;
+  }
+
   Future<List<CalibrationEvent>> _readCalibrationEvents(String goalId) async {
     final rows = await _db.getAll(
       'SELECT id, goal_id, signal, previous_tier, resulting_tier, occurred_at '
       'FROM $accountabilityCalibrationEventsTableName '
-      'WHERE goal_id = ? '
-      'ORDER BY occurred_at ASC, id ASC',
+      'WHERE goal_id = ?',
       [goalId],
     );
-    return rows.map(_calibrationEventFromRow).toList(growable: false);
+    final events = rows.map(_calibrationEventFromRow).toList()
+      ..sort((a, b) {
+        final byTime = a.occurredAt.compareTo(b.occurredAt);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
+      });
+    return events;
+  }
+
+  Future<void> _copyLocalRowsIntoSyncTables() async {
+    await _db.writeTransaction((tx) async {
+      await tx.execute(
+        'INSERT OR IGNORE INTO $accountabilityGoalsSyncTableName '
+        '(id, title, rhythm, visibility, created_at, updated_at, archived) '
+        'SELECT id, title, rhythm, visibility, created_at, updated_at, archived '
+        'FROM $accountabilityGoalsTableName',
+      );
+      await tx.execute(
+        'INSERT OR IGNORE INTO $accountabilityCheckInsSyncTableName '
+        '(id, goal_id, status, created_at) '
+        'SELECT id, goal_id, status, created_at '
+        'FROM $accountabilityCheckInsTableName',
+      );
+    });
+  }
+
+  Future<void> _mirrorGoal(AccountabilityGoal goal) async {
+    if (!_syncEnabled) {
+      return;
+    }
+    await _db.execute(
+      'INSERT OR REPLACE INTO $accountabilityGoalsSyncTableName '
+      '(id, title, rhythm, visibility, created_at, updated_at, archived) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      _goalValues(goal),
+    );
+  }
+
+  List<Object?> _goalValues(AccountabilityGoal goal) => [
+    goal.id,
+    goal.title,
+    goal.rhythm.name,
+    goal.visibility.name,
+    _encodeTimestamp(goal.createdAt),
+    _encodeTimestamp(goal.updatedAt),
+    goal.archived ? 1 : 0,
+  ];
+
+  /// Fixed-width UTC timestamps so text order matches chronological order.
+  static String _encodeTimestamp(DateTime value) {
+    final utc = value.toUtc();
+    String two(int n) => n.toString().padLeft(2, '0');
+    String three(int n) => n.toString().padLeft(3, '0');
+    final micros = utc.microsecond.toString().padLeft(3, '0');
+    return '${utc.year.toString().padLeft(4, '0')}-${two(utc.month)}-${two(utc.day)}'
+        'T${two(utc.hour)}:${two(utc.minute)}:${two(utc.second)}'
+        '.${three(utc.millisecond)}${micros}Z';
   }
 
   AccountabilityGoal _goalFromRow(Map<String, Object?> row) => AccountabilityGoal(

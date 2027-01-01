@@ -22,8 +22,10 @@ void main() {
         final schema = accountabilitySchema(syncEnabled: true);
         final byName = {for (final table in schema.tables) table.name: table};
 
-        expect(byName[accountabilityGoalsTableName]!.localOnly, isFalse);
-        expect(byName[accountabilityCheckInsTableName]!.localOnly, isFalse);
+        expect(byName[accountabilityGoalsTableName]!.localOnly, isTrue);
+        expect(byName[accountabilityCheckInsTableName]!.localOnly, isTrue);
+        expect(byName[accountabilityGoalsSyncTableName]!.localOnly, isFalse);
+        expect(byName[accountabilityCheckInsSyncTableName]!.localOnly, isFalse);
         expect(byName[accountabilityPrivateNotesTableName]!.localOnly, isTrue);
         expect(byName[accountabilityCalibrationEventsTableName]!.localOnly, isTrue);
         expect(byName[accountabilityAppSettingsTableName]!.localOnly, isTrue);
@@ -55,6 +57,7 @@ void main() {
         path: dbPath,
         calibrationEngine: engine,
       );
+      addTearDown(repo1.close);
 
       expect(await repo1.isModuleEnabled(), isFalse);
       await repo1.setModuleEnabled(enabled: true);
@@ -127,6 +130,110 @@ void main() {
       expect(export.formattedSummary, isNot(contains(checkIn.id)));
       expect(export.formattedSummary, isNot(contains('more')));
       expect(export.toAllowlistedMap().keys.toSet(), {'goalTitle', 'status', 'rhythm'});
+    });
+
+    test('reopening a populated M0 database with syncEnabled keeps goals and check-ins', () async {
+      final tempDir = await Directory.systemTemp.createTemp('accountability-sync-reopen-');
+      addTearDown(() async {
+        if (tempDir.existsSync()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+      final dbPath = '${tempDir.path}/accountability.db';
+      final t0 = DateTime.utc(2027, 1, 1, 9);
+
+      final repo1 = await PowerSyncAccountabilityRepository.open(path: dbPath);
+      addTearDown(repo1.close);
+      final goal = AccountabilityGoal.create(
+        title: 'Keep this goal',
+        visibility: GoalVisibility.withFriend,
+        now: t0,
+      );
+      await repo1.createGoal(goal);
+      final checkIn = CheckIn.create(
+        goalId: goal.id,
+        status: CheckInStatus.showingUp,
+        privateNote: 'PRIVATE_NOTE_STAYS_LOCAL',
+        now: t0.add(const Duration(minutes: 5)),
+      );
+      await repo1.saveCheckIn(checkIn);
+      await repo1.close();
+
+      final repo2 = await PowerSyncAccountabilityRepository.open(path: dbPath, syncEnabled: true);
+      addTearDown(repo2.close);
+      final states = await repo2.readLatestStates(now: t0.add(const Duration(hours: 1)));
+      expect(states, hasLength(1));
+      expect(states.single.goal.id, goal.id);
+      expect(states.single.goal.title, 'Keep this goal');
+      expect(states.single.latestCheckIn?.id, checkIn.id);
+      expect(states.single.latestCheckIn?.status, CheckInStatus.showingUp);
+      expect(states.single.latestCheckIn?.privateNote, 'PRIVATE_NOTE_STAYS_LOCAL');
+    });
+
+    test('partner export excludes Solo goals and keeps With a Friend goals', () async {
+      final tempDir = await Directory.systemTemp.createTemp('accountability-solo-export-');
+      addTearDown(() async {
+        if (tempDir.existsSync()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+      final repo = await PowerSyncAccountabilityRepository.open(
+        path: '${tempDir.path}/accountability.db',
+      );
+      addTearDown(repo.close);
+
+      final solo = AccountabilityGoal.create(
+        title: 'Solo journal',
+        now: DateTime.utc(2027, 1, 1, 8),
+      );
+      final shared = AccountabilityGoal.create(
+        title: 'Friend walk',
+        visibility: GoalVisibility.withFriend,
+        now: DateTime.utc(2027, 1, 1, 9),
+      );
+      await repo.createGoal(solo);
+      await repo.createGoal(shared);
+
+      final exports = await repo.exportPartnerSafeSnapshots();
+      expect(exports.map((item) => item.goalTitle), ['Friend walk']);
+      expect(exports.single.formattedSummary, isNot(contains('Solo journal')));
+    });
+
+    test('latest check-in uses chronological order across mixed timestamp text', () async {
+      final tempDir = await Directory.systemTemp.createTemp('accountability-time-order-');
+      addTearDown(() async {
+        if (tempDir.existsSync()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+      final repo = await PowerSyncAccountabilityRepository.open(
+        path: '${tempDir.path}/accountability.db',
+      );
+      addTearDown(repo.close);
+
+      final goal = AccountabilityGoal.create(
+        title: 'Order check',
+        visibility: GoalVisibility.withFriend,
+        now: DateTime.utc(2027, 1, 1, 8),
+      );
+      await repo.createGoal(goal);
+      await repo.saveCheckIn(
+        CheckIn.create(
+          goalId: goal.id,
+          status: CheckInStatus.onTrack,
+          now: DateTime.utc(2027, 1, 1, 9),
+        ),
+      );
+      await repo.saveCheckIn(
+        CheckIn.create(
+          goalId: goal.id,
+          status: CheckInStatus.needGrace,
+          now: DateTime.utc(2027, 1, 1, 9, 0, 0, 500),
+        ),
+      );
+
+      final state = await repo.readLatestState(goal.id);
+      expect(state!.latestCheckIn?.status, CheckInStatus.needGrace);
     });
   });
 }
