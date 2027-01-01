@@ -1,0 +1,20 @@
+name: refuge_accountability_storage
+description: PowerSync local-only storage for Refuge Accountability M0, designed for one-switch M1 sync on non-private tables.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.13.5
+  flutter: ">=3.47.7"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  powersync: ^2.6.3
+  refuge_accountability_core:
+    path: ../refuge_accountability_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
