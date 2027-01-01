@@ -6,6 +6,7 @@ import 'package:refuge4serverpod/src/core/config/feature_votes_backend_mode.dart
 import 'package:refuge4serverpod/src/core/config/saved_posts_backend_mode.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/firestore_saved_posts_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_account_scope.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/posts_sync_providers.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_saved_posts_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_providers.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_store.dart';
@@ -34,16 +35,37 @@ void main() {
     test('unset, empty, and unknown defines resolve to Firestore', () {
       expect(resolveSavedPostsBackendMode(define: '', isProduction: false), BackendMode.firestore);
       expect(
-        resolveSavedPostsBackendMode(define: '', isProduction: false, powerSyncAvailable: true),
-        BackendMode.powersync,
-      );
-      expect(
         resolveSavedPostsBackendMode(define: 'firestore', isProduction: false),
         BackendMode.firestore,
       );
       expect(
         resolveSavedPostsBackendMode(define: 'unknown-backend', isProduction: false),
         BackendMode.firestore,
+      );
+    });
+
+    test('configured PowerSync does not switch default Saved Posts off cloud bookmarks', () {
+      refugePowerSyncBackendConfigured = true;
+      resetSavedPostsRepositorySelection();
+      addTearDown(resetPostsSyncSelection);
+      addTearDown(resetSavedPostsRepositorySelection);
+      final container = ProviderContainer(
+        overrides: [appFlavorProvider.overrideWithValue(AppFlavor.dev)],
+      );
+      addTearDown(container.dispose);
+
+      if (kSavedPostsBackendDefine.isEmpty || kSavedPostsBackendDefine == 'firestore') {
+        expect(container.read(savedPostsBackendModeProvider), BackendMode.firestore);
+        expect(container.read(savedPostsRepositoryProvider), isA<FirestoreSavedPostsRepository>());
+        expect(
+          resolveSavedPostsRepository(environment: 'dev'),
+          isA<FirestoreSavedPostsRepository>(),
+        );
+      }
+      expect(resolveSavedPostsBackendMode(define: '', isProduction: false), BackendMode.firestore);
+      expect(
+        resolveSavedPostsBackendMode(define: 'powersync', isProduction: false),
+        BackendMode.powersync,
       );
     });
 
