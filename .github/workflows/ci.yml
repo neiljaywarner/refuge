@@ -96,8 +96,8 @@ jobs:
 
       - name: Analyze lint plugin
         run: |
-          dart analyze packages/belong_lints
-          (cd packages/belong_lints && dart test)
+          dart analyze packages/refuge_lints
+          (cd packages/refuge_lints && dart test)
 
       - name: Analyze belong PowerSync skeleton package
         working-directory: packages/belong_powersync_skeleton
@@ -113,7 +113,7 @@ jobs:
           dart analyze > analyze.txt || true
           rules=$(python3 - <<'PY'
           import pathlib, re
-          text = "\n".join(p.read_text() for p in pathlib.Path("packages/belong_lints/lib").rglob("*.dart"))
+          text = "\n".join(p.read_text() for p in pathlib.Path("packages/refuge_lints/lib").rglob("*.dart"))
           print("|".join(sorted(set(re.findall(r"LintCode\(\s*'([a-z0-9_]+)'", text)))))
           PY
           )

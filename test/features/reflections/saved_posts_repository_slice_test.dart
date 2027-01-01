@@ -49,7 +49,7 @@ void main() {
 
     test('compile-time define resolves through the same helper as runtime config', () {
       expect(
-        configuredSavedPostsBackendMode,
+        configuredSavedPostsBackendMode(isProduction: false),
         resolveSavedPostsBackendMode(define: kSavedPostsBackendDefine, isProduction: false),
       );
     });
@@ -492,7 +492,7 @@ void main() {
       );
       expect(
         resolveSavedPostsRepository(environment: 'dev'),
-        adapterFor(configuredSavedPostsBackendMode),
+        adapterFor(configuredSavedPostsBackendMode(isProduction: false)),
       );
       final override = InMemorySavedPostsRepository();
       expect(resolveSavedPostsRepository(environment: 'prod', override: override), same(override));

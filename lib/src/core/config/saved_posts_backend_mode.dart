@@ -21,6 +21,6 @@ BackendMode resolveSavedPostsBackendMode({
   };
 }
 
-/// Compile-time default used when no flavor override is available.
-BackendMode get configuredSavedPostsBackendMode =>
-    resolveSavedPostsBackendMode(define: kSavedPostsBackendDefine, isProduction: false);
+/// Resolves the compile-time saved-posts backend for the given flavor.
+BackendMode configuredSavedPostsBackendMode({required bool isProduction}) =>
+    resolveSavedPostsBackendMode(define: kSavedPostsBackendDefine, isProduction: isProduction);

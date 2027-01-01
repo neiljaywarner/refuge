@@ -26,6 +26,6 @@ BackendMode resolveFeatureVotesBackendMode({
   };
 }
 
-/// Compile-time default used when no flavor override is available.
-BackendMode get configuredFeatureVotesBackendMode =>
-    resolveFeatureVotesBackendMode(define: kFeatureVotesBackendDefine, isProduction: false);
+/// Resolves the compile-time feature-votes backend for the given flavor.
+BackendMode configuredFeatureVotesBackendMode({required bool isProduction}) =>
+    resolveFeatureVotesBackendMode(define: kFeatureVotesBackendDefine, isProduction: isProduction);

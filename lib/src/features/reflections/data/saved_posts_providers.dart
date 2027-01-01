@@ -61,7 +61,7 @@ BackendMode _selectedBackendMode({required bool isProduction}) => isProduction
     : _boundBackendMode ??
           resolveSavedPostsBackendMode(
             define: kSavedPostsBackendDefine,
-            isProduction: false,
+            isProduction: isProduction,
             powerSyncAvailable:
                 refugePowerSyncBackendConfigured ||
                 RefugeSyncEndpointConfig.fromEnvironment() != null,

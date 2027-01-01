@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:refuge4serverpod/src/features/fellowship_spaces/domain/fellowship_space.dart';
-import 'package:refuge4serverpod/src/features/fellowship_spaces/presentation/belong_spaces_directory_view.dart';
+import 'package:refuge4serverpod/src/features/fellowship_spaces/presentation/refuge_spaces_directory_view.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
-void _ignoreSpace(BelongSpaceItem item) {}
+void _ignoreSpace(RefugeSpaceItem item) {}
 
 class _FakeUrlLauncher extends UrlLauncherPlatform {
   final launched = <String>[];
@@ -37,8 +37,8 @@ void main() {
     UrlLauncherPlatform.instance = launcher;
   });
 
-  Future<BelongSpaceItem?> pumpAndTap(WidgetTester tester, String title) async {
-    BelongSpaceItem? selected;
+  Future<RefugeSpaceItem?> pumpAndTap(WidgetTester tester, String title) async {
+    RefugeSpaceItem? selected;
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 2400);
     addTearDown(tester.view.resetPhysicalSize);
@@ -48,7 +48,7 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           home: Scaffold(
-            body: BelongSpacesDirectoryView(
+            body: RefugeSpacesDirectoryView(
               selectedSpaceSlug: 'general_chat',
               onSelectSpaceItem: (item) => selected = item,
             ),
@@ -120,7 +120,7 @@ void main() {
               child: child ?? const SizedBox.shrink(),
             ),
             home: Scaffold(
-              body: BelongSpacesDirectoryView(
+              body: RefugeSpacesDirectoryView(
                 selectedSpaceSlug: 'general_chat',
                 onSelectSpaceItem: (_) {},
               ),
@@ -157,7 +157,7 @@ void main() {
             child: child ?? const SizedBox.shrink(),
           ),
           home: Scaffold(
-            body: BelongSpacesDirectoryView(
+            body: RefugeSpacesDirectoryView(
               selectedSpaceSlug: 'general_chat',
               onSelectSpaceItem: _ignoreSpace,
             ),

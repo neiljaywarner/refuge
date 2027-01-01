@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +21,7 @@ void main() {
                 body: Center(
                   child: FilledButton(
                     key: const Key('open_feedback_sheet_btn'),
-                    onPressed: () => BelongFeedbackAndVotingSheet.show(context),
+                    onPressed: () => RefugeFeedbackAndVotingSheet.show(context),
                     child: const Text('Feedback & Vote'),
                   ),
                 ),

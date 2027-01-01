@@ -21,7 +21,7 @@ import '../../memes/presentation/meme_gallery_modal.dart';
 /// does not name a Belong space.
 String collapsedComposerHint({required bool bema, required String spaceSlug}) {
   if (bema) return 'Share an unhurried thought in this group...';
-  return 'Share an unhurried thought in the ${getBelongSpaceInfo(spaceSlug).title} space...';
+  return 'Share an unhurried thought in the ${getRefugeSpaceInfo(spaceSlug).title} space...';
 }
 
 String _composerAccountId() {
