@@ -44,6 +44,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
   void Function()? _demoListener;
   String? _adoptedUid;
   var _adopted = false;
+  var _sessionGeneration = 0;
   final _absorbedIds = <String>{};
   final _absorbedPostIds = <String, String>{};
   StreamSubscription<PowerSyncRejectedWrite>? _rejectionSub;
@@ -100,6 +101,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     _adopted = true;
     _adoptedUid = next;
     if (changed) {
+      _sessionGeneration++;
       dropCommentsById(_absorbedIds);
       _absorbedIds.clear();
       _absorbedPostIds.clear();
@@ -134,10 +136,21 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
 
   @override
   Future<List<Comment>> getComments({required String postId}) async {
+    final generation = _sessionGeneration;
     final local = await _localComments(postId: postId);
+    if (generation != _sessionGeneration) {
+      final remote = await super.getComments(postId: postId);
+      return _merge(remote, const []);
+    }
     _dropMissingSynced(local, postId: postId);
-    absorbSyncedComments(await _withStoredReactions(local));
+    final restored = await _withStoredReactions(local);
+    if (generation != _sessionGeneration || !_signedIn) {
+      final remote = await super.getComments(postId: postId);
+      return _merge(remote, const []);
+    }
+    absorbSyncedComments(restored);
     final remote = await super.getComments(postId: postId);
+    if (generation != _sessionGeneration || !_signedIn) return _merge(remote, const []);
     return _merge(remote, local);
   }
 
@@ -206,9 +219,16 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
         database
             .watch('SELECT data FROM belong_comments WHERE post_id = ?', parameters: [postId])
             .listen((rows) async {
+              final generation = _sessionGeneration;
               local = [for (final row in rows) ?_commentFromData(row['data'])];
               _dropMissingSynced(local, postId: postId);
-              absorbSyncedComments(await _withStoredReactions(local));
+              final restored = await _withStoredReactions(local);
+              if (generation != _sessionGeneration || !_signedIn) {
+                local = [];
+                emit();
+                return;
+              }
+              absorbSyncedComments(restored);
               emit();
             }),
       );

@@ -87,10 +87,12 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
 
   @override
   Future<List<Post>> getPosts({required String spaceKey}) async {
+    final generation = _sessionGeneration;
     final local = await _localPosts(spaceKey: spaceKey);
     _dropMissingSynced(local, spaceKey: spaceKey);
     await _absorb(local);
     final remote = await fallback.getPosts(spaceKey: spaceKey);
+    if (generation != _sessionGeneration || !_signedIn) return _merge(remote, const []);
     return _merge(remote, local);
   }
 
@@ -218,9 +220,11 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
               parameters: [canonicalSpaceKey(spaceKey)],
             )
             .listen((rows) async {
+              final generation = _sessionGeneration;
               local = [for (final row in rows) ?_postFromData(row['data'])];
               _dropMissingSynced(local, spaceKey: spaceKey);
               await _absorb(local);
+              if (generation != _sessionGeneration || !_signedIn) local = [];
               emit();
             }),
       );
@@ -242,7 +246,9 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
 
   @override
   Future<List<Post>> getPostsByAuthor({required String authorName}) async {
+    final generation = _sessionGeneration;
     await _absorb(await _allLocalPosts());
+    if (generation != _sessionGeneration || !_signedIn) return const [];
     return fallback.getPostsByAuthor(authorName: authorName);
   }
 
@@ -300,6 +306,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
 
   Future<void> _absorb(Iterable<Post> posts) async {
     if (!_signedIn) return;
+    final generation = _sessionGeneration;
     final localFallback = fallback;
     if (localFallback is! LocalPostRepository) return;
     final uid = _viewerUid;
@@ -333,6 +340,8 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
               ),
       );
     }
+    // An account change during the reaction reads must not restore the previous cache.
+    if (generation != _sessionGeneration || !_signedIn || _viewerUid != uid) return;
     _absorbedIds.addAll(incoming.map((post) => post.id));
     localFallback.absorbCloudPosts(incoming);
   }
