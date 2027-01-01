@@ -245,6 +245,7 @@ test/features/reflections/single_send_replies_test.dart
 test/features/reflections/space_routing_and_isolation_test.dart
 test/features/reflections/threaded_comments_widget_test.dart
 test/features/search/community_search_tag_match_test.dart
+test/features/search/search_clear_phone_test.dart
 test/features/sensory/calm_soundscape_sheet_test.dart
 test/features/sensory/monastic_dark_contrast_test.dart
 test/features/sensory/sensory_soundscape_test.dart
