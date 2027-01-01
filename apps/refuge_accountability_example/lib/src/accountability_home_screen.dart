@@ -171,9 +171,7 @@ class AccountabilityHomeScreen extends HookWidget {
                       latestCheckIn: state.latestCheckIn,
                       settlement: state.settlement,
                       onCheckIn: ({required CheckInStatus status, String? privateNote}) =>
-                          unawaited(
-                            handleCheckIn(state.goal, status: status, privateNote: privateNote),
-                          ),
+                          handleCheckIn(state.goal, status: status, privateNote: privateNote),
                       onCalibrationSignal: (signal) => unawaited(handleCalibration(state, signal)),
                       onShare: () => unawaited(handleShare(state)),
                     ),
