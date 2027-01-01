@@ -1,6 +1,10 @@
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
+import 'package:refuge4serverpod/src/core/config/storage_backend_mode.dart';
+import 'package:refuge4serverpod/src/features/storage/data/gateway_storage_repository.dart';
 import 'package:refuge4serverpod/src/features/storage/data/storage_repository.dart';
 
 void main() {
@@ -60,6 +64,41 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('storageRepositoryProvider wiring', () {
+    test('returns GatewayStorageRepository when mode is gateway and URL is configured', () {
+      final container = ProviderContainer(
+        overrides: [
+          storageBackendModeProvider.overrideWithValue(StorageBackendMode.gateway),
+          mediaGatewayUrlProvider.overrideWithValue('https://belong-dev.refugesite.com'),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(storageRepositoryProvider), isA<GatewayStorageRepository>());
+    });
+
+    test('falls back to FirebaseStorageRepository when gateway URL is empty', () {
+      final container = ProviderContainer(
+        overrides: [
+          storageBackendModeProvider.overrideWithValue(StorageBackendMode.gateway),
+          mediaGatewayUrlProvider.overrideWithValue(''),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(storageRepositoryProvider), isA<FirebaseStorageRepository>());
+    });
+
+    test('locks storageBackendModeProvider to firebase in production flavor', () {
+      final container = ProviderContainer(
+        overrides: [appFlavorProvider.overrideWithValue(AppFlavor.prod)],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(storageBackendModeProvider), StorageBackendMode.firebase);
     });
   });
 }

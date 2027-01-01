@@ -22,7 +22,7 @@ We reviewed our sister project (`neiljaywarner/selah_prototype_audio_13sep2026`)
 
 ## 2. Decision
 
-We adopt a **2-Tab Neurodivergent-First Feedback & Roadmap Sheet (`BelongFeedbackAndVotingSheet`)** built in pure Flutter (`HookConsumerWidget` + Riverpod `Notifier`):
+We adopt a **2-Tab Neurodivergent-First Feedback & Roadmap Sheet (`RefugeFeedbackAndVotingSheet`)** built in pure Flutter (`HookConsumerWidget` + Riverpod `Notifier`):
 
 ### A. Tab 1 (Default): 1-Tap Feature Voting & Active WIP Board
 - Opens first so members who do not have the spoons/energy to type a paragraph can still participate with a **single tap**.
@@ -44,7 +44,7 @@ Instead of `1–5 Stars`, users pick one of three literal intents:
 To replace Selah's over-complicated multi-SDK feedback system with this clean architecture:
 1. Copy these 2 self-contained files into `selah_prototype_audio_13sep2026`:
    - `lib/src/features/feedback/domain/feedback_and_voting_models.dart`
-   - `lib/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart`
+   - `lib/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart`
 2. Replace `kDefaultBelongVotableFeatures` with Selah's contemplative audio roadmap items (*ESV Audio Support*, *Sleep Timer Fade-Out*, *Offline Chapter Caching*).
 3. Remove `doorbell`, `aptabase_flutter`, and `posthog_flutter` from `pubspec.yaml`, keeping only `firebase_analytics` + a single private GitHub Issue / Organizer webhook relay for `isPrivateTriage == true` submissions.
 

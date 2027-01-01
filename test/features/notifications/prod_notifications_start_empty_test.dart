@@ -32,14 +32,14 @@ void main() {
   test('production starts with no sample notifications and no badge (#685)', () {
     final container = _container(AppFlavor.prod);
 
-    expect(container.read(belongNotificationsProvider), isEmpty);
+    expect(container.read(refugeNotificationsProvider), isEmpty);
     expect(container.read(unreadNotificationCountProvider), 0);
   });
 
   test('dev keeps the sample notifications for demos and tests', () {
     final container = _container(AppFlavor.dev);
 
-    expect(container.read(belongNotificationsProvider), isNotEmpty);
+    expect(container.read(refugeNotificationsProvider), isNotEmpty);
     expect(container.read(unreadNotificationCountProvider), greaterThan(0));
   });
 }

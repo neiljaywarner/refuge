@@ -20,7 +20,7 @@ class UnverifiedEmailBanner extends ConsumerStatefulWidget {
 }
 
 // Legacy State kept until a HookConsumerWidget retrofit. Simple send-status fields.
-// ignore: belong_lints/prefer_hook_widget
+// ignore: refuge_lints/prefer_hook_widget
 class _UnverifiedEmailBannerState extends ConsumerState<UnverifiedEmailBanner> {
   String? _startedForUserId;
   String? _queuedUserId;

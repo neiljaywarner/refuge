@@ -12,6 +12,8 @@ import 'src/features/notifications/data/fcm_messaging_service.dart';
 import 'src/core/config/app_flavor.dart';
 import 'src/core/config/feature_votes_backend_mode.dart';
 import 'src/core/config/saved_posts_backend_mode.dart';
+import 'src/core/config/posts_backend_mode.dart';
+import 'src/features/reflections/data/posts_sync_providers.dart';
 import 'src/core/sync/feature_votes_powersync_bootstrap.dart';
 import 'src/features/feedback/data/feature_votes_providers.dart';
 import 'src/core/firebase/community_analytics_service.dart';
@@ -33,15 +35,15 @@ export 'src/core/firebase/organizer_remote_config_service.dart';
 export 'src/core/observability/error_reporter_service.dart';
 export 'src/core/presentation/coming_soon_view.dart';
 export 'src/features/about/presentation/about_refuge_dialog.dart';
-export 'src/features/auth/presentation/belong_auth_sheet.dart';
-export 'src/features/auth/presentation/belong_firebase_auth_screen.dart';
+export 'src/features/auth/presentation/refuge_auth_sheet.dart';
+export 'src/features/auth/presentation/refuge_firebase_auth_screen.dart';
 export 'src/features/auth/presentation/simple_auth.dart';
 export 'src/features/branding/domain/community_brand_config.dart';
 export 'src/features/branding/presentation/brand_config_provider.dart';
 export 'src/features/feedback/domain/feedback_and_voting_models.dart';
-export 'src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+export 'src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 export 'src/features/fellowship_spaces/domain/fellowship_space.dart';
-export 'src/features/fellowship_spaces/presentation/belong_spaces_directory_view.dart';
+export 'src/features/fellowship_spaces/presentation/refuge_spaces_directory_view.dart';
 export 'src/features/memes/domain/calm_meme.dart';
 export 'src/features/memes/presentation/meme_gallery_modal.dart';
 export 'src/features/navigation/presentation/belong_bottom_nav_bar.dart';
@@ -143,9 +145,21 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     define: kFeatureVotesBackendDefine,
     isProduction: flavor.isProduction,
   );
+  final postsBackendMode = resolvePostsBackendMode(
+    define: kPostsBackendDefine,
+    isProduction: flavor.isProduction,
+  );
+  final commentsBackendMode = resolveCommentsBackendMode(
+    define: kCommentsBackendDefine,
+    isProduction: flavor.isProduction,
+  );
+  final openSyncDatabase =
+      featureVotesBackendMode == .powersync ||
+      postsBackendMode == .powersync ||
+      commentsBackendMode == .powersync;
   final featureVotesSync = await bootstrapFeatureVotesPowerSync(
     flavor: flavor,
-    backendMode: featureVotesBackendMode,
+    backendMode: openSyncDatabase ? .powersync : featureVotesBackendMode,
   );
   final savedPostsBackendMode = resolveSavedPostsBackendMode(
     define: kSavedPostsBackendDefine,
@@ -154,6 +168,14 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
   // PostRepositoryFactory.create below reads bookmarks, so bind first.
   if (featureVotesSync != null && savedPostsBackendMode == .powersync) {
     bindSavedPostsDatabase(featureVotesSync.database);
+  }
+  if (featureVotesSync != null &&
+      (postsBackendMode == .powersync || commentsBackendMode == .powersync)) {
+    bindPostsSyncDatabase(
+      featureVotesSync.database,
+      postsMode: postsBackendMode,
+      commentsMode: commentsBackendMode,
+    );
   }
 
   startClientSessionAudit();
@@ -165,7 +187,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
         appFlavorProvider.overrideWithValue(flavor),
         communityAnalyticsServiceProvider.overrideWithValue(analytics),
         errorReporterServiceProvider.overrideWithValue(errorReporter),
-        if (featureVotesSync != null)
+        if (featureVotesSync != null && featureVotesBackendMode == .powersync)
           featureVotesSyncDatabaseProvider.overrideWithValue(featureVotesSync.database),
       ],
     ),

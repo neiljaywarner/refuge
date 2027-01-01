@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/core/presentation/system_insets.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 import 'package:refuge4serverpod/src/features/navigation/presentation/belong_bottom_nav_bar.dart';
 
 void main() {
@@ -39,7 +39,7 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () => BelongFeedbackAndVotingSheet.show(context),
+                onPressed: () => RefugeFeedbackAndVotingSheet.show(context),
                 child: const Text('Open sheet'),
               ),
             ),
@@ -62,7 +62,7 @@ void main() {
     final inset = $.tester.widget<Padding>(find.byKey(SystemBottomInset.insetKey));
     expect(inset.padding, const EdgeInsets.only(bottom: 48));
 
-    final sheet = $.tester.getRect(find.byType(BelongFeedbackAndVotingSheet));
+    final sheet = $.tester.getRect(find.byType(RefugeFeedbackAndVotingSheet));
     expect(800 - sheet.bottom, greaterThanOrEqualTo(48));
 
     // And the list inside the sheet keeps its own spacing
