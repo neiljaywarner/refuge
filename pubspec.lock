@@ -1759,6 +1759,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  refuge_welcome_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_welcome_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
   riverpod:
     dependency: transitive
     description:
