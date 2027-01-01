@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:powersync/powersync.dart';
@@ -22,9 +23,24 @@ final SavedPostsFallbackJournal _fallbackJournal = SavedPostsFallbackJournal();
 /// is bound. Records mutations in [_fallbackJournal] so removals and saves
 /// reconcile into SQLite once a database is bound again (#1212).
 class _FallbackFirestoreSavedPostsRepository extends FirestoreSavedPostsRepository {
-  _FallbackFirestoreSavedPostsRepository({required this._journal});
+  _FallbackFirestoreSavedPostsRepository({
+    required this._journal,
+    super.customFirestore,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final SavedPostsFallbackJournal _journal;
+  final DateTime Function() _clock;
+
+  Map<String, dynamic> _normalizeSaveData(String postId, Map<String, dynamic> data) {
+    final savedAt = readSavedAt(data['savedAt']) ?? _clock().toUtc();
+    return <String, dynamic>{
+      ...data,
+      'id': postId,
+      'isSaved': true,
+      'savedAt': savedAt.toIso8601String(),
+    };
+  }
 
   @override
   Future<void> save({
@@ -32,16 +48,32 @@ class _FallbackFirestoreSavedPostsRepository extends FirestoreSavedPostsReposito
     required String postId,
     required Map<String, dynamic> data,
   }) async {
-    await super.save(uid: uid, postId: postId, data: data);
-    await _journal.recordSave(uid: uid, postId: postId, data: data);
+    if (uid.trim().isEmpty || postId.trim().isEmpty) return;
+    final normalized = _normalizeSaveData(postId, data);
+    await super.save(uid: uid, postId: postId, data: normalized);
+    await _journal.recordSave(uid: uid, postId: postId, data: normalized);
   }
 
   @override
   Future<void> remove({required String uid, required String postId}) async {
+    if (uid.trim().isEmpty || postId.trim().isEmpty) return;
     await super.remove(uid: uid, postId: postId);
     await _journal.recordRemove(uid: uid, postId: postId);
   }
 }
+
+/// Builds the unbound PowerSync fallback repository with injected dependencies
+/// for tests verifying Firestore + fallback journal parity.
+@visibleForTesting
+SavedPostsRepository createFallbackFirestoreSavedPostsRepositoryForTesting({
+  required SavedPostsFallbackJournal journal,
+  FirebaseFirestore? customFirestore,
+  DateTime Function()? clock,
+}) => _FallbackFirestoreSavedPostsRepository(
+  journal: journal,
+  customFirestore: customFirestore,
+  clock: clock,
+);
 
 /// Selects the PowerSync [database] for Saved Posts, for Riverpod readers and
 /// [SavedPostsStore] alike.

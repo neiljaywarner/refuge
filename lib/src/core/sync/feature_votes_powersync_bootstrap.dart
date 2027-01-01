@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -247,7 +248,7 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
       await sqliteDb.initialize();
       if (gaveUp) throw StateError('Database initialized after the startup deadline');
       if (uploadSavedPosts) {
-        await _stageLegacyLocalSavedPosts(sqliteDb);
+        await _stageLegacyLocalSavedPostsAndReplaceSchema(sqliteDb, schema);
       }
       if (gaveUp) {
         throw StateError('Legacy saved posts staging arrived after the startup deadline');
@@ -256,9 +257,6 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
       openedSqlite = null;
     }
     await (initializeDatabase != null ? initializeDatabase(database) : database.initialize());
-    if (uploadSavedPosts) {
-      await _migrateLegacySavedPostsForCurrentOwner(database);
-    }
     return database;
   }
 
@@ -294,9 +292,14 @@ const _databaseName = 'belong_feature_votes.db';
 const _legacyLocalSavedPostsTable = 'ps_data_local__belong_saved_posts';
 const _legacySavedPostsMigrationTable = '_legacy_saved_posts_migration';
 
-/// Preserves pre-existing local-only `belong_saved_posts` rows before PowerSync
-/// replaces the schema with the synced table and drops `ps_data_local__*`.
-Future<void> _stageLegacyLocalSavedPosts(SqliteDatabase sqliteDb) =>
+/// Preserves pre-existing local-only `belong_saved_posts` rows and replaces the
+/// PowerSync schema in the same SQLite write transaction so no concurrent
+/// old-schema tab can commit a bookmark into `ps_data_local__belong_saved_posts`
+/// between staging and schema replacement.
+///
+/// Staged rows stay in [_legacySavedPostsMigrationTable] until each member
+/// claims the upload queue in [FeatureVotesPowerSyncHandle._claimQueue].
+Future<void> _stageLegacyLocalSavedPostsAndReplaceSchema(SqliteDatabase sqliteDb, Schema schema) =>
     sqliteDb.writeTransaction((tx) async {
       final hasLocalTable = await tx.getOptional(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
@@ -304,8 +307,8 @@ Future<void> _stageLegacyLocalSavedPosts(SqliteDatabase sqliteDb) =>
       );
       if (hasLocalTable == null) return;
       final hasRows = await tx.getOptional('SELECT 1 FROM $_legacyLocalSavedPostsTable LIMIT 1');
-      if (hasRows == null) return;
-      await tx.execute('''
+      if (hasRows != null) {
+        await tx.execute('''
         CREATE TABLE IF NOT EXISTS $_legacySavedPostsMigrationTable (
           id TEXT PRIMARY KEY,
           user_id TEXT,
@@ -314,7 +317,7 @@ Future<void> _stageLegacyLocalSavedPosts(SqliteDatabase sqliteDb) =>
           saved_at TEXT
         )
       ''');
-      await tx.execute('''
+        await tx.execute('''
         INSERT OR REPLACE INTO $_legacySavedPostsMigrationTable (id, user_id, post_id, data, saved_at)
         SELECT
           id,
@@ -324,40 +327,10 @@ Future<void> _stageLegacyLocalSavedPosts(SqliteDatabase sqliteDb) =>
           json_extract(data, '\$.saved_at')
         FROM $_legacyLocalSavedPostsTable
       ''');
-    });
-
-Future<void> _migrateLegacySavedPostsForCurrentOwner(PowerSyncDatabase database) async {
-  final hasStaging = await database.getOptional(
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-    [_legacySavedPostsMigrationTable],
-  );
-  if (hasStaging == null) return;
-  await database.writeTransaction((tx) async {
-    final stillHasStaging = await tx.getOptional(
-      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-      [_legacySavedPostsMigrationTable],
-    );
-    if (stillHasStaging == null) return;
-    var owner = (await tx.getOptional('SELECT uid FROM ${syncOwnerTable.name}'))?['uid'] as String?;
-    if (owner == null) {
-      final owners = await tx.getAll(
-        'SELECT DISTINCT user_id FROM $_legacySavedPostsMigrationTable '
-        "WHERE user_id IS NOT NULL AND trim(user_id) != '' LIMIT 2",
-      );
-      if (owners.length == 1) {
-        owner = (owners.single['user_id'] as String).trim();
-        await tx.execute('DELETE FROM ${syncOwnerTable.name}');
-        await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', [
-          'owner',
-          owner,
-        ]);
       }
-    }
-    if (owner != null) {
-      await _drainLegacySavedPostsForOwnerTx(tx, owner);
-    }
-  });
-}
+      schema.validate();
+      await tx.execute('SELECT powersync_replace_schema(?)', [jsonEncode(schema)]);
+    });
 
 Future<void> _drainLegacySavedPostsForOwnerTx(SqliteWriteContext tx, String uid) async {
   final hasStaging = await tx.getOptional(

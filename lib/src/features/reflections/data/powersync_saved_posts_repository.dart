@@ -9,21 +9,29 @@ import 'saved_posts_fallback_journal.dart';
 
 enum _RemoveOutcome { applied, deferredUntilSync, rejectedByQueueOwner }
 
-/// Returns true when the JSON returned by `SELECT powersync_offline_sync_status()`
-/// reports a completed full sync in its `priority_status` array.
+/// Returns the UTC timestamp of the last completed full-sync checkpoint
+/// reported in `priority_status` by `SELECT powersync_offline_sync_status()`,
+/// or `null` when no full-sync checkpoint timestamp is recorded.
 @visibleForTesting
-bool hasFullSyncCompletedFromStatusJson(String raw) {
+DateTime? fullSyncLastSyncedAtFromStatusJson(String raw) {
   final decoded = jsonDecode(raw);
-  if (decoded is! Map) return false;
+  if (decoded is! Map) return null;
   final priorities = decoded['priority_status'];
-  if (priorities is! List) return false;
+  if (priorities is! List) return null;
   for (final entry in priorities) {
     if (entry is! Map) continue;
     if (entry['priority'] == StreamPriority.fullSyncPriority.priorityNumber) {
-      return entry['has_synced'] == true || entry['last_synced_at'] != null;
+      final rawTimestamp = entry['last_synced_at'];
+      if (rawTimestamp is int) {
+        return DateTime.fromMicrosecondsSinceEpoch(rawTimestamp, isUtc: true);
+      }
+      if (rawTimestamp is String) {
+        return DateTime.tryParse(rawTimestamp)?.toUtc();
+      }
+      return null;
     }
   }
-  return false;
+  return null;
 }
 
 /// PowerSync adapter for `belong_saved_posts`.
@@ -36,20 +44,21 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
     : _inner = InMemorySavedPostsRepository(clock: clock),
       database = null,
       _fallbackJournal = null,
-      _hasInitialSyncCompleted = null,
+      _fullSyncLastSyncedAtOverride = null,
       _clock = clock ?? DateTime.now;
 
   PowerSyncSavedPostsRepository.synced({
     required this.database,
     this._fallbackJournal,
-    @visibleForTesting this._hasInitialSyncCompleted,
+    @visibleForTesting DateTime? Function()? fullSyncLastSyncedAt,
     DateTime Function()? clock,
   }) : _inner = null,
+       _fullSyncLastSyncedAtOverride = fullSyncLastSyncedAt,
        _clock = clock ?? DateTime.now;
 
   final InMemorySavedPostsRepository? _inner;
   final SavedPostsFallbackJournal? _fallbackJournal;
-  final bool Function()? _hasInitialSyncCompleted;
+  final DateTime? Function()? _fullSyncLastSyncedAtOverride;
 
   /// Injected local store. `null` keeps the in-memory fallback.
   final PowerSyncDatabase? database;
@@ -135,9 +144,14 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
       final preserved = await journal.applyMutation(
         uid: owner,
         postId: postId,
-        fallbackEntry: SavedPostsFallbackEntry(isSave: true, data: normalized),
+        fallbackEntry: SavedPostsFallbackEntry(
+          isSave: true,
+          data: normalized,
+          recordedAt: _clock().toUtc(),
+        ),
         onReconcileSave: (id, entryData) => _saveToDatabase(owner, id, entryData),
-        onReconcileRemove: (id) async => await _removeFromDatabase(owner, id) == .applied,
+        onReconcileRemove: (id, recordedAt) async =>
+            await _removeFromDatabase(owner, id, mutatedAt: recordedAt) == .applied,
         apply: () => _saveToDatabase(owner, postId, normalized),
       );
       if (!preserved) {
@@ -161,29 +175,31 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
     if (inner != null) return inner.remove(uid: uid, postId: postId);
     final owner = uid.trim();
     if (owner.isEmpty || postId.trim().isEmpty) return;
+    final mutatedAt = _clock().toUtc();
     final journal = _fallbackJournal;
     if (journal != null) {
       var outcome = _RemoveOutcome.applied;
       final preserved = await journal.applyMutation(
         uid: owner,
         postId: postId,
-        fallbackEntry: const SavedPostsFallbackEntry(isSave: false),
+        fallbackEntry: SavedPostsFallbackEntry(isSave: false, recordedAt: mutatedAt),
         onReconcileSave: (id, entryData) => _saveToDatabase(owner, id, entryData),
-        onReconcileRemove: (id) async => await _removeFromDatabase(owner, id) == .applied,
+        onReconcileRemove: (id, recordedAt) async =>
+            await _removeFromDatabase(owner, id, mutatedAt: recordedAt) == .applied,
         apply: () async {
-          outcome = await _removeFromDatabase(owner, postId);
+          outcome = await _removeFromDatabase(owner, postId, mutatedAt: mutatedAt);
           return outcome == .applied;
         },
       );
       if (!preserved) {
         final reason = outcome == .rejectedByQueueOwner
             ? 'PowerSync queue is owned by another member'
-            : 'initial PowerSync sync has not completed';
+            : 'a post-mutation PowerSync sync checkpoint has not completed';
         throw StateError('$reason; could not persist bookmark removal for $postId.');
       }
       return;
     }
-    final outcome = await _removeFromDatabase(owner, postId);
+    final outcome = await _removeFromDatabase(owner, postId, mutatedAt: mutatedAt);
     if (outcome == .rejectedByQueueOwner) {
       throw StateError(
         'PowerSync queue is owned by another member; bookmark removal for $postId was rejected.',
@@ -197,7 +213,8 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
     return journal.reconcile(
       uid: owner,
       onSave: (postId, data) => _saveToDatabase(owner, postId, data),
-      onRemove: (postId) async => await _removeFromDatabase(owner, postId) == .applied,
+      onRemove: (postId, recordedAt) async =>
+          await _removeFromDatabase(owner, postId, mutatedAt: recordedAt) == .applied,
     );
   }
 
@@ -215,19 +232,19 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
     (table) => table.name == 'belong_saved_posts' && table.localOnly,
   );
 
-  Future<bool> _isInitialSyncComplete(SqliteWriteContext tx) async {
-    final override = _hasInitialSyncCompleted;
-    if (override != null) return override();
+  Future<DateTime?> _fullSyncLastSyncedAt(SqliteWriteContext tx) async {
+    final override = _fullSyncLastSyncedAtOverride;
+    if (override != null) return override()?.toUtc();
     try {
       final row = await tx.getOptional('SELECT powersync_offline_sync_status() AS r');
       final raw = row?['r'];
       if (raw is String && raw.isNotEmpty) {
-        return hasFullSyncCompletedFromStatusJson(raw);
+        return fullSyncLastSyncedAtFromStatusJson(raw);
       }
     } catch (_) {
       // Fall back to currentStatus when the SQLite status helper is unavailable.
     }
-    return _requireDatabase().currentStatus.hasSynced == true;
+    return _requireDatabase().currentStatus.lastSyncedAt?.toUtc();
   }
 
   Future<bool> _claimQueueOwnerIfTracked(SqliteWriteContext tx, String owner) async {
@@ -273,27 +290,32 @@ class PowerSyncSavedPostsRepository implements SavedPostsRepository {
     });
   }
 
-  Future<_RemoveOutcome> _removeFromDatabase(String owner, String postId) =>
-      _requireDatabase().writeTransaction((tx) async {
-        if (!await _claimQueueOwnerIfTracked(tx, owner)) {
-          return .rejectedByQueueOwner;
-        }
-        final existing = await tx.getOptional(
-          'SELECT 1 FROM belong_saved_posts WHERE user_id = ? AND post_id = ? LIMIT 1',
-          [owner, postId],
-        );
-        if (existing != null) {
-          await tx.execute('DELETE FROM belong_saved_posts WHERE user_id = ? AND post_id = ?', [
-            owner,
-            postId,
-          ]);
-          return .applied;
-        }
-        if (_isLocalOnlySavedPostsTable || await _isInitialSyncComplete(tx)) {
-          return .applied;
-        }
-        return .deferredUntilSync;
-      });
+  Future<_RemoveOutcome> _removeFromDatabase(
+    String owner,
+    String postId, {
+    required DateTime? mutatedAt,
+  }) => _requireDatabase().writeTransaction((tx) async {
+    if (!await _claimQueueOwnerIfTracked(tx, owner)) {
+      return .rejectedByQueueOwner;
+    }
+    final existing = await tx.getOptional(
+      'SELECT 1 FROM belong_saved_posts WHERE user_id = ? AND post_id = ? LIMIT 1',
+      [owner, postId],
+    );
+    if (existing != null) {
+      await tx.execute('DELETE FROM belong_saved_posts WHERE user_id = ? AND post_id = ?', [
+        owner,
+        postId,
+      ]);
+      return .applied;
+    }
+    if (_isLocalOnlySavedPostsTable) return .applied;
+    final lastSyncedAt = await _fullSyncLastSyncedAt(tx);
+    if (mutatedAt != null && lastSyncedAt != null && lastSyncedAt.isAfter(mutatedAt.toUtc())) {
+      return .applied;
+    }
+    return .deferredUntilSync;
+  });
 
   @override
   Future<SavedPostsChecksum> aggregateChecksum(String uid) async =>

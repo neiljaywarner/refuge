@@ -18,6 +18,7 @@ class const SavedPostsFallbackEntry({
   required final bool isSave,
   final Map<String, dynamic>? data,
   final String? revision,
+  final DateTime? recordedAt,
 });
 
 /// Durable per-member replay journal for Saved Posts mutations made while
@@ -26,13 +27,23 @@ class const SavedPostsFallbackEntry({
 /// Reconciling these entries before reading or writing SQLite ensures a
 /// bookmark removed during fallback cannot return when SQLite is bound again.
 class SavedPostsFallbackJournal {
-  SavedPostsFallbackJournal({@visibleForTesting this.prefsProvider});
+  SavedPostsFallbackJournal({
+    @visibleForTesting this.prefsProvider,
+    @visibleForTesting DateTime Function()? clock,
+    @visibleForTesting this.assumeNativeCrossTabLock,
+  }) : _clock = clock ?? DateTime.now;
 
   static final String _instanceId = Random().nextInt(1 << 30).toRadixString(36);
+  static const _maxLocklessMergeAttempts = 3;
   int _revisionCounter = 0;
 
   @visibleForTesting
   final Future<SharedPreferences?> Function()? prefsProvider;
+
+  @visibleForTesting
+  final bool? assumeNativeCrossTabLock;
+
+  final DateTime Function() _clock;
   final Map<String, Future<void>> _inFlight = {};
 
   /// Drops in-memory serialization chains between tests.
@@ -46,7 +57,7 @@ class SavedPostsFallbackJournal {
   }) async {
     final owner = uid.trim();
     if (owner.isEmpty || postId.trim().isEmpty) return;
-    await _serialize(owner, () async {
+    await _serialize(owner, (nativeLockHeld) async {
       final prefs = await _loadFreshPrefs();
       if (prefs == null) {
         throw StateError(
@@ -54,13 +65,13 @@ class SavedPostsFallbackJournal {
         );
       }
       final key = savedPostsFallbackJournalKey(owner);
-      final entries = _decode(prefs.getString(key));
-      entries[postId] = SavedPostsFallbackEntry(
+      final entry = SavedPostsFallbackEntry(
         isSave: true,
         data: Map<String, dynamic>.from(data),
         revision: _nextRevision(),
+        recordedAt: _clock().toUtc(),
       );
-      await _writeEntries(prefs, key, entries);
+      await _mergeAndPersistUpsert(prefs, key, postId, entry, nativeLockHeld: nativeLockHeld);
     });
   }
 
@@ -68,7 +79,7 @@ class SavedPostsFallbackJournal {
   Future<void> recordRemove({required String uid, required String postId}) async {
     final owner = uid.trim();
     if (owner.isEmpty || postId.trim().isEmpty) return;
-    await _serialize(owner, () async {
+    await _serialize(owner, (nativeLockHeld) async {
       final prefs = await _loadFreshPrefs();
       if (prefs == null) {
         throw StateError(
@@ -76,9 +87,12 @@ class SavedPostsFallbackJournal {
         );
       }
       final key = savedPostsFallbackJournalKey(owner);
-      final entries = _decode(prefs.getString(key));
-      entries[postId] = SavedPostsFallbackEntry(isSave: false, revision: _nextRevision());
-      await _writeEntries(prefs, key, entries);
+      final entry = SavedPostsFallbackEntry(
+        isSave: false,
+        revision: _nextRevision(),
+        recordedAt: _clock().toUtc(),
+      );
+      await _mergeAndPersistUpsert(prefs, key, postId, entry, nativeLockHeld: nativeLockHeld);
     });
   }
 
@@ -91,12 +105,12 @@ class SavedPostsFallbackJournal {
   Future<Map<String, SavedPostsFallbackEntry>> reconcile({
     required String uid,
     required Future<bool> Function(String postId, Map<String, dynamic> data) onSave,
-    required Future<bool> Function(String postId) onRemove,
+    required Future<bool> Function(String postId, DateTime? recordedAt) onRemove,
   }) async {
     final owner = uid.trim();
     if (owner.isEmpty) return const {};
     var remaining = const <String, SavedPostsFallbackEntry>{};
-    await _serialize(owner, () async {
+    await _serialize(owner, (nativeLockHeld) async {
       final prefs = await _loadFreshPrefs();
       if (prefs == null) return;
       final key = savedPostsFallbackJournalKey(owner);
@@ -105,6 +119,7 @@ class SavedPostsFallbackJournal {
         key: key,
         onSave: onSave,
         onRemove: onRemove,
+        nativeLockHeld: nativeLockHeld,
       );
       remaining = Map<String, SavedPostsFallbackEntry>.unmodifiable(pending);
     });
@@ -114,6 +129,10 @@ class SavedPostsFallbackJournal {
   /// Reconciles pending fallback entries for [uid], then runs [apply] for
   /// [postId] inside the same per-member serialization chain.
   ///
+  /// Rejects with [StateError] before calling [apply] when [SharedPreferences]
+  /// is unavailable so an older opposite entry in durable preferences cannot
+  /// survive and later reverse a mutation that was reported as succeeded.
+  ///
   /// When [apply] returns `true`, any stale pending entry for `(uid, postId)`
   /// that has not been superseded by another tab is removed so it cannot
   /// resurrect or overwrite the applied write. When [apply] returns `false`,
@@ -121,9 +140,7 @@ class SavedPostsFallbackJournal {
   /// so reads reflect it immediately and a later reconcile replays it once the
   /// database accepts it.
   ///
-  /// Returns `true` when the mutation was either applied to SQLite or durably
-  /// persisted in the journal, and `false` when [SharedPreferences] was
-  /// unavailable and [apply] returned `false`. Throws [StateError] when
+  /// Throws [StateError] when [SharedPreferences] is unavailable or when
   /// persisting to [SharedPreferences] fails (`setString` or `remove` returns
   /// `false`).
   Future<bool> applyMutation({
@@ -131,17 +148,18 @@ class SavedPostsFallbackJournal {
     required String postId,
     required SavedPostsFallbackEntry fallbackEntry,
     required Future<bool> Function(String postId, Map<String, dynamic> data) onReconcileSave,
-    required Future<bool> Function(String postId) onReconcileRemove,
+    required Future<bool> Function(String postId, DateTime? recordedAt) onReconcileRemove,
     required Future<bool> Function() apply,
   }) async {
     final owner = uid.trim();
     if (owner.isEmpty || postId.trim().isEmpty) return true;
-    var preserved = false;
-    await _serialize(owner, () async {
+    await _serialize(owner, (nativeLockHeld) async {
       final prefs = await _loadFreshPrefs();
       if (prefs == null) {
-        preserved = await apply();
-        return;
+        throw StateError(
+          'SharedPreferences is unavailable; could not safely reconcile or apply bookmark mutation '
+          'for $postId.',
+        );
       }
       final key = savedPostsFallbackJournalKey(owner);
       final pending = await _reconcileLoaded(
@@ -149,38 +167,35 @@ class SavedPostsFallbackJournal {
         key: key,
         onSave: onReconcileSave,
         onRemove: onReconcileRemove,
+        nativeLockHeld: nativeLockHeld,
       );
       final baselineForPost = pending[postId];
       final applied = await apply();
-      await prefs.reload();
-      final latest = _decode(prefs.getString(key));
-      var shouldWrite = false;
       if (applied) {
-        if (latest.containsKey(postId) && _entriesMatch(latest[postId], baselineForPost)) {
-          latest.remove(postId);
-          shouldWrite = true;
+        if (baselineForPost != null) {
+          await _mergeAndPersistApplied(prefs, key, {
+            postId: baselineForPost,
+          }, nativeLockHeld: nativeLockHeld);
         }
       } else {
-        latest[postId] = SavedPostsFallbackEntry(
+        final entry = SavedPostsFallbackEntry(
           isSave: fallbackEntry.isSave,
           data: fallbackEntry.data == null ? null : Map<String, dynamic>.from(fallbackEntry.data!),
           revision: _nextRevision(),
+          recordedAt: fallbackEntry.recordedAt?.toUtc() ?? _clock().toUtc(),
         );
-        shouldWrite = true;
+        await _mergeAndPersistUpsert(prefs, key, postId, entry, nativeLockHeld: nativeLockHeld);
       }
-      if (shouldWrite) {
-        await _writeEntries(prefs, key, latest);
-      }
-      preserved = true;
     });
-    return preserved;
+    return true;
   }
 
   Future<Map<String, SavedPostsFallbackEntry>> _reconcileLoaded({
     required SharedPreferences prefs,
     required String key,
     required Future<bool> Function(String postId, Map<String, dynamic> data) onSave,
-    required Future<bool> Function(String postId) onRemove,
+    required Future<bool> Function(String postId, DateTime? recordedAt) onRemove,
+    required bool nativeLockHeld,
   }) async {
     final raw = prefs.getString(key);
     if (raw == null || raw.isEmpty) return <String, SavedPostsFallbackEntry>{};
@@ -194,14 +209,14 @@ class SavedPostsFallbackJournal {
       for (final entry in entries.entries) {
         final applied = entry.value.isSave
             ? await onSave(entry.key, entry.value.data ?? const <String, dynamic>{})
-            : await onRemove(entry.key);
+            : await onRemove(entry.key, entry.value.recordedAt);
         if (applied) {
           appliedEntries[entry.key] = entry.value;
         }
       }
     } finally {
       if (appliedEntries.isNotEmpty) {
-        await _mergeAndPersistApplied(prefs, key, appliedEntries);
+        await _mergeAndPersistApplied(prefs, key, appliedEntries, nativeLockHeld: nativeLockHeld);
       }
     }
     if (appliedEntries.isEmpty) {
@@ -210,22 +225,66 @@ class SavedPostsFallbackJournal {
     return _decode(prefs.getString(key));
   }
 
+  Future<void> _mergeAndPersistUpsert(
+    SharedPreferences prefs,
+    String key,
+    String postId,
+    SavedPostsFallbackEntry entry, {
+    required bool nativeLockHeld,
+  }) async {
+    final effectiveLockHeld = assumeNativeCrossTabLock ?? nativeLockHeld;
+    final maxAttempts = effectiveLockHeld ? 1 : _maxLocklessMergeAttempts;
+    SavedPostsFallbackEntry? previousForPost;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      await prefs.reload();
+      final latest = _decode(prefs.getString(key));
+      if (attempt == 0) {
+        previousForPost = latest[postId];
+      }
+      latest[postId] = entry;
+      await _writeEntries(prefs, key, latest);
+      if (effectiveLockHeld) return;
+      await prefs.reload();
+      final verified = _decode(prefs.getString(key));
+      final persisted = verified[postId];
+      if (_entriesMatch(persisted, entry)) return;
+      if (persisted != null &&
+          (previousForPost == null || !_entriesMatch(persisted, previousForPost))) {
+        // Another tab wrote a genuinely newer revision for the same postId.
+        return;
+      }
+    }
+  }
+
   Future<void> _mergeAndPersistApplied(
     SharedPreferences prefs,
     String key,
-    Map<String, SavedPostsFallbackEntry> appliedEntries,
-  ) async {
-    await prefs.reload();
-    final latest = _decode(prefs.getString(key));
-    var changed = false;
-    for (final applied in appliedEntries.entries) {
-      if (latest.containsKey(applied.key) && _entriesMatch(latest[applied.key], applied.value)) {
-        latest.remove(applied.key);
-        changed = true;
+    Map<String, SavedPostsFallbackEntry> appliedEntries, {
+    required bool nativeLockHeld,
+  }) async {
+    final effectiveLockHeld = assumeNativeCrossTabLock ?? nativeLockHeld;
+    final maxAttempts = effectiveLockHeld ? 1 : _maxLocklessMergeAttempts;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      await prefs.reload();
+      final latest = _decode(prefs.getString(key));
+      var changed = false;
+      for (final applied in appliedEntries.entries) {
+        if (latest.containsKey(applied.key) && _entriesMatch(latest[applied.key], applied.value)) {
+          latest.remove(applied.key);
+          changed = true;
+        }
       }
-    }
-    if (changed) {
+      if (!changed) return;
       await _writeEntries(prefs, key, latest);
+      if (effectiveLockHeld) return;
+      await prefs.reload();
+      final verified = _decode(prefs.getString(key));
+      final stillPresent = appliedEntries.entries.any(
+        (applied) =>
+            verified.containsKey(applied.key) &&
+            _entriesMatch(verified[applied.key], applied.value),
+      );
+      if (!stillPresent) return;
     }
   }
 
@@ -242,10 +301,17 @@ class SavedPostsFallbackJournal {
     }
   }
 
-  Future<void> _serialize(String owner, Future<void> Function() action) {
+  Future<void> _serialize(String owner, Future<void> Function(bool nativeLockHeld) action) {
     final previous = _inFlight[owner] ?? Future<void>.value();
     final lockName = 'belong_saved_posts_journal_${Uri.encodeComponent(owner)}';
-    final next = previous.catchError((_) {}).then((_) => withCrossTabJournalLock(lockName, action));
+    final next = previous
+        .catchError((_) {})
+        .then(
+          (_) => withCrossTabJournalLock(
+            lockName,
+            ({required nativeLockHeld}) => action(nativeLockHeld),
+          ),
+        );
     final tracked = next.whenComplete(() {
       if (identical(_inFlight[owner], next)) {
         _inFlight.remove(owner);
@@ -310,14 +376,21 @@ class SavedPostsFallbackJournal {
         final op = value['op'];
         final rawRev = value['rev'];
         final revision = rawRev is String && rawRev.isNotEmpty ? rawRev : null;
+        final rawAt = value['at'];
+        final recordedAt = rawAt is String ? DateTime.tryParse(rawAt)?.toUtc() : null;
         if (op == 'remove') {
-          result[postId] = SavedPostsFallbackEntry(isSave: false, revision: revision);
+          result[postId] = SavedPostsFallbackEntry(
+            isSave: false,
+            revision: revision,
+            recordedAt: recordedAt,
+          );
         } else if (op == 'save') {
           final rawData = value['data'];
           result[postId] = SavedPostsFallbackEntry(
             isSave: true,
             data: rawData is Map ? Map<String, dynamic>.from(rawData) : const <String, dynamic>{},
             revision: revision,
+            recordedAt: recordedAt,
           );
         }
       }
@@ -333,6 +406,7 @@ class SavedPostsFallbackJournal {
         'op': entry.value.isSave ? 'save' : 'remove',
         if (entry.value.isSave) 'data': entry.value.data ?? const <String, dynamic>{},
         if (entry.value.revision != null) 'rev': entry.value.revision,
+        if (entry.value.recordedAt != null) 'at': entry.value.recordedAt!.toUtc().toIso8601String(),
       },
   });
 }

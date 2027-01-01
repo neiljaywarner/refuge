@@ -17,6 +17,7 @@ import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_vo
 import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/powersync_saved_posts_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/saved_posts_providers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -332,6 +333,7 @@ void main() {
     test(
       'opens startup PowerSync DB for Saved Posts while Feature Votes stays on Firestore (#1213)',
       () async {
+        SharedPreferences.setMockInitialValues({});
         resetSavedPostsRepositorySelection();
         addTearDown(resetSavedPostsRepositorySelection);
         final tempDir = Directory.systemTemp.createTempSync('belong_ps_saved_only_');
@@ -390,107 +392,185 @@ void main() {
       },
     );
 
-    test(
-      'migrates legacy local-only belong_saved_posts rows on pre-prod upgrade (#1259)',
-      () async {
-        final tempDir = Directory.systemTemp.createTempSync('belong_ps_legacy_saved_');
-        addTearDown(() {
-          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
-        });
-        final dbPath = '${tempDir.path}/legacy_saved_posts.db';
+    test('migrates legacy local-only belong_saved_posts rows on pre-prod upgrade without draining before auth (#1259)', () async {
+      final tempDir = Directory.systemTemp.createTempSync('belong_ps_legacy_saved_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      final dbPath = '${tempDir.path}/legacy_saved_posts.db';
 
-        // Seed a pre-upgrade DB where belong_saved_posts was Table.localOnly.
-        final legacyDb = PowerSyncDatabase(
-          schema: Schema([
-            ...refugeSyncSchemaFor(savedPostsUploadsEnabled: false).tables,
-            syncOwnerTable,
-          ]),
-          path: dbPath,
-        );
-        await legacyDb.initialize();
-        await legacyDb.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', [
-          'owner',
-          'member-a',
-        ]);
-        final legacyRepo = PowerSyncSavedPostsRepository.synced(database: legacyDb);
-        await legacyRepo.save(
-          uid: 'member-a',
-          postId: 'legacy-a',
-          data: const {'content': 'member-a pre-upgrade', 'savedAt': '2026-12-20T10:00:00.000Z'},
-        );
-        // Insert a second member's local-only row directly to verify per-owner isolation.
-        await legacyDb.execute(
-          'INSERT INTO belong_saved_posts (id, user_id, post_id, data, saved_at) '
-          'VALUES (?, ?, ?, ?, ?)',
-          [
-            'member-b|legacy-b',
-            'member-b',
-            'legacy-b',
-            jsonEncode({'id': 'legacy-b', 'content': 'member-b pre-upgrade', 'isSaved': true}),
-            '2026-12-21T10:00:00.000Z',
-          ],
-        );
-        expect(await legacyDb.getNextCrudTransaction(), isNull);
-        await legacyDb.close();
+      // Seed a pre-upgrade DB where belong_saved_posts was Table.localOnly and
+      // member-a was the previous sync_owner.
+      final legacyDb = PowerSyncDatabase(
+        schema: Schema([
+          ...refugeSyncSchemaFor(savedPostsUploadsEnabled: false).tables,
+          syncOwnerTable,
+        ]),
+        path: dbPath,
+      );
+      await legacyDb.initialize();
+      await legacyDb.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', [
+        'owner',
+        'member-a',
+      ]);
+      final legacyRepo = PowerSyncSavedPostsRepository.synced(database: legacyDb);
+      await legacyRepo.save(
+        uid: 'member-a',
+        postId: 'legacy-a',
+        data: const {'content': 'member-a pre-upgrade', 'savedAt': '2026-12-20T10:00:00.000Z'},
+      );
+      // Insert a second member's local-only row directly to verify per-owner isolation.
+      await legacyDb.execute(
+        'INSERT INTO belong_saved_posts (id, user_id, post_id, data, saved_at) '
+        'VALUES (?, ?, ?, ?, ?)',
+        [
+          'member-b|legacy-b',
+          'member-b',
+          'legacy-b',
+          jsonEncode({'id': 'legacy-b', 'content': 'member-b pre-upgrade', 'isSaved': true}),
+          '2026-12-21T10:00:00.000Z',
+        ],
+      );
+      expect(await legacyDb.getNextCrudTransaction(), isNull);
+      await legacyDb.close();
 
-        final authUids = StreamController<String?>.broadcast();
-        addTearDown(authUids.close);
+      final authUids = StreamController<String?>.broadcast();
+      addTearDown(authUids.close);
 
-        Future<FeatureVotesPowerSyncHandle> start() async => (await bootstrapFeatureVotesPowerSync(
-          flavor: .dev,
-          backendMode: .powersync,
-          savedPostsUploadsEnabled: true,
-          endpointConfig: const RefugeSyncEndpointConfig(
-            gatewayBaseUrl: 'https://gateway.example.test',
-            powerSyncUrl: 'https://sync.invalid',
-          ),
-          getIdToken: (_) async => null,
-          authUids: authUids.stream,
-          databasePath: dbPath,
-        ))!;
+      Future<FeatureVotesPowerSyncHandle> start() async => (await bootstrapFeatureVotesPowerSync(
+        flavor: .dev,
+        backendMode: .powersync,
+        savedPostsUploadsEnabled: true,
+        endpointConfig: const RefugeSyncEndpointConfig(
+          gatewayBaseUrl: 'https://gateway.example.test',
+          powerSyncUrl: 'https://sync.invalid',
+        ),
+        getIdToken: (_) async => null,
+        authUids: authUids.stream,
+        databasePath: dbPath,
+      ))!;
 
-        var handle = await start();
-        addTearDown(() => handle.dispose());
-
-        // Active owner's legacy bookmark survives upgrade and enters ps_crud for upload.
-        final upgradedRepo = PowerSyncSavedPostsRepository.synced(database: handle.database);
-        expect(await upgradedRepo.readSavedIds('member-a'), {'legacy-a'});
-        final snapshotsA = await upgradedRepo.readSavedSnapshots('member-a');
-        expect(snapshotsA.single.data['content'], 'member-a pre-upgrade');
-        final crudA = await handle.database.getNextCrudTransaction();
-        expect(crudA, isNotNull);
-        expect(crudA!.crud.single.table, 'belong_saved_posts');
-        expect(crudA.crud.single.id, 'member-a|legacy-a');
-        expect(crudA.crud.single.op, UpdateType.put);
-        // Member B's staged row did not leak into member A's upload queue.
-        expect(await upgradedRepo.readSavedIds('member-b'), isEmpty);
-
-        // Switching auth to member-b clears member-a's queue and restores member-b's legacy row.
-        authUids.add('member-b');
+      Future<void> until(FutureOr<bool> Function() done) async {
         final deadline = DateTime.now().add(const Duration(seconds: 10));
-        while ((await upgradedRepo.readSavedIds('member-b')).isEmpty) {
-          if (DateTime.now().isAfter(deadline)) fail('Timed out waiting for member-b migration');
+        while (!await done()) {
+          if (DateTime.now().isAfter(deadline)) fail('Timed out');
           await Future<void>.delayed(const Duration(milliseconds: 25));
         }
-        expect(await upgradedRepo.readSavedIds('member-a'), isEmpty);
-        expect(await upgradedRepo.readSavedIds('member-b'), {'legacy-b'});
-        final crudB = await handle.database.getNextCrudTransaction();
-        expect(crudB, isNotNull);
-        expect(crudB!.crud.single.id, 'member-b|legacy-b');
-        expect(crudB.crud.single.op, UpdateType.put);
+      }
 
-        // Staging table is dropped once all legacy rows have been migrated.
-        final staging = await handle.database.getOptional(
-          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_legacy_saved_posts_migration'",
-        );
-        expect(staging, isNull);
+      var handle = await start();
+      addTearDown(() => handle.dispose());
 
-        // Reopening an already-synced database keeps synced rows intact.
-        await handle.dispose();
-        handle = await start();
-        final reopenedRepo = PowerSyncSavedPostsRepository.synced(database: handle.database);
-        expect(await reopenedRepo.readSavedIds('member-b'), {'legacy-b'});
-      },
-    );
+      // Staging and schema replacement happened atomically: the legacy local
+      // table is already gone, and neither member's rows were drained before
+      // auth attached (preventing data loss if a different member signs in).
+      expect(
+        await handle.database.getOptional(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ps_data_local__belong_saved_posts'",
+        ),
+        isNull,
+      );
+      final upgradedRepo = PowerSyncSavedPostsRepository.synced(database: handle.database);
+      expect(await upgradedRepo.readSavedIds('member-a'), isEmpty);
+      expect(await upgradedRepo.readSavedIds('member-b'), isEmpty);
+      expect(await handle.database.getNextCrudTransaction(), isNull);
+
+      // Even though member-a was the previous sync_owner, member-b signs in
+      // first: _claimQueue clears member-a's old queue while keeping member-a's
+      // staged row intact, and drains only member-b's legacy bookmark.
+      authUids.add('member-b');
+      await until(() async => (await upgradedRepo.readSavedIds('member-b')).isNotEmpty);
+      expect(await upgradedRepo.readSavedIds('member-b'), {'legacy-b'});
+      expect(await upgradedRepo.readSavedIds('member-a'), isEmpty);
+      final crudB = await handle.database.getNextCrudTransaction();
+      expect(crudB, isNotNull);
+      expect(crudB!.crud.single.table, 'belong_saved_posts');
+      expect(crudB.crud.single.id, 'member-b|legacy-b');
+      expect(crudB.crud.single.op, UpdateType.put);
+      expect(
+        await handle.database.getOptional(
+          'SELECT 1 FROM _legacy_saved_posts_migration WHERE user_id = ?',
+          ['member-a'],
+        ),
+        isNotNull,
+      );
+
+      // Later when member-a signs in and claims the queue, member-a's staged
+      // bookmark is restored into belong_saved_posts + ps_crud and the empty
+      // staging table is dropped.
+      authUids.add('member-a');
+      await until(() async => (await upgradedRepo.readSavedIds('member-a')).isNotEmpty);
+      expect(await upgradedRepo.readSavedIds('member-a'), {'legacy-a'});
+      final snapshotsA = await upgradedRepo.readSavedSnapshots('member-a');
+      expect(snapshotsA.single.data['content'], 'member-a pre-upgrade');
+      expect(await upgradedRepo.readSavedIds('member-b'), isEmpty);
+      final crudA = await handle.database.getNextCrudTransaction();
+      expect(crudA, isNotNull);
+      expect(crudA!.crud.single.table, 'belong_saved_posts');
+      expect(crudA.crud.single.id, 'member-a|legacy-a');
+      expect(crudA.crud.single.op, UpdateType.put);
+
+      final staging = await handle.database.getOptional(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_legacy_saved_posts_migration'",
+      );
+      expect(staging, isNull);
+
+      // Reopening an already-synced database keeps synced rows intact.
+      await handle.dispose();
+      handle = await start();
+      final reopenedRepo = PowerSyncSavedPostsRepository.synced(database: handle.database);
+      expect(await reopenedRepo.readSavedIds('member-a'), {'legacy-a'});
+    });
+
+    test('empty legacy local-only table is replaced atomically during staging before initialize (#1259)', () async {
+      final tempDir = Directory.systemTemp.createTempSync('belong_ps_empty_legacy_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      final dbPath = '${tempDir.path}/empty_legacy.db';
+
+      final legacyDb = PowerSyncDatabase(
+        schema: Schema([
+          ...refugeSyncSchemaFor(savedPostsUploadsEnabled: false).tables,
+          syncOwnerTable,
+        ]),
+        path: dbPath,
+      );
+      await legacyDb.initialize();
+      expect(
+        await legacyDb.getOptional(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ps_data_local__belong_saved_posts'",
+        ),
+        isNotNull,
+      );
+      await legacyDb.close();
+
+      var localTablePresentWhenInitializeRan = true;
+      final handle = await bootstrapFeatureVotesPowerSync(
+        flavor: .dev,
+        backendMode: .powersync,
+        savedPostsUploadsEnabled: true,
+        endpointConfig: const RefugeSyncEndpointConfig(
+          gatewayBaseUrl: 'https://gateway.example.test',
+          powerSyncUrl: 'https://sync.invalid',
+        ),
+        getIdToken: (_) async => null,
+        authUids: const Stream.empty(),
+        databasePath: dbPath,
+        initializeDatabase: (db) async {
+          // Even before PowerSyncDatabase.initialize() runs, staging has
+          // already replaced the schema atomically so no old-schema tab can
+          // slip a row into ps_data_local__belong_saved_posts.
+          final row = await db.getOptional(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ps_data_local__belong_saved_posts'",
+          );
+          localTablePresentWhenInitializeRan = row != null;
+          await db.initialize();
+        },
+      );
+      expect(handle, isNotNull);
+      addTearDown(() => handle!.dispose());
+      expect(localTablePresentWhenInitializeRan, isFalse);
+    });
   });
 }

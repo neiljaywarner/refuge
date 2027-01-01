@@ -25,25 +25,43 @@ Future<void> _runCaptured<T>(
 }
 
 /// Serializes [action] across browser tabs via the Web Locks API when
-/// `navigator.locks` is available, falling back to direct execution otherwise.
-Future<T> withCrossTabJournalLock<T>(String lockName, Future<T> Function() action) async {
+/// `navigator.locks` is available (Chrome 69+, Edge 79+, Firefox 96+, Safari
+/// 15.4+ in secure contexts).
+///
+/// Passes `nativeLockHeld: false` when `navigator.locks` is unavailable or
+/// rejected (for example in non-secure contexts, restricted WebViews, or older
+/// browsers) so callers can run their re-read-and-merge-before-write plus
+/// post-write verify fallback.
+Future<T> withCrossTabJournalLock<T>(
+  String lockName,
+  Future<T> Function({required bool nativeLockHeld}) action,
+) async {
   final locks = _navigatorLocks();
-  if (locks == null) return action();
+  if (locks == null) return action(nativeLockHeld: false);
   late T result;
   Object? caughtError;
   StackTrace? caughtStack;
   var hasError = false;
-  final callback = ((JSAny? _) => _runCaptured<T>(
-    action,
-    onValue: (value) => result = value,
-    onError: (error, stack) {
-      hasError = true;
-      caughtError = error;
-      caughtStack = stack;
-    },
-  ).toJS).toJS;
-  final promise = locks.callMethod<JSPromise<JSAny?>>('request'.toJS, lockName.toJS, callback);
-  await promise.toDart;
+  var started = false;
+  final callback = ((JSAny? _) {
+    started = true;
+    return _runCaptured<T>(
+      () => action(nativeLockHeld: true),
+      onValue: (value) => result = value,
+      onError: (error, stack) {
+        hasError = true;
+        caughtError = error;
+        caughtStack = stack;
+      },
+    ).toJS;
+  }).toJS;
+  try {
+    final promise = locks.callMethod<JSPromise<JSAny?>>('request'.toJS, lockName.toJS, callback);
+    await promise.toDart;
+  } catch (_) {
+    if (!started) return action(nativeLockHeld: false);
+    rethrow;
+  }
   if (hasError) {
     Error.throwWithStackTrace(caughtError!, caughtStack!);
   }
