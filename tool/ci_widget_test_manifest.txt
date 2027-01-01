@@ -99,6 +99,7 @@ test/features/feedback/feature_votes_repository_slice_test.dart
 test/features/feedback/feature_voting_unit_test.dart
 test/features/feedback/feature_voting_widget_test.dart
 test/features/feedback/feedback_drawing_test.dart
+test/features/feedback/feedback_sheet_safe_area_layout_test.dart
 test/features/feedback/feedback_sheet_safe_area_test.dart
 test/features/feedback/feedback_source_stamp_test.dart
 test/features/feedback/github_feedback_client_test.dart
