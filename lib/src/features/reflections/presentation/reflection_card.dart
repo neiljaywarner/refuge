@@ -21,6 +21,7 @@ import 'reaction_details_sheet.dart';
 import 'reflection_post_media.dart';
 import 'reflections_providers.dart';
 import 'threaded_discussion_sheet.dart';
+import '../../auth/presentation/demo_read_only_notice.dart';
 
 /// Card widget presenting an unhurried reflection and qualitative care reaction affirmations.
 class ReflectionCard extends ConsumerWidget {
@@ -226,6 +227,10 @@ class ReflectionCard extends ConsumerWidget {
                           final messenger = ScaffoldMessenger.maybeOf(context);
                           if (messenger == null) return;
                           messenger.hideCurrentSnackBar();
+                          if (demoReadOnlyNoticeVisible()) {
+                            showDemoReadOnlyNotice(context);
+                            return;
+                          }
                           messenger.showSnackBar(
                             SnackBar(
                               key: Key('save_for_later_snackbar_${post.id}'),

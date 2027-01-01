@@ -22,6 +22,7 @@ import '../domain/post.dart';
 import 'reaction_details_sheet.dart';
 import 'reflections_providers.dart';
 import 'tone_filter_row.dart';
+import '../../auth/presentation/demo_read_only_notice.dart';
 
 bool _isBemaContext(BuildContext context) {
   try {
@@ -479,6 +480,9 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
                                               .addComment(newComment);
                                         },
                                       );
+                                      if (created && context.mounted) {
+                                        showDemoReadOnlyNotice(context);
+                                      }
                                       if (!created && context.mounted) {
                                         restoreFailedCommentComposer(
                                           textController: textController,
