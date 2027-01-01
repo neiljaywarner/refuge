@@ -15,6 +15,7 @@ import 'src/core/config/saved_posts_backend_mode.dart';
 import 'src/core/config/posts_backend_mode.dart';
 import 'src/features/reflections/data/posts_sync_providers.dart';
 import 'src/core/sync/feature_votes_powersync_bootstrap.dart';
+import 'src/core/sync/feature_votes_sync_schema.dart';
 import 'src/features/feedback/data/feature_votes_providers.dart';
 import 'src/core/firebase/community_analytics_service.dart';
 import 'src/core/firebase/firebase_initializer.dart';
@@ -141,30 +142,48 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
   //
   // Non-PII session post for ops telemetry. Fail-soft and not awaited.
   // The phone does not write the Appwrite table, and the post is not a keepalive.
+  final syncEndpoints = resolveFeatureVotesSyncEndpointConfig(flavor: flavor);
+  final powerSyncAvailable = powerSyncAutoBackendActive(
+    endpoints: syncEndpoints,
+    explicitDefines: RefugeSyncEndpointConfig.fromEnvironment() != null,
+  );
+  refugePowerSyncBackendConfigured = powerSyncAvailable;
+  // Modes below are resolved again if the database fails to open.
   final featureVotesBackendMode = resolveFeatureVotesBackendMode(
     define: kFeatureVotesBackendDefine,
     isProduction: flavor.isProduction,
+    powerSyncAvailable: powerSyncAvailable,
   );
   final postsBackendMode = resolvePostsBackendMode(
     define: kPostsBackendDefine,
     isProduction: flavor.isProduction,
+    powerSyncAvailable: powerSyncAvailable,
   );
   final commentsBackendMode = resolveCommentsBackendMode(
     define: kCommentsBackendDefine,
     isProduction: flavor.isProduction,
-  );
-  final openSyncDatabase =
-      featureVotesBackendMode == .powersync ||
-      postsBackendMode == .powersync ||
-      commentsBackendMode == .powersync;
-  final featureVotesSync = await bootstrapFeatureVotesPowerSync(
-    flavor: flavor,
-    backendMode: openSyncDatabase ? .powersync : featureVotesBackendMode,
+    powerSyncAvailable: powerSyncAvailable,
   );
   final savedPostsBackendMode = resolveSavedPostsBackendMode(
     define: kSavedPostsBackendDefine,
     isProduction: flavor.isProduction,
+    powerSyncAvailable: powerSyncAvailable,
   );
+  final openSyncDatabase =
+      featureVotesBackendMode == .powersync ||
+      postsBackendMode == .powersync ||
+      commentsBackendMode == .powersync ||
+      savedPostsBackendMode == .powersync;
+  final featureVotesSync = await bootstrapFeatureVotesPowerSync(
+    flavor: flavor,
+    backendMode: openSyncDatabase ? .powersync : featureVotesBackendMode,
+  );
+  // A failed or timed-out open must not leave Feature Votes on the in-memory
+  // PowerSync repository, which looks saved and disappears on reload.
+  refugePowerSyncStartupFailed = openSyncDatabase && featureVotesSync == null;
+  if (refugePowerSyncStartupFailed) {
+    refugePowerSyncBackendConfigured = false;
+  }
   // PostRepositoryFactory.create below reads bookmarks, so bind first.
   if (featureVotesSync != null && savedPostsBackendMode == .powersync) {
     bindSavedPostsDatabase(featureVotesSync.database);

@@ -39,15 +39,31 @@ void main() {
       expect(config?.powerSyncUrl, 'https://sync.example.com');
     });
 
-    test('falls back to secure webOrigin when defines are empty', () {
+    test('empty defines do not treat an HTTPS page host as a sync stack', () {
       final config = resolveFeatureVotesSyncEndpointConfig(
         flavor: .dev,
         gatewayBaseUrlDefine: '',
         powerSyncUrlDefine: '',
         webOrigin: Uri.parse('https://belong-dev.refugesite.com/feed'),
       );
-      expect(config?.gatewayBaseUrl, 'https://belong-dev.refugesite.com');
-      expect(config?.powerSyncUrl, 'https://belong-dev.refugesite.com');
+      expect(config, isNull);
+      expect(powerSyncAutoBackendActive(endpoints: config, explicitDefines: false), isFalse);
+    });
+
+    test('explicit defines activate PowerSync, including on loopback', () {
+      final explicit = resolveFeatureVotesSyncEndpointConfig(
+        flavor: .dev,
+        gatewayBaseUrlDefine: 'https://gateway.example.com',
+        powerSyncUrlDefine: 'https://sync.example.com',
+      );
+      expect(powerSyncAutoBackendActive(endpoints: explicit, explicitDefines: true), isTrue);
+      final loopback = resolveFeatureVotesSyncEndpointConfig(
+        flavor: .dev,
+        gatewayBaseUrlDefine: 'http://127.0.0.1:8080',
+        powerSyncUrlDefine: 'http://127.0.0.1:8080',
+      );
+      expect(powerSyncAutoBackendActive(endpoints: loopback, explicitDefines: true), isTrue);
+      expect(powerSyncAutoBackendActive(endpoints: loopback, explicitDefines: false), isFalse);
     });
 
     test('rejects insecure non-loopback HTTP origins', () {

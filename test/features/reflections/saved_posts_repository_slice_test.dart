@@ -34,6 +34,10 @@ void main() {
     test('unset, empty, and unknown defines resolve to Firestore', () {
       expect(resolveSavedPostsBackendMode(define: '', isProduction: false), BackendMode.firestore);
       expect(
+        resolveSavedPostsBackendMode(define: '', isProduction: false, powerSyncAvailable: true),
+        BackendMode.powersync,
+      );
+      expect(
         resolveSavedPostsBackendMode(define: 'firestore', isProduction: false),
         BackendMode.firestore,
       );

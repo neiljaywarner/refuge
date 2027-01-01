@@ -4,9 +4,11 @@ import 'package:powersync/powersync.dart';
 import '../../../core/config/app_flavor.dart';
 import '../../../core/config/feature_votes_backend_mode.dart';
 import '../../../core/config/saved_posts_backend_mode.dart';
+import '../../../core/sync/feature_votes_sync_schema.dart';
 import '../../../core/logging/app_logger.dart';
 import '../domain/saved_posts_repository.dart';
 import 'firestore_saved_posts_repository.dart';
+import 'posts_sync_providers.dart';
 import 'powersync_saved_posts_repository.dart';
 
 PowerSyncSavedPostsRepository? _sharedSyncedSavedPosts;
@@ -60,6 +62,9 @@ BackendMode _selectedBackendMode({required bool isProduction}) => isProduction
           resolveSavedPostsBackendMode(
             define: kSavedPostsBackendDefine,
             isProduction: isProduction,
+            powerSyncAvailable:
+                refugePowerSyncBackendConfigured ||
+                RefugeSyncEndpointConfig.fromEnvironment() != null,
           );
 
 /// Saved-posts backend flag. Defaults to [BackendMode.firestore].
