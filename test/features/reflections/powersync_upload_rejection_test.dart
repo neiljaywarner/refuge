@@ -154,4 +154,85 @@ void main() {
     expect(find.text('Words to keep'), findsOneWidget);
     expect(find.text('This reflection was not saved. Your words are still here.'), findsOneWidget);
   });
+
+  testWidgets('a refused reflection does not replace text the member already typed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReflectionComposer(
+            selectedSpace: 'general_chat',
+            primaryColor: Colors.teal,
+            isContrast: false,
+            onSubmit: ({
+              required String content,
+              required String toneTag,
+              String? specialInterestTag,
+              String? imageUrl,
+            }) async => PostPublishStatus.confirmed,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('reflection_composer_input')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('reflection_composer_input')), 'First draft');
+    await tester.tap(find.byKey(const Key('publish_reflection_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('reflection_composer_input')), 'Newer words');
+
+    powerSyncUploadRejectionBus.publish(
+      const PowerSyncRejectedWrite(
+        table: 'belong_posts',
+        id: 'post-rejected-new-text',
+        content: 'First draft',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Newer words'), findsOneWidget);
+    expect(find.text('First draft'), findsNothing);
+    expect(
+      powerSyncUploadRejectionBus.pending.map((write) => write.id),
+      contains('post-rejected-new-text'),
+    );
+
+    await tester.enterText(find.byKey(const Key('reflection_composer_input')), '');
+    await tester.pumpAndSettle();
+    expect(find.text('First draft'), findsOneWidget);
+    powerSyncUploadRejectionBus.consume(
+      const PowerSyncRejectedWrite(
+        table: 'belong_posts',
+        id: 'post-rejected-new-text',
+        content: 'First draft',
+      ),
+    );
+  });
+
+  test('a rejected PATCH keeps the previously synced post', () async {
+    await insertPost('post-kept', 'Already synced.');
+    final bus = PowerSyncUploadRejectionBus();
+    await handlePowerSyncUploadRejected(
+      database,
+      const GatewayUploadFailure(
+        statusCode: 422,
+        featureIds: ['post-kept'],
+        entries: [
+          GatewayUploadCrud(
+            table: 'belong_posts',
+            id: 'post-kept',
+            op: 'PATCH',
+            content: 'Already synced.',
+          ),
+        ],
+      ),
+      demoSession: false,
+      bus: bus,
+    );
+    expect(
+      await database.getOptional('SELECT id FROM belong_posts WHERE id = ?', ['post-kept']),
+      isNotNull,
+    );
+    expect(bus.pending.single.id, 'post-kept');
+  });
 }

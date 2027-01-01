@@ -190,6 +190,12 @@ class LocalCommentRepository implements CommentRepository {
   /// Copies synced comments into the in-memory thread so reactions can find them.
   void absorbSyncedComments(Iterable<Comment> comments) => _mergeRemote(comments);
 
+  /// Comment currently held in the in-memory thread, if any.
+  Comment? cachedComment(String id) {
+    final index = _store.indexWhere((comment) => comment.id == id);
+    return index == -1 ? null : _store[index];
+  }
+
   /// Removes synced comments copied into this thread so sign-out hides them.
   void dropCommentsById(Set<String> ids) {
     if (ids.isEmpty) return;

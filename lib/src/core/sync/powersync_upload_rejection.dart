@@ -70,9 +70,10 @@ Future<void> handlePowerSyncUploadRejected(
     final op = entry.op.toUpperCase();
     if (op != 'PUT' && op != 'PATCH') continue;
     if (entry.table == 'belong_posts') {
-      final row = await database.getOptional(
+      final row = await _readRow(
+        database,
         'SELECT data, author_id, space_key FROM belong_posts WHERE id = ?',
-        [entry.id],
+        entry.id,
       );
       final content = entry.content.isNotEmpty ? entry.content : _contentFromData(row?['data']);
       sink.publish(
@@ -84,11 +85,16 @@ Future<void> handlePowerSyncUploadRejected(
           spaceKey: entry.spaceKey ?? row?['space_key'] as String?,
         ),
       );
-      await database.execute('DELETE FROM belong_posts WHERE id = ?', [entry.id]);
+      // A refused insert never reached the server. A refused update must keep
+      // the row that was already synced.
+      if (op == 'PUT') {
+        await _deleteRow(database, 'DELETE FROM belong_posts WHERE id = ?', entry.id);
+      }
     } else if (entry.table == 'belong_comments') {
-      final row = await database.getOptional(
+      final row = await _readRow(
+        database,
         'SELECT data, post_id, author_id FROM belong_comments WHERE id = ?',
-        [entry.id],
+        entry.id,
       );
       final content = entry.content.isNotEmpty ? entry.content : _contentFromData(row?['data']);
       sink.publish(
@@ -100,7 +106,31 @@ Future<void> handlePowerSyncUploadRejected(
           authorId: entry.authorId ?? row?['author_id'] as String?,
         ),
       );
-      await database.execute('DELETE FROM belong_comments WHERE id = ?', [entry.id]);
+      if (op == 'PUT') {
+        await _deleteRow(database, 'DELETE FROM belong_comments WHERE id = ?', entry.id);
+      }
+    }
+  }
+}
+
+Future<Map<String, Object?>?> _readRow(PowerSyncDatabase database, String sql, String id) async {
+  for (var attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await database.getOptional(sql, [id]);
+    } on Object {
+      if (attempt == 1) return null;
+    }
+  }
+  return null;
+}
+
+Future<void> _deleteRow(PowerSyncDatabase database, String sql, String id) async {
+  for (var attempt = 0; attempt < 2; attempt++) {
+    try {
+      await database.execute(sql, [id]);
+      return;
+    } on Object {
+      if (attempt == 1) return;
     }
   }
 }

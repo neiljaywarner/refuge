@@ -10,6 +10,7 @@ import '../../../core/sync/powersync_upload_rejection.dart';
 import '../../auth/domain/preprod_demo_account.dart';
 import '../domain/comment.dart';
 import 'local_comment_repository.dart';
+import 'powersync_local_reactions.dart';
 import 'powersync_queue_owner.dart';
 
 /// PowerSync adapter for Belong comments and replies.
@@ -60,7 +61,10 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     void sync() {
       if (preProdDemoSessionStore.isActive) {
         adoptAccount(kPreProdDemoUserId);
+        return;
       }
+      // Demo ended. Restore the signed-in member, or the signed-out state.
+      adoptAccount(_currentUid());
     }
 
     _demoListener = sync;
@@ -77,7 +81,11 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
         changes = null;
       }
     }
-    _accountSubscription = changes?.listen(adoptAccount, onError: (Object _) {});
+    _accountSubscription = changes?.listen((uid) {
+      // A Firebase signed-out event must not replace the demo identity.
+      if (preProdDemoSessionStore.isActive) return;
+      adoptAccount(uid);
+    }, onError: (Object _) {});
   }
 
   /// Records the signed-in member, or `null` when signed out.
@@ -128,7 +136,7 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
   Future<List<Comment>> getComments({required String postId}) async {
     final local = await _localComments(postId: postId);
     _dropMissingSynced(local, postId: postId);
-    absorbSyncedComments(local);
+    absorbSyncedComments(await _withStoredReactions(local));
     final remote = await super.getComments(postId: postId);
     return _merge(remote, local);
   }
@@ -197,10 +205,10 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
       subscriptions.add(
         database
             .watch('SELECT data FROM belong_comments WHERE post_id = ?', parameters: [postId])
-            .listen((rows) {
+            .listen((rows) async {
               local = [for (final row in rows) ?_commentFromData(row['data'])];
               _dropMissingSynced(local, postId: postId);
-              absorbSyncedComments(local);
+              absorbSyncedComments(await _withStoredReactions(local));
               emit();
             }),
       );
@@ -266,6 +274,67 @@ class PowerSyncCommentRepository extends LocalCommentRepository {
     } on Object {
       return null;
     }
+  }
+
+  @override
+  Future<void> toggleReaction({
+    required String commentId,
+    required String reactionType,
+    required String userId,
+    required String displayName,
+    String? avatarUrl,
+  }) async {
+    await super.toggleReaction(
+      commentId: commentId,
+      reactionType: reactionType,
+      userId: userId,
+      displayName: displayName,
+      avatarUrl: avatarUrl,
+    );
+    final comment = cachedComment(commentId);
+    final uid = _viewerUid;
+    if (comment == null || uid.isEmpty) return;
+    await saveLocalReactions(
+      database: database,
+      table: localCommentReactionsTable,
+      userId: uid,
+      targetId: commentId,
+      reactions: comment.reactions,
+      reactionMembers: comment.reactionMembers,
+    );
+  }
+
+  Future<List<Comment>> _withStoredReactions(List<Comment> comments) async {
+    final uid = _viewerUid;
+    if (uid.isEmpty) return comments;
+    final restored = <Comment>[];
+    for (final comment in comments) {
+      final existing = cachedComment(comment.id);
+      if (existing != null && existing.reactions.isNotEmpty) {
+        restored.add(
+          comment.copyWith(
+            reactions: existing.reactions,
+            reactionMembers: existing.reactionMembers,
+          ),
+        );
+        continue;
+      }
+      final stored = await readLocalReactions(
+        database: database,
+        table: localCommentReactionsTable,
+        userId: uid,
+        targetId: comment.id,
+      );
+      restored.add(
+        stored == null
+            ? comment
+            : comment.copyWith(
+                reactions: stored.reactions,
+                reactionMembers: stored.reactionMembers,
+              ),
+      );
+    }
+    return restored;
   }
 
   @override

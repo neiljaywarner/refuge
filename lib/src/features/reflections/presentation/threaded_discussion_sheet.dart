@@ -74,8 +74,10 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
     final lastReplyTarget = useRef<Comment?>(null);
 
     useEffect(() {
+      var cancelled = false;
+
       void handle(PowerSyncRejectedWrite write) {
-        if (write.table != 'belong_comments' || write.postId != post.id) return;
+        if (cancelled || write.table != 'belong_comments' || write.postId != post.id) return;
         if (!context.mounted) return;
         final owner = write.authorId?.trim() ?? '';
         if (owner.isNotEmpty && owner != currentProfile.userId) return;
@@ -91,20 +93,43 @@ class ThreadedDiscussionSheet extends HookConsumerWidget {
           text: draft,
           replyTarget: lastReplyTarget.value,
         );
+        sendNoticePending.value = false;
+        if (!restored) {
+          // Keep the rejection pending so the refused reply can be restored
+          // after the member clears the new text.
+          sendNotice.value = 'This reply was not saved. Your new words were left in place.';
+          return;
+        }
         pendingSend.value = null;
         lastCommentId.value = null;
         powerSyncUploadRejectionBus.consume(write);
-        sendNoticePending.value = false;
-        sendNotice.value = restored
-            ? 'This reply was not saved. Your words are still here.'
-            : 'This reply was not saved.';
+        sendNotice.value = 'This reply was not saved. Your words are still here.';
       }
 
-      for (final write in powerSyncUploadRejectionBus.pending) {
-        handle(write);
+      void schedule(PowerSyncRejectedWrite write) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => handle(write));
       }
-      final subscription = powerSyncUploadRejectionBus.events.listen(handle);
-      return subscription.cancel;
+
+      void retryPending() {
+        if (textController.text.trim().isNotEmpty) return;
+        for (final write in powerSyncUploadRejectionBus.pending) {
+          handle(write);
+        }
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (cancelled) return;
+        for (final write in powerSyncUploadRejectionBus.pending) {
+          handle(write);
+        }
+      });
+      textController.addListener(retryPending);
+      final subscription = powerSyncUploadRejectionBus.events.listen(schedule);
+      return () {
+        cancelled = true;
+        textController.removeListener(retryPending);
+        subscription.cancel();
+      };
     }, [post.id, textController]);
 
     useEffect(() {

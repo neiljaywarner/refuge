@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -179,60 +180,134 @@ final directoryMembersProvider = StreamProvider<List<DirectoryMember>>((ref) {
 });
 
 /// Authors already present in the synced pre-prod post and comment tables.
+///
+/// Eligibility is re-checked when posts or comments change, and again on
+/// [eligibilityRefresh], so a later opt-out does not stay listed. A user or
+/// ban row that cannot be read drops that author. Demo sessions do not open
+/// Firestore.
 Stream<List<DirectoryMember>> watchSyncedDirectoryMembers(
   PowerSyncDatabase? database, {
   Set<String> excludedUids = const {},
+  FirebaseFirestore? firestore,
+  Duration eligibilityRefresh = const Duration(seconds: 5),
 }) {
   if (database == null) return Stream.value(const []);
-  return database.watch('SELECT id FROM belong_posts').asyncMap((_) async {
-    final byUid = <String, DirectoryMember>{};
-    Future<void> absorb(String sql) async {
-      for (final row in await database.getAll(sql)) {
-        final uid = (row['author_id'] as String?)?.trim() ?? '';
-        if (uid.isEmpty || uid == kPreProdDemoUserId || excludedUids.contains(uid)) continue;
-        final name = _authorName(row);
-        byUid.putIfAbsent(
-          uid,
-          () => DirectoryMember(
-            uid: uid,
-            displayName: name.isEmpty ? 'Fellowship Member' : name,
-            handle: '',
-            tagline: '',
-          ),
-        );
-      }
-    }
+  late final StreamController<List<DirectoryMember>> controller;
+  final subscriptions = <StreamSubscription<dynamic>>[];
+  Timer? timer;
+  var busy = false;
+  var queued = false;
 
-    for (final sql in [
-      "SELECT author_id, json_extract(data, '\$.authorName') AS author_name FROM belong_posts",
-      "SELECT author_id, json_extract(data, '\$.authorName') AS author_name FROM belong_comments",
-      'SELECT author_id, author_name FROM sanctuary_reflections',
-      'SELECT author_id, author_name FROM sanctuary_comments',
-    ]) {
-      try {
-        await absorb(sql);
-      } on Object {
-        // A table that has not synced yet must not blank the directory.
+  Future<void> refresh() async {
+    if (busy) {
+      queued = true;
+      return;
+    }
+    busy = true;
+    try {
+      final members = await _loadSyncedDirectoryMembers(
+        database,
+        excludedUids: excludedUids,
+        firestore: firestore,
+      );
+      if (!controller.isClosed) controller.add(members);
+    } on Object {
+      if (!controller.isClosed) controller.add(const []);
+    } finally {
+      busy = false;
+      if (queued) {
+        queued = false;
+        unawaited(refresh());
       }
     }
-    await _dropIneligibleSyncedAuthors(byUid);
-    final members = byUid.values.toList()..sort((a, b) => a.displayName.compareTo(b.displayName));
-    return members;
-  });
+  }
+
+  controller = StreamController<List<DirectoryMember>>(
+    onListen: () {
+      subscriptions.add(database.watch('SELECT id FROM belong_posts').listen((_) => refresh()));
+      subscriptions.add(
+        database
+            .watch('SELECT id FROM belong_comments')
+            .listen((_) => refresh(), onError: (Object _) {}),
+      );
+      if (!preProdDemoSkipsFirestore && eligibilityRefresh > Duration.zero) {
+        timer = Timer.periodic(eligibilityRefresh, (_) => refresh());
+      }
+      unawaited(refresh());
+    },
+    onCancel: () async {
+      timer?.cancel();
+      final owned = List<StreamSubscription<dynamic>>.of(subscriptions);
+      subscriptions.clear();
+      for (final subscription in owned) {
+        await subscription.cancel();
+      }
+    },
+  );
+  return controller.stream;
+}
+
+Future<List<DirectoryMember>> _loadSyncedDirectoryMembers(
+  PowerSyncDatabase database, {
+  required Set<String> excludedUids,
+  FirebaseFirestore? firestore,
+}) async {
+  final byUid = <String, DirectoryMember>{};
+  Future<void> absorb(String sql) async {
+    for (final row in await database.getAll(sql)) {
+      final uid = (row['author_id'] as String?)?.trim() ?? '';
+      if (uid.isEmpty || uid == kPreProdDemoUserId || excludedUids.contains(uid)) continue;
+      final name = _authorName(row);
+      byUid.putIfAbsent(
+        uid,
+        () => DirectoryMember(
+          uid: uid,
+          displayName: name.isEmpty ? 'Fellowship Member' : name,
+          handle: '',
+          tagline: '',
+        ),
+      );
+    }
+  }
+
+  for (final sql in [
+    "SELECT author_id, json_extract(data, '\$.authorName') AS author_name FROM belong_posts",
+    "SELECT author_id, json_extract(data, '\$.authorName') AS author_name FROM belong_comments",
+    'SELECT author_id, author_name FROM sanctuary_reflections',
+    'SELECT author_id, author_name FROM sanctuary_comments',
+  ]) {
+    try {
+      await absorb(sql);
+    } on Object {
+      // A table that has not synced yet must not blank the directory.
+    }
+  }
+  await _dropIneligibleSyncedAuthors(byUid, firestore: firestore);
+  final members = byUid.values.toList()..sort((a, b) => a.displayName.compareTo(b.displayName));
+  return members;
 }
 
 /// Drops synced authors whose user row opts out, is banned, or is soft-deleted.
 ///
-/// A missing or unreadable user row stays listed so a permission error cannot
-/// blank the directory. Demo sessions do not open Firestore.
-Future<void> _dropIneligibleSyncedAuthors(Map<String, DirectoryMember> byUid) async {
+/// A missing user row stays listed. An unreadable user or ban row fails closed.
+/// Demo sessions do not open Firestore.
+Future<void> _dropIneligibleSyncedAuthors(
+  Map<String, DirectoryMember> byUid, {
+  FirebaseFirestore? firestore,
+}) async {
   if (preProdDemoSkipsFirestore || byUid.isEmpty) return;
-  FirebaseFirestore? fs;
-  try {
-    if (Firebase.apps.isEmpty) return;
-    fs = FirebaseFirestore.instance;
-  } on Object {
-    return;
+  FirebaseFirestore? fs = firestore;
+  if (fs == null) {
+    try {
+      if (Firebase.apps.isEmpty) {
+        byUid.clear();
+        return;
+      }
+      fs = FirebaseFirestore.instance;
+    } on Object {
+      byUid.clear();
+      return;
+    }
   }
   for (final uid in byUid.keys.toList()) {
     try {
@@ -243,7 +318,7 @@ Future<void> _dropIneligibleSyncedAuthors(Map<String, DirectoryMember> byUid) as
         byUid.remove(uid);
       }
     } on Object {
-      // Keep the synced author when the user row cannot be read.
+      byUid.remove(uid);
     }
   }
   try {
@@ -256,7 +331,7 @@ Future<void> _dropIneligibleSyncedAuthors(Map<String, DirectoryMember> byUid) as
       byUid.remove(uid);
     }
   } on Object {
-    // Ban reads that fail must not blank the directory.
+    byUid.clear();
   }
 }
 

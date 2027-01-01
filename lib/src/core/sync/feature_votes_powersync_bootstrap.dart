@@ -76,7 +76,13 @@ class FeatureVotesPowerSyncHandle {
         onDemoSessionExpired: uid == kPreProdDemoUserId ? preProdDemoSessionStore.clear : null,
         httpClient: _httpClient,
         onUploadRejected: (failure) {
-          unawaited(handlePowerSyncUploadRejected(database, failure));
+          unawaited(
+            handlePowerSyncUploadRejected(
+              database,
+              failure,
+              demoSession: uid == kPreProdDemoUserId,
+            ),
+          );
         },
       );
       await database.connect(connector: connector);
@@ -158,9 +164,8 @@ class FeatureVotesPowerSyncHandle {
 /// Resolves the gateway and PowerSync origins for non-prod startup.
 ///
 /// Production always returns `null` so live Belong v1 stays untouched.
-/// Explicit `GATEWAY_BASE_URL` / `POWERSYNC_URL` defines win when both are
-/// provided. On web, empty defines fall back to [webOrigin] when it uses HTTPS
-/// or loopback HTTP so same-origin pre-prod hosts work out of the box.
+/// Both `GATEWAY_BASE_URL` and `POWERSYNC_URL` must be explicit, valid secure
+/// origins. A page host alone is not a sync stack.
 RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
   required AppFlavor flavor,
   String gatewayBaseUrlDefine = const String.fromEnvironment('GATEWAY_BASE_URL'),
@@ -171,32 +176,19 @@ RefugeSyncEndpointConfig? resolveFeatureVotesSyncEndpointConfig({
 
   final gateway = gatewayBaseUrlDefine.trim();
   final powerSync = powerSyncUrlDefine.trim();
-  if (gateway.isNotEmpty || powerSync.isNotEmpty) {
-    if (gateway.isEmpty || powerSync.isEmpty) return null;
-    if (!isSecureSyncOrigin(gateway) || !isSecureSyncOrigin(powerSync)) return null;
-    return RefugeSyncEndpointConfig(gatewayBaseUrl: gateway, powerSyncUrl: powerSync);
-  }
-
-  final origin = webOrigin ?? (kIsWeb ? Uri.base : null);
-  if (origin == null || !isSecureSyncOriginUri(origin)) return null;
-  final resolved = origin.origin;
-  return RefugeSyncEndpointConfig(gatewayBaseUrl: resolved, powerSyncUrl: resolved);
+  if (gateway.isEmpty || powerSync.isEmpty) return null;
+  if (!isSecureSyncOrigin(gateway) || !isSecureSyncOrigin(powerSync)) return null;
+  return RefugeSyncEndpointConfig(gatewayBaseUrl: gateway, powerSyncUrl: powerSync);
 }
 
-/// Whether empty backend defines should select PowerSync.
+/// Whether startup should select PowerSync.
 ///
-/// Explicit `GATEWAY_BASE_URL` and `POWERSYNC_URL` activate even on loopback.
-/// A same-origin fallback on loopback HTTP does not, so a local web server
-/// does not open a sync socket against itself. HTTPS hosts do.
+/// Only an explicit, valid gateway and PowerSync pair activates the stack.
+/// An HTTPS page host is not enough.
 bool powerSyncAutoBackendActive({
   required RefugeSyncEndpointConfig? endpoints,
   required bool explicitDefines,
-}) {
-  if (endpoints == null) return false;
-  if (explicitDefines) return true;
-  final host = Uri.tryParse(endpoints.gatewayBaseUrl)?.host.toLowerCase() ?? '';
-  return host != 'localhost' && host != '127.0.0.1' && host != '::1';
-}
+}) => endpoints != null && explicitDefines;
 
 /// Opens and connects the non-prod Feature Votes [PowerSyncDatabase].
 ///

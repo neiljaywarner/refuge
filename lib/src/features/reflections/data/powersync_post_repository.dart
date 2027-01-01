@@ -10,14 +10,15 @@ import '../../auth/domain/preprod_demo_account.dart';
 import '../domain/post.dart';
 import 'local_post_repository.dart';
 import 'post_repository.dart';
+import 'powersync_local_reactions.dart';
 import 'powersync_queue_owner.dart';
 import 'reflections_post_repository.dart';
 
 /// PowerSync adapter for Belong reflections.
 ///
 /// Reads merge the local fallback with rows in `belong_posts`. Creates are
-/// written to `belong_posts`. Care reactions stay on the fallback: this adapter
-/// never rewrites another member's post row with client-computed reaction totals.
+/// written to `belong_posts`. Care reactions are stored in a local-only table
+/// so they survive reload. This adapter never rewrites another member's post.
 class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   PowerSyncPostRepository({
     required this.database,
@@ -88,7 +89,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   Future<List<Post>> getPosts({required String spaceKey}) async {
     final local = await _localPosts(spaceKey: spaceKey);
     _dropMissingSynced(local, spaceKey: spaceKey);
-    _absorb(local);
+    await _absorb(local);
     final remote = await fallback.getPosts(spaceKey: spaceKey);
     return _merge(remote, local);
   }
@@ -176,6 +177,18 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
       displayName: displayName,
       avatarUrl: avatarUrl,
     );
+    final localFallback = fallback;
+    final post = localFallback is LocalPostRepository ? localFallback.cachedPost(postId) : null;
+    final uid = _viewerUid;
+    if (post == null || uid.isEmpty) return;
+    await saveLocalReactions(
+      database: database,
+      table: localPostReactionsTable,
+      userId: uid,
+      targetId: postId,
+      reactions: post.reactions,
+      reactionMembers: post.reactionMembers,
+    );
   }
 
   @override
@@ -204,10 +217,10 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
               'SELECT data FROM belong_posts WHERE space_key = ?',
               parameters: [canonicalSpaceKey(spaceKey)],
             )
-            .listen((rows) {
+            .listen((rows) async {
               local = [for (final row in rows) ?_postFromData(row['data'])];
               _dropMissingSynced(local, spaceKey: spaceKey);
-              _absorb(local);
+              await _absorb(local);
               emit();
             }),
       );
@@ -229,7 +242,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
 
   @override
   Future<List<Post>> getPostsByAuthor({required String authorName}) async {
-    _absorb(await _allLocalPosts());
+    await _absorb(await _allLocalPosts());
     return fallback.getPostsByAuthor(authorName: authorName);
   }
 
@@ -240,7 +253,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     controller.onListen = () {
       subscriptions.add(
         database.watch('SELECT data FROM belong_posts').listen((rows) {
-          _absorb([for (final row in rows) ?_postFromData(row['data'])]);
+          unawaited(_absorb([for (final row in rows) ?_postFromData(row['data'])]));
         }),
       );
       subscriptions.add(fallback.watchPostsByAuthor(authorName: authorName).listen(controller.add));
@@ -285,21 +298,38 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   @override
   Stream<List<Post>> watchSavedPosts() => fallback.watchSavedPosts();
 
-  void _absorb(Iterable<Post> posts) {
+  Future<void> _absorb(Iterable<Post> posts) async {
     if (!_signedIn) return;
     final localFallback = fallback;
     if (localFallback is! LocalPostRepository) return;
+    final uid = _viewerUid;
     final incoming = <Post>[];
     for (final post in posts) {
       final existing = localFallback.cachedPost(post.id);
-      // Reactions stay on the fallback. A synced row must not rewind a local tap.
+      // A synced row must not rewind a reaction already held for this session.
+      if (existing != null) {
+        incoming.add(
+          post.copyWith(
+            reactions: existing.reactions,
+            reactionMembers: existing.reactionMembers,
+            isSaved: existing.isSaved || post.isSaved,
+          ),
+        );
+        continue;
+      }
+      final stored = await readLocalReactions(
+        database: database,
+        table: localPostReactionsTable,
+        userId: uid,
+        targetId: post.id,
+      );
       incoming.add(
-        existing == null
+        stored == null
             ? post
             : post.copyWith(
-                reactions: existing.reactions,
-                reactionMembers: existing.reactionMembers,
-                isSaved: existing.isSaved || post.isSaved,
+                reactions: stored.reactions,
+                reactionMembers: stored.reactionMembers,
+                isSaved: post.isSaved,
               ),
       );
     }
@@ -330,7 +360,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
         postId,
       ]);
       final post = row == null ? null : _postFromData(row['data']);
-      if (post != null) _absorb([post]);
+      if (post != null) await _absorb([post]);
     } on Object {
       return;
     }

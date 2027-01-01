@@ -101,8 +101,23 @@ class ReflectionComposer extends HookWidget {
     final lastSubmitted = useRef<String?>(null);
 
     useEffect(() {
+      var cancelled = false;
+
+      void showNotice(String message) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (cancelled || !context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              key: const Key('reflection_publish_failed_snackbar'),
+              content: Text(message, style: const TextStyle(fontSize: 12)),
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        });
+      }
+
       void handle(PowerSyncRejectedWrite write) {
-        if (write.table != 'belong_posts' || !context.mounted) return;
+        if (cancelled || write.table != 'belong_posts' || !context.mounted) return;
         if (write.spaceKey != null && write.spaceKey != selectedSpace) return;
         final owner = write.authorId?.trim() ?? '';
         if (owner.isNotEmpty && owner != _composerAccountId()) return;
@@ -111,32 +126,41 @@ class ReflectionComposer extends HookWidget {
         final remounted = lastSubmitted.value == null && contentController.text.trim().isEmpty;
         if (draft.isEmpty || (!mine && !remounted)) return;
         final current = contentController.text.trim();
-        final restored = current.isEmpty || current == draft;
-        if (restored && current.isEmpty) {
+        // New typing stays. The rejected draft remains pending until the
+        // composer is empty enough to restore it.
+        if (current.isNotEmpty && current != draft) {
+          showNotice('This reflection was not saved. Your new words were left in place.');
+          return;
+        }
+        if (current.isEmpty) {
           contentController.text = draft;
           isExpanded.value = true;
         }
         lastSubmitted.value = null;
         powerSyncUploadRejectionBus.consume(write);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            key: const Key('reflection_publish_failed_snackbar'),
-            content: Text(
-              restored
-                  ? 'This reflection was not saved. Your words are still here.'
-                  : 'This reflection was not saved.',
-              style: const TextStyle(fontSize: 12),
-            ),
-            duration: const Duration(seconds: 4),
-          ),
-        );
+        showNotice('This reflection was not saved. Your words are still here.');
       }
 
-      for (final write in powerSyncUploadRejectionBus.pending) {
-        handle(write);
+      void retryPending() {
+        if (contentController.text.trim().isNotEmpty) return;
+        for (final write in powerSyncUploadRejectionBus.pending) {
+          handle(write);
+        }
       }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (cancelled) return;
+        for (final write in powerSyncUploadRejectionBus.pending) {
+          handle(write);
+        }
+      });
+      contentController.addListener(retryPending);
       final subscription = powerSyncUploadRejectionBus.events.listen(handle);
-      return subscription.cancel;
+      return () {
+        cancelled = true;
+        contentController.removeListener(retryPending);
+        subscription.cancel();
+      };
     }, [contentController, selectedSpace]);
 
     useEffect(() {
