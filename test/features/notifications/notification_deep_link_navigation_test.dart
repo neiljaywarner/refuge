@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/calm_notifications_view.dart';
 import 'package:refuge4serverpod/src/features/navigation/presentation/belong_bottom_nav_bar.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 
 void main() {
@@ -11,9 +11,9 @@ void main() {
     testWidgets('CalmNotificationsView dispatches onNavigate on notification tap', (tester) async {
       NotificationNavigationTarget? receivedTarget;
 
-      final testNotification = BelongNotification(
+      final testNotification = RefugeNotification(
         id: 'notif-deep-1',
-        type: BelongNotificationType.reply,
+        type: RefugeNotificationType.reply,
         authorName: 'Sarah K.',
         postTitle: 'Quiet Waters',
         timestamp: DateTime.now(),
@@ -24,8 +24,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            belongNotificationsProvider.overrideWith(
-              () => BelongNotificationsNotifier(initialList: [testNotification]),
+            refugeNotificationsProvider.overrideWith(
+              () => RefugeNotificationsNotifier(initialList: [testNotification]),
             ),
           ],
           child: MaterialApp(
@@ -57,9 +57,9 @@ void main() {
     testWidgets('Direct message notification navigates to msgs tab', (tester) async {
       NotificationNavigationTarget? receivedTarget;
 
-      final dmNotification = BelongNotification(
+      final dmNotification = RefugeNotification(
         id: 'notif-dm-1',
-        type: BelongNotificationType.directMessage,
+        type: RefugeNotificationType.directMessage,
         authorName: 'David M.',
         postTitle: 'Hello friend',
         timestamp: DateTime.now(),
@@ -69,8 +69,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            belongNotificationsProvider.overrideWith(
-              () => BelongNotificationsNotifier(initialList: [dmNotification]),
+            refugeNotificationsProvider.overrideWith(
+              () => RefugeNotificationsNotifier(initialList: [dmNotification]),
             ),
           ],
           child: MaterialApp(
@@ -96,9 +96,9 @@ void main() {
     });
 
     testWidgets('Notification without target shows polite archived snackbar', (tester) async {
-      final archivedNotification = BelongNotification(
+      final archivedNotification = RefugeNotification(
         id: 'notif-archived-1',
-        type: BelongNotificationType.following,
+        type: RefugeNotificationType.following,
         authorName: 'Grace H.',
         postTitle: 'Follow notice',
         timestamp: DateTime.now(),
@@ -108,8 +108,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            belongNotificationsProvider.overrideWith(
-              () => BelongNotificationsNotifier(initialList: [archivedNotification]),
+            refugeNotificationsProvider.overrideWith(
+              () => RefugeNotificationsNotifier(initialList: [archivedNotification]),
             ),
           ],
           child: const MaterialApp(home: Scaffold(body: CalmNotificationsView())),

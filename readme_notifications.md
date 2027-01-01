@@ -65,7 +65,7 @@ For neurodivergent adults (particularly autistic individuals and ADHDers), aggre
 
 1. **Stage 1 (Shipped in `v0.8.0-alpha`)**:
    - In-app **Calm Notification Bell view** ([`CalmNotificationsView`](lib/src/features/messages/presentation/calm_notifications_view.dart)).
-   - In-app **Calm Batched Digest toggle** on Direct Messages ([`BelongMessagesView`](lib/src/features/messages/presentation/belong_messages_view.dart)).
+   - In-app **Calm Batched Digest toggle** on Direct Messages ([`RefugeMessagesView`](lib/src/features/messages/presentation/refuge_messages_view.dart)).
    - Zero intrusive push alerts until user explicitly opts into notifications.
 2. **Stage 2 (`v0.8.5` – `v0.9.0-beta`)**:
    - Integrate `awesome_notifications` (or `flutter_local_notifications`) for local scheduled event reminders (e.g. 15 minutes before an *Actually Autistic* online gathering).

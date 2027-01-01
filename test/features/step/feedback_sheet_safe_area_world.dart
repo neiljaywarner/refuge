@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:refuge4serverpod/src/core/presentation/system_insets.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 import 'package:refuge4serverpod/src/features/navigation/presentation/belong_bottom_nav_bar.dart';
 
 /// In-memory Feature Votes harness for the safe-area Gherkin scenarios.
@@ -47,7 +47,7 @@ class FeedbackSheetSafeAreaWorld {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () => BelongFeedbackAndVotingSheet.show(context),
+                onPressed: () => RefugeFeedbackAndVotingSheet.show(context),
                 child: const Text('Open sheet'),
               ),
             ),

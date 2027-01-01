@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 import 'feedback_sheet_safe_area_world.dart';
 
@@ -9,7 +9,7 @@ Future<void> theSheetSitsAboveThePixelNavigationBar(WidgetTester tester, num nav
   final inset = FeedbackSheetSafeAreaWorld.sheetInset(tester);
   expect(inset.padding, EdgeInsets.only(bottom: navigationBar.toDouble()));
 
-  final sheet = tester.getRect(find.byType(BelongFeedbackAndVotingSheet));
+  final sheet = tester.getRect(find.byType(RefugeFeedbackAndVotingSheet));
   expect(
     FeedbackSheetSafeAreaWorld.phoneSize.height - sheet.bottom,
     greaterThanOrEqualTo(navigationBar.toDouble()),

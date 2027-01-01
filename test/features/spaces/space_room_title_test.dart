@@ -7,47 +7,47 @@ import 'package:refuge4serverpod/src/features/reflections/presentation/space_nav
 import 'package:refuge4serverpod/src/features/sensory_themes/domain/sensory_mode.dart';
 
 void main() {
-  group('BelongSpaceInfo & getBelongSpaceInfo (#618)', () {
+  group('RefugeSpaceInfo & getRefugeSpaceInfo (#618)', () {
     test('resolves canonical Circle spaces to human-friendly titles', () {
-      final memes = getBelongSpaceInfo('memes');
+      final memes = getRefugeSpaceInfo('memes');
       expect(memes.title, equals('Memes'));
       expect(memes.emoji, equals('😂'));
 
-      final autisticChat = getBelongSpaceInfo('actually_autistic_chat');
+      final autisticChat = getRefugeSpaceInfo('actually_autistic_chat');
       expect(autisticChat.title, equals('Actually Autistic Chat'));
       expect(autisticChat.emoji, equals('♾️'));
 
-      final generalChat = getBelongSpaceInfo('general_chat');
+      final generalChat = getRefugeSpaceInfo('general_chat');
       expect(generalChat.title, equals('General Chat'));
       expect(generalChat.emoji, equals('📌'));
 
-      final startHere = getBelongSpaceInfo('start_here');
+      final startHere = getRefugeSpaceInfo('start_here');
       expect(startHere.title, equals('Start Here & Introduce Yourself'));
       expect(startHere.emoji, equals('👋'));
     });
 
     test('resolves canonical and legacy space keys to clean titles', () {
-      final prayer = getBelongSpaceInfo('prayer');
+      final prayer = getRefugeSpaceInfo('prayer');
       expect(prayer.title, equals('Prayer Sanctuary'));
       expect(prayer.emoji, equals('🙏'));
 
-      final study = getBelongSpaceInfo('study');
+      final study = getRefugeSpaceInfo('study');
       expect(study.title, equals('Weekly Study'));
       expect(study.emoji, equals('📖'));
       expect(study.slug, equals('study'));
 
-      final general = getBelongSpaceInfo('general');
+      final general = getRefugeSpaceInfo('general');
       expect(general.title, equals('Main Hall'));
       expect(general.emoji, equals('🌿'));
       expect(general.slug, equals('general'));
 
-      final interests = getBelongSpaceInfo('special_interests');
+      final interests = getRefugeSpaceInfo('special_interests');
       expect(interests.title, equals('Special Interests & Memes'));
       expect(interests.emoji, equals('🧩'));
     });
 
     test('falls back gracefully on unknown slugs', () {
-      final custom = getBelongSpaceInfo('sensory_garden_room');
+      final custom = getRefugeSpaceInfo('sensory_garden_room');
       expect(custom.title, equals('Sensory Garden Room'));
       expect(custom.emoji, equals('💬'));
     });

@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/member_notification_store.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/profile/data/member_directory_store.dart';
 
 void main() {
@@ -17,7 +17,7 @@ void main() {
       recipientUid: 'member-b',
       authorUid: 'member-a',
       authorName: 'David M.',
-      type: BelongNotificationType.directMessage,
+      type: RefugeNotificationType.directMessage,
       postTitle: 'private words',
       commentSnippet: '  hello  ',
       spaceKey: '   ',
@@ -32,7 +32,7 @@ void main() {
       recipientUid: 'member-b',
       authorUid: 'member-a',
       authorName: 'David M.',
-      type: BelongNotificationType.mention,
+      type: RefugeNotificationType.mention,
       postTitle: 'Hello @sam',
       commentSnippet: 'Hello @sam',
       spaceKey: 'prayer',
@@ -52,7 +52,7 @@ void main() {
       recipientUid: 'member-b',
       authorUid: 'guest',
       authorName: 'David M.',
-      type: BelongNotificationType.mention,
+      type: RefugeNotificationType.mention,
       postTitle: 'Hi',
     );
     await store.notifyMentionsInContent(content: 'Hi @sam', authorUid: '', authorName: 'David M.');
@@ -77,7 +77,7 @@ void main() {
       recipientUid: 'member-a',
       authorUid: 'member-a',
       authorName: 'David M.',
-      type: BelongNotificationType.reply,
+      type: RefugeNotificationType.reply,
       postTitle: 'Same person',
     );
 
@@ -111,6 +111,6 @@ void main() {
     expect(reply.isRead, isTrue);
     expect(reply.spaceKey, 'prayer');
     expect(reply.commentSnippet, 'Thanks');
-    expect(reply.type, BelongNotificationType.reply);
+    expect(reply.type, RefugeNotificationType.reply);
   });
 }

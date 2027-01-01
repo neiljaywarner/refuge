@@ -47,10 +47,8 @@ class SpaceNavigationBar extends ConsumerWidget {
     final primary = theme.colorScheme.primary;
     final effectiveContrast = _resolveContrast(theme);
     final brand = ref.watch(communityBrandConfigProvider);
-    final spaceInfo = getBelongSpaceInfo(selectedSpace);
-    final roomTitle = brand.isBema
-        ? bemaSpaceTitle(selectedSpace)
-        : spaceInfo.title;
+    final spaceInfo = getRefugeSpaceInfo(selectedSpace);
+    final roomTitle = brand.isBema ? bemaSpaceTitle(selectedSpace) : spaceInfo.title;
     final hasFilterAndSort = onSelectFilter != null || onSelectSort != null;
 
     return Container(
@@ -128,10 +126,7 @@ class SpaceNavigationBar extends ConsumerWidget {
                 Row(
                   children: [
                     Expanded(child: title),
-                    if (prayerReentry != null) ...[
-                      const SizedBox(width: 6),
-                      prayerReentry,
-                    ],
+                    if (prayerReentry != null) ...[const SizedBox(width: 6), prayerReentry],
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -152,10 +147,7 @@ class SpaceNavigationBar extends ConsumerWidget {
                 _slash(theme, effectiveContrast),
               ],
               Expanded(child: title),
-              if (prayerReentry != null) ...[
-                const SizedBox(width: 6),
-                prayerReentry,
-              ],
+              if (prayerReentry != null) ...[const SizedBox(width: 6), prayerReentry],
               if (filter != null) ...[const SizedBox(width: 6), filter],
               if (sort != null) ...[const SizedBox(width: 6), sort],
               if (showBreadcrumbs) ...[
@@ -232,18 +224,14 @@ class SpaceNavigationBar extends ConsumerWidget {
             Icon(
               Icons.grid_view_rounded,
               size: 14,
-              color: effectiveContrast
-                  ? Colors.white70
-                  : theme.textTheme.bodySmall?.color,
+              color: effectiveContrast ? Colors.white70 : theme.textTheme.bodySmall?.color,
             ),
             const SizedBox(width: 4),
             Text(
               'All Spaces',
               style: TextStyle(
                 fontSize: 11,
-                color: effectiveContrast
-                    ? Colors.white70
-                    : theme.textTheme.bodySmall?.color,
+                color: effectiveContrast ? Colors.white70 : theme.textTheme.bodySmall?.color,
               ),
             ),
           ],
@@ -279,9 +267,7 @@ class SpaceNavigationBar extends ConsumerWidget {
               : primary.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: effectiveContrast
-                ? Colors.yellow
-                : primary.withValues(alpha: 0.3),
+            color: effectiveContrast ? Colors.yellow : primary.withValues(alpha: 0.3),
           ),
         ),
         child: Row(
@@ -309,7 +295,7 @@ class SpaceNavigationBar extends ConsumerWidget {
     required ThemeData theme,
     required Color primary,
     required bool effectiveContrast,
-    required BelongSpaceInfo spaceInfo,
+    required RefugeSpaceInfo spaceInfo,
     required String roomTitle,
     required bool bema,
     double? minControlHeight,
@@ -325,9 +311,7 @@ class SpaceNavigationBar extends ConsumerWidget {
         offset: const Offset(0, 32),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: effectiveContrast ? Colors.white : theme.dividerColor,
-          ),
+          side: BorderSide(color: effectiveContrast ? Colors.white : theme.dividerColor),
         ),
         initialValue: selectedSpace,
         onSelected: (spaceKey) {
@@ -347,16 +331,12 @@ class SpaceNavigationBar extends ConsumerWidget {
                   identifier: 'space_chip_${space.slug}',
                   button: true,
                   selected: selectedSpace == space.slug,
-                  label: bema
-                      ? bemaSpaceTitle(space.slug)
-                      : space.spaceSwitcherLabel,
+                  label: bema ? bemaSpaceTitle(space.slug) : space.spaceSwitcherLabel,
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
-                          bema
-                              ? bemaSpaceTitle(space.slug)
-                              : space.spaceSwitcherLabel,
+                          bema ? bemaSpaceTitle(space.slug) : space.spaceSwitcherLabel,
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: selectedSpace == space.slug
@@ -381,10 +361,7 @@ class SpaceNavigationBar extends ConsumerWidget {
           ];
         },
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: 4,
-            vertical: minControlHeight == null ? 3 : 16,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: 4, vertical: minControlHeight == null ? 3 : 16),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -447,9 +424,7 @@ class SpaceNavigationBar extends ConsumerWidget {
         offset: const Offset(0, 32),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: effectiveContrast ? Colors.white : theme.dividerColor,
-          ),
+          side: BorderSide(color: effectiveContrast ? Colors.white : theme.dividerColor),
         ),
         initialValue: activeFilter,
         onSelected: (filter) {
@@ -477,12 +452,8 @@ class SpaceNavigationBar extends ConsumerWidget {
                       label,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.w500,
-                        color: isSelected
-                            ? (effectiveContrast ? Colors.yellow : primary)
-                            : null,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected ? (effectiveContrast ? Colors.yellow : primary) : null,
                       ),
                     ),
                   ),
@@ -533,13 +504,10 @@ class SpaceNavigationBar extends ConsumerWidget {
         offset: const Offset(0, 32),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: effectiveContrast ? Colors.white : theme.dividerColor,
-          ),
+          side: BorderSide(color: effectiveContrast ? Colors.white : theme.dividerColor),
         ),
         initialValue: activeSort,
-        onSelected: (opt) =>
-            selectFeedSortAfterFrame(context, () => onSelectSort!(opt)),
+        onSelected: (opt) => selectFeedSortAfterFrame(context, () => onSelectSort!(opt)),
         itemBuilder: (context) => FeedSortOption.values.map((opt) {
           final isSelected = opt == activeSort;
           return PopupMenuItem<FeedSortOption>(
@@ -565,13 +533,9 @@ class SpaceNavigationBar extends ConsumerWidget {
                             opt.label,
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                               color: isSelected
-                                  ? (effectiveContrast
-                                        ? Colors.yellow
-                                        : primary)
+                                  ? (effectiveContrast ? Colors.yellow : primary)
                                   : null,
                             ),
                           ),
@@ -583,8 +547,7 @@ class SpaceNavigationBar extends ConsumerWidget {
                               fontSize: 12,
                               color: theme.brightness == Brightness.dark
                                   ? MonasticChrome.label
-                                  : theme.textTheme.bodySmall?.color
-                                        ?.withValues(alpha: 0.7),
+                                  : theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                             ),
                           ),
                         ],
@@ -651,20 +614,14 @@ class _CompactPopupPill extends StatelessWidget {
     final bgColor = isContrast
         ? Colors.black
         : isHighlighted
-        ? (monastic
-              ? MonasticChrome.selectedFill
-              : primary.withValues(alpha: 0.14))
-        : (monastic
-              ? MonasticChrome.controlFill
-              : primary.withValues(alpha: 0.08));
+        ? (monastic ? MonasticChrome.selectedFill : primary.withValues(alpha: 0.14))
+        : (monastic ? MonasticChrome.controlFill : primary.withValues(alpha: 0.08));
 
     final borderColor = isContrast
         ? (isHighlighted ? Colors.yellow : Colors.white)
         : isHighlighted
         ? primary
-        : (monastic
-              ? MonasticChrome.controlBorder
-              : primary.withValues(alpha: 0.22));
+        : (monastic ? MonasticChrome.controlBorder : primary.withValues(alpha: 0.22));
 
     final fgColor = isContrast
         ? (isHighlighted ? Colors.yellow : Colors.white)
@@ -680,14 +637,9 @@ class _CompactPopupPill extends StatelessWidget {
         const chrome = 56.0;
         final bounded = constraints.maxWidth.isFinite;
         final room = bounded ? constraints.maxWidth - chrome : maxLabelWidth;
-        final labelMax = room < maxLabelWidth
-            ? (room < 36 ? 36.0 : room)
-            : maxLabelWidth;
+        final labelMax = room < maxLabelWidth ? (room < 36 ? 36.0 : room) : maxLabelWidth;
         return Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: minHeight == null ? 6 : 16,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: minHeight == null ? 6 : 16),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(8),
@@ -717,9 +669,7 @@ class _CompactPopupPill extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.2,
-                    fontWeight: isHighlighted
-                        ? FontWeight.bold
-                        : FontWeight.w600,
+                    fontWeight: isHighlighted ? FontWeight.bold : FontWeight.w600,
                     color: fgColor,
                   ),
                 ),
