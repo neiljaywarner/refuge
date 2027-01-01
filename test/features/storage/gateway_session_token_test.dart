@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,7 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: gateway,
         getIdToken: () async => 'firebase-id-token',
+        currentMemberSession: () => 'member-1',
         demoSessions: PreProdDemoSessionStore(),
         httpClient: client,
         clock: () => now,
@@ -60,6 +62,7 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: gateway,
         getIdToken: () async => null,
+        currentMemberSession: () => null,
         demoSessions: PreProdDemoSessionStore(),
         httpClient: MockClient((_) async {
           calls++;
@@ -74,6 +77,7 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: gateway,
         getIdToken: () async => 'firebase-id-token',
+        currentMemberSession: () => 'member-1',
         demoSessions: PreProdDemoSessionStore(),
         httpClient: MockClient((_) async => http.Response('{"error":"nope"}', 401)),
       );
@@ -84,6 +88,7 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: '',
         getIdToken: () async => 'firebase-id-token',
+        currentMemberSession: () => 'member-1',
         demoSessions: PreProdDemoSessionStore(),
       );
       expect(await source(), isNull);
@@ -99,6 +104,7 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: gateway,
         getIdToken: () async => fail('demo sessions skip the Firebase exchange'),
+        currentMemberSession: () => 'member-1',
         demoSessions: sessions,
         httpClient: MockClient((_) async {
           calls++;
@@ -119,6 +125,7 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: gateway,
         getIdToken: () async => null,
+        currentMemberSession: () => null,
         demoSessions: sessions,
         httpClient: MockClient((request) async {
           expect(request.url.path, '/api/auth/demo-token');
@@ -141,6 +148,7 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: 'http://127.0.0.1:9',
         getIdToken: () async => null,
+        currentMemberSession: () => null,
         demoSessions: sessions,
         clock: () => now,
       );
@@ -157,11 +165,122 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: gateway,
         getIdToken: () async => null,
+        currentMemberSession: () => null,
         demoSessions: sessions,
         httpClient: MockClient((_) async => http.Response('{}', 503)),
         clock: () => now,
       );
       expect(await source(), expiring);
+    });
+
+    group('authentication changes', () {
+      late String? member;
+      late StreamController<Object?> changes;
+      late List<String> exchanges;
+      late RefugeGatewaySessionTokenSource source;
+      Completer<void>? gate;
+      late String Function(String) tokenFor;
+
+      setUp(() {
+        member = 'member-a';
+        changes = StreamController<Object?>.broadcast(sync: true);
+        exchanges = [];
+        gate = null;
+        tokenFor = (id) => _jwt(exp: futureExp, sub: id);
+        source = RefugeGatewaySessionTokenSource(
+          gatewayBaseUrl: gateway,
+          getIdToken: () async => member,
+          currentMemberSession: () => member,
+          memberSessionChanges: () => changes.stream,
+          demoSessions: preProdDemoSessionStore,
+          httpClient: MockClient((request) async {
+            final id =
+                (jsonDecode(request.body) as Map<String, Object?>)['firebaseIdToken'] as String;
+            exchanges.add(id);
+            final pending = gate;
+            if (pending != null) {
+              gate = null;
+              await pending.future;
+            }
+            return http.Response(jsonEncode({'token': tokenFor(id)}), 200);
+          }),
+          clock: () => now,
+        );
+      });
+
+      tearDown(() async {
+        source.close();
+        await changes.close();
+      });
+
+      test('uses a new token after switching members and none after sign-out', () async {
+        expect(await source(), tokenFor('member-a'));
+        changes.add('member-a'); // Initial authentication event keeps the cache.
+        expect(await source(), tokenFor('member-a'));
+        expect(exchanges, ['member-a']);
+
+        member = 'member-b';
+        expect(await source(), tokenFor('member-b'));
+        expect(exchanges, ['member-a', 'member-b']);
+
+        member = null;
+        expect(await source(), isNull);
+        expect(exchanges, ['member-a', 'member-b']);
+
+        member = 'member-a';
+        expect(await source(), tokenFor('member-a'));
+        expect(exchanges, ['member-a', 'member-b', 'member-a']);
+      });
+
+      test('clears the cache when the same member signs out and back in', () async {
+        expect(await source(), tokenFor('member-a'));
+        changes
+          ..add('member-a')
+          ..add(null)
+          ..add('member-a');
+        expect(await source(), tokenFor('member-a'));
+        expect(exchanges, ['member-a', 'member-a']);
+      });
+
+      test('discards an old exchange without replacing the new member cache', () async {
+        final pending = Completer<void>();
+        gate = pending;
+        final old = source();
+        await Future<void>.delayed(Duration.zero);
+        expect(exchanges, ['member-a']);
+
+        member = 'member-b';
+        expect(await source(), tokenFor('member-b'));
+        pending.complete();
+        expect(await old, isNull);
+        expect(await source(), tokenFor('member-b'));
+        expect(exchanges, ['member-a', 'member-b']);
+      });
+
+      test('discards a pending exchange when a demo session starts and ends', () async {
+        final pending = Completer<void>();
+        gate = pending;
+        final old = source();
+        await Future<void>.delayed(Duration.zero);
+        final demo = _jwt(exp: futureExp, sub: 'demo-preprod-member');
+        preProdDemoSessionStore
+          ..start(PreProdDemoSession(token: demo))
+          ..clear();
+        pending.complete();
+        expect(await old, isNull);
+
+        preProdDemoSessionStore.start(PreProdDemoSession(token: demo));
+        expect(await source(), demo);
+        preProdDemoSessionStore.clear();
+        expect(await source(), tokenFor('member-a'));
+      });
+
+      test('authentication stream errors discard cached credentials', () async {
+        expect(await source(), tokenFor('member-a'));
+        changes.addError(Exception('auth unavailable'));
+        expect(await source(), tokenFor('member-a'));
+        expect(exchanges, ['member-a', 'member-a']);
+      });
     });
   });
 
@@ -182,6 +301,7 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: gateway,
         getIdToken: () async => 'firebase-id-token',
+        currentMemberSession: () => 'member-1',
         demoSessions: PreProdDemoSessionStore(),
         httpClient: client,
       );

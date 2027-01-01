@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http;
@@ -17,16 +19,28 @@ class RefugeGatewaySessionTokenSource {
   RefugeGatewaySessionTokenSource({
     required this.gatewayBaseUrl,
     Future<String?> Function()? getIdToken,
+    Object? Function()? currentMemberSession,
+    Stream<Object?>? Function()? memberSessionChanges,
     PreProdDemoSessionStore? demoSessions,
     this._httpClient,
     this._clock,
   }) : _getIdToken = getIdToken ?? _firebaseIdToken,
+       _currentMemberSession = currentMemberSession ?? _firebaseMemberSession,
+       _memberSessionChanges =
+           memberSessionChanges ??
+           (getIdToken == null && currentMemberSession == null
+               ? _firebaseMemberSessionChanges
+               : _noMemberSessionChanges),
        _demoSessions = demoSessions ?? preProdDemoSessionStore;
 
-  /// Origin serving `POST /api/auth/token` and `POST /api/auth/demo-token`.
+  /// Origin serving `/api/auth/token` and `/api/auth/demo-token`.
   final String gatewayBaseUrl;
 
   final Future<String?> Function() _getIdToken;
+
+  // Null means signed out. Equal values identify the same member session.
+  final Object? Function() _currentMemberSession;
+  final Stream<Object?>? Function() _memberSessionChanges;
   final PreProdDemoSessionStore _demoSessions;
   final http.Client? _httpClient;
   final DateTime Function()? _clock;
@@ -34,6 +48,12 @@ class RefugeGatewaySessionTokenSource {
   GatewayPowerSyncConnector? _connector;
   String? _cachedMemberToken;
   DateTime? _cachedMemberExpiry;
+  StreamSubscription<Object?>? _authSubscription;
+  var _watchingDemo = false;
+  var _initialized = false;
+  Object? _memberSession;
+  var _demoGeneration = 0;
+  var _generation = 0;
 
   /// Refresh a cached member JWT this long before it expires.
   static const refreshSkew = Duration(seconds: 60);
@@ -47,8 +67,12 @@ class RefugeGatewaySessionTokenSource {
     }
     try {
       final connector = _connector ??= _buildConnector();
+      _syncSession();
+      _watchSessions();
+      final generation = _generation;
       final demoActive = _demoSessions.isActive;
       if (!demoActive) {
+        if (_memberSession == null) return null;
         final cached = _cachedMemberToken;
         final expiry = _cachedMemberExpiry;
         if (cached != null && expiry != null && _now().add(refreshSkew).isBefore(expiry)) {
@@ -56,6 +80,8 @@ class RefugeGatewaySessionTokenSource {
         }
       }
       final credentials = await connector.fetchCredentials();
+      _syncSession();
+      if (generation != _generation) return null;
       final token = credentials?.token.trim();
       if (token == null || token.isEmpty) {
         _cachedMemberToken = null;
@@ -73,10 +99,64 @@ class RefugeGatewaySessionTokenSource {
     }
   }
 
-  /// Releases the HTTP client this source created.
+  void _watchSessions() {
+    if (!_watchingDemo) {
+      _demoSessions.addListener(_syncSession);
+      _watchingDemo = true;
+    }
+    if (_authSubscription == null) {
+      final changes = _memberSessionChanges();
+      if (changes != null) {
+        final initial = _currentMemberSession();
+        var firstEvent = true;
+        _authSubscription = changes.listen((event) {
+          if (firstEvent) {
+            firstEvent = false;
+            if (event == initial) return;
+          }
+          // Later events start a new session, even if the same member signs
+          // out and back in between two calls.
+          _memberSession = _currentMemberSession();
+          _invalidate();
+        }, onError: (Object _) => _invalidate());
+      }
+    }
+  }
+
+  void _syncSession() {
+    final member = _currentMemberSession();
+    final demoGeneration = _demoSessions.generation;
+    if (!_initialized) {
+      _initialized = true;
+      _memberSession = member;
+      _demoGeneration = demoGeneration;
+    } else if (member != _memberSession || demoGeneration != _demoGeneration) {
+      _memberSession = member;
+      _demoGeneration = demoGeneration;
+      _invalidate();
+    }
+  }
+
+  void _invalidate() {
+    _generation++;
+    _cachedMemberToken = null;
+    _cachedMemberExpiry = null;
+  }
+
+  /// Releases the HTTP client this source created and stops watching sessions.
   void close() {
     _connector?.close();
     _connector = null;
+    final subscription = _authSubscription;
+    _authSubscription = null;
+    if (subscription != null) {
+      unawaited(subscription.cancel());
+    }
+    if (_watchingDemo) {
+      _demoSessions.removeListener(_syncSession);
+      _watchingDemo = false;
+    }
+    _invalidate();
   }
 
   DateTime _now() => (_clock ?? DateTime.now)().toUtc();
@@ -112,4 +192,19 @@ class RefugeGatewaySessionTokenSource {
     if (Firebase.apps.isEmpty) return null;
     return FirebaseAuth.instance.currentUser?.getIdToken();
   }
+
+  static Object? _sessionOf(User? user) =>
+      user == null ? null : (user.uid, user.metadata.lastSignInTime);
+
+  static Object? _firebaseMemberSession() {
+    if (Firebase.apps.isEmpty) return null;
+    return _sessionOf(FirebaseAuth.instance.currentUser);
+  }
+
+  static Stream<Object?>? _firebaseMemberSessionChanges() {
+    if (Firebase.apps.isEmpty) return null;
+    return FirebaseAuth.instance.authStateChanges().map(_sessionOf);
+  }
+
+  static Stream<Object?>? _noMemberSessionChanges() => null;
 }
