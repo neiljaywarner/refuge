@@ -1,10 +1,10 @@
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
-import 'package:belong_lints/src/hook_widgets.dart';
-import 'package:belong_lints/src/hooks_called_unconditionally.dart';
-import 'package:belong_lints/src/prefer_hook_widget.dart';
-import 'package:belong_lints/src/prefer_use_text_editing_controller.dart';
+import 'package:refuge_lints/src/hook_widgets.dart';
+import 'package:refuge_lints/src/hooks_called_unconditionally.dart';
+import 'package:refuge_lints/src/prefer_hook_widget.dart';
+import 'package:refuge_lints/src/prefer_use_text_editing_controller.dart';
 import 'package:test/test.dart';
 
 void main() {

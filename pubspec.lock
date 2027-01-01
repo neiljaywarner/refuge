@@ -145,13 +145,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.1"
-  belong_lints:
-    dependency: "direct dev"
-    description:
-      path: "packages/belong_lints"
-      relative: true
-    source: path
-    version: "0.1.0"
   boolean_selector:
     dependency: transitive
     description:
@@ -1703,6 +1696,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  refuge_lints:
+    dependency: "direct dev"
+    description:
+      path: "packages/refuge_lints"
+      relative: true
+    source: path
+    version: "0.1.0"
   refuge_navigation_ui:
     dependency: "direct main"
     description:

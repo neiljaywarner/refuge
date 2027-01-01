@@ -5,10 +5,10 @@ import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
-import 'package:belong_lints/src/avoid_linear_text_scaler_from_scale_one.dart';
-import 'package:belong_lints/src/avoid_unsafe_string_initial.dart';
-import 'package:belong_lints/src/avoid_untyped_json_decode_cast.dart';
-import 'package:belong_lints/src/avoid_widget_ref_after_await.dart';
+import 'package:refuge_lints/src/avoid_linear_text_scaler_from_scale_one.dart';
+import 'package:refuge_lints/src/avoid_unsafe_string_initial.dart';
+import 'package:refuge_lints/src/avoid_untyped_json_decode_cast.dart';
+import 'package:refuge_lints/src/avoid_widget_ref_after_await.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -228,7 +228,7 @@ List<AsExpression> _casts(String body) => _collect<AsExpression>(_parse(body));
 CompilationUnit _parse(String body) => parseString(content: body).unit;
 
 Future<CompilationUnit> _resolve(String content) async {
-  final dir = await Directory.systemTemp.createTemp('belong_lints_');
+  final dir = await Directory.systemTemp.createTemp('refuge_lints_');
   try {
     final file = File('${dir.path}/sample.dart');
     await file.writeAsString(content);

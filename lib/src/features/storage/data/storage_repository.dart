@@ -2,8 +2,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_flavor.dart';
+import '../../../core/config/storage_backend_mode.dart';
 import '../../feedback/application/feedback_attachment_ref.dart';
 import '../../feedback/data/feature_voting_repository.dart';
+import 'gateway_storage_repository.dart';
 
 /// Pluggable storage repository seam supporting:
 /// - Firebase Cloud Storage (Production uploads)
@@ -160,7 +163,31 @@ class FirebaseStorageRepository implements StorageRepository {
 
 final storageBackendTargetProvider = Provider<BackendTarget>((ref) => BackendTarget.firebase);
 
+final storageBackendModeProvider = Provider<StorageBackendMode>(
+  (ref) => resolveStorageBackendMode(
+    define: kStorageBackendDefine,
+    isProduction: ref.watch(appFlavorProvider).isProduction,
+  ),
+);
+
+final mediaGatewayUrlProvider = Provider<String>((ref) => kMediaGatewayUrlDefine);
+
+final storageAuthTokenProvider = Provider<Future<String?> Function()>(
+  (ref) =>
+      () async => null,
+);
+
 final storageRepositoryProvider = Provider<StorageRepository>((ref) {
+  final mode = ref.watch(storageBackendModeProvider);
+  final gatewayUrl = ref.watch(mediaGatewayUrlProvider).trim();
+  if (mode == StorageBackendMode.gateway && gatewayUrl.isNotEmpty) {
+    final repo = GatewayStorageRepository(
+      gatewayBaseUrl: gatewayUrl,
+      getAuthToken: ref.watch(storageAuthTokenProvider),
+    );
+    ref.onDispose(repo.close);
+    return repo;
+  }
   final target = ref.watch(storageBackendTargetProvider);
   return switch (target) {
     BackendTarget.inMemory => InMemoryStorageRepository(),

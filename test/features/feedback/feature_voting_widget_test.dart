@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 void main() {
   setUp(() {
@@ -15,7 +15,7 @@ void main() {
     VoteStorageService.instance.clear();
   });
 
-  group('BelongFeedbackAndVotingSheet Widget & Patrol BDD Tests', () {
+  group('RefugeFeedbackAndVotingSheet Widget & Patrol BDD Tests', () {
     patrolWidgetTest(
       'renders three planned roadmap items, increments vote count on 1-tap, and switches to feedback tab',
       ($) async {
@@ -24,7 +24,7 @@ void main() {
             overrides: [
               featureVotingBackendTargetProvider.overrideWithValue(BackendTarget.appwrite),
             ],
-            child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
+            child: const MaterialApp(home: Scaffold(body: RefugeFeedbackAndVotingSheet())),
           ),
         );
 
@@ -71,7 +71,7 @@ void main() {
       await $.pumpWidgetAndSettle(
         ProviderScope(
           overrides: [featureVotingBackendTargetProvider.overrideWithValue(BackendTarget.inMemory)],
-          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
+          child: const MaterialApp(home: Scaffold(body: RefugeFeedbackAndVotingSheet())),
         ),
       );
 
@@ -118,7 +118,7 @@ void main() {
           ProviderScope(
             overrides: [featureVotingRepositoryProvider.overrideWithValue(inMemoryRepo)],
             child: const MaterialApp(
-              home: Scaffold(body: BelongFeedbackAndVotingSheet(initialTabIndex: 1)),
+              home: Scaffold(body: RefugeFeedbackAndVotingSheet(initialTabIndex: 1)),
             ),
           ),
         );

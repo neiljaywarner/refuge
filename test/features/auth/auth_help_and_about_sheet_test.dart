@@ -5,12 +5,12 @@ import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/core/config/app_flavor.dart';
 import 'package:refuge4serverpod/src/features/about/presentation/about_build_stamp.dart';
 import 'package:refuge4serverpod/src/features/auth/presentation/auth_help_and_about_sheet.dart';
-import 'package:refuge4serverpod/src/features/auth/presentation/belong_auth_sheet.dart';
+import 'package:refuge4serverpod/src/features/auth/presentation/refuge_auth_sheet.dart';
 
 void main() {
   group('Milestone 1.0 RC / v0.9.9 Auth Help & About Verification (#855)', () {
     Widget buildSheet({AppFlavor flavor = AppFlavor.dev}) => ProviderScope(
-      child: MaterialApp(home: Scaffold(body: BelongAuthSheet())),
+      child: MaterialApp(home: Scaffold(body: RefugeAuthSheet())),
     );
 
     Widget buildHelpButton({
@@ -26,7 +26,7 @@ void main() {
       ),
     );
 
-    patrolWidgetTest('BelongAuthSheet renders Help & About button', ($) async {
+    patrolWidgetTest('RefugeAuthSheet renders Help & About button', ($) async {
       await $.pumpWidgetAndSettle(buildSheet());
 
       expect($(const Key('auth_help_and_about_button')), findsOneWidget);
