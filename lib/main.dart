@@ -164,10 +164,11 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     isProduction: flavor.isProduction,
     powerSyncAvailable: powerSyncAvailable,
   );
+  // Saved Posts stays on Firestore unless explicitly opted in, so cloud
+  // bookmarks remain readable while the PowerSync bookmark table is local-only.
   final savedPostsBackendMode = resolveSavedPostsBackendMode(
     define: kSavedPostsBackendDefine,
     isProduction: flavor.isProduction,
-    powerSyncAvailable: powerSyncAvailable,
   );
   final openSyncDatabase =
       featureVotesBackendMode == .powersync ||
