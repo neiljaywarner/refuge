@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/belong_text_styles.dart';
+import '../../../core/theme/refuge_text_styles.dart';
 
 /// Fireside `minimal-dark` colors from bemadiscipleship.com.
 ///
@@ -52,6 +52,6 @@ ThemeData bemaDiscussionTheme() {
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
-    extensions: [BelongTextStyles.forTheme(base)],
+    extensions: [RefugeTextStyles.forTheme(base)],
   );
 }

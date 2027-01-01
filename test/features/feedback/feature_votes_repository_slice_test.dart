@@ -30,7 +30,7 @@ void main() {
 
     test('compile-time define resolves through the same helper as runtime config', () {
       expect(
-        configuredFeatureVotesBackendMode,
+        configuredFeatureVotesBackendMode(isProduction: false),
         resolveFeatureVotesBackendMode(define: kFeatureVotesBackendDefine, isProduction: false),
       );
     });

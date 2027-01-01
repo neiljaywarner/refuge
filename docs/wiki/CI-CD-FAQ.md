@@ -147,7 +147,7 @@ Not on every pull request. Test Lab needs a built Android test APK and cloud dev
 
 ### Text styles
 
-Prefer `BelongTextStyles.of(context)` (`title`, `body`, `caption`, `emphasis`) over a new inline `TextStyle` with a raw font size and color. The extension is attached in `SensoryThemeData`. Widgetbook and a separate design-system package are not part of this pass.
+Prefer `RefugeTextStyles.of(context)` (`title`, `body`, `caption`, `emphasis`) over a new inline `TextStyle` with a raw font size and color. The extension is attached in `SensoryThemeData`. Widgetbook and a separate design-system package are not part of this pass.
 
 ## Troubleshooting
 

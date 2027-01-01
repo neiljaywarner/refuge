@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/calm_notifications_view.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/app_launcher_badge_service.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
@@ -22,18 +22,18 @@ class _FakeBadge extends AppLauncherBadgeService {
 }
 
 void main() {
-  BelongNotification like() => BelongNotification(
+  RefugeNotification like() => RefugeNotification(
     id: 'notif-like-1',
     authorName: 'David M.',
-    type: BelongNotificationType.like,
+    type: RefugeNotificationType.like,
     postTitle: 'Sensory Friendly Worship',
     timestamp: DateTime.utc(2026, 10, 22, 15),
   );
 
-  BelongNotification mention() => BelongNotification(
+  RefugeNotification mention() => RefugeNotification(
     id: 'notif-mention-1',
     authorName: 'Sarah K.',
-    type: BelongNotificationType.mention,
+    type: RefugeNotificationType.mention,
     postTitle: 'Quiet Waters',
     timestamp: DateTime.utc(2026, 10, 22, 16),
   );
@@ -55,8 +55,8 @@ void main() {
               memberProfileProvider.overrideWith(_SignedInProfileNotifier.new),
               postRepositoryProvider.overrideWithValue(LocalPostRepository(isDevMode: true)),
               appLauncherBadgeServiceProvider.overrideWithValue(_FakeBadge()),
-              belongNotificationsProvider.overrideWith(
-                () => BelongNotificationsNotifier(initialList: [mention(), like()]),
+              refugeNotificationsProvider.overrideWith(
+                () => RefugeNotificationsNotifier(initialList: [mention(), like()]),
               ),
             ],
             child: const MaterialApp(home: RefugeHomeScreen()),
@@ -90,8 +90,8 @@ void main() {
       await $.pumpWidgetAndSettle(
         ProviderScope(
           overrides: [
-            belongNotificationsProvider.overrideWith(
-              () => BelongNotificationsNotifier(initialList: [like()], badgeService: _FakeBadge()),
+            refugeNotificationsProvider.overrideWith(
+              () => RefugeNotificationsNotifier(initialList: [like()], badgeService: _FakeBadge()),
             ),
           ],
           child: const MaterialApp(home: CalmNotificationsView()),

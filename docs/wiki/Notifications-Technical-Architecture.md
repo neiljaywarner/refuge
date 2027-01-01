@@ -123,7 +123,7 @@ When a member sends a direct message:
 
 ## 6. Verification & Test Suite
 
-1. **Domain & Formatting Unit Tests**: `test/features/notifications/belong_notifications_test.dart`
+1. **Domain & Formatting Unit Tests**: `test/features/notifications/refuge_notifications_test.dart`
 2. **Preference & Schedule Unit Tests**: `test/features/notifications/notification_preferences_test.dart`
 3. **Widget & BDD Tests**: Sub-2-second tests with `patrol_finders` verifying the bell, chips, mark-all-read checkbox, and contrast colors.
 4. **Patrol Native Integration Tests**: Automated verification of Android Notification Shade via `$.native.openNotifications()`.

@@ -5,7 +5,7 @@ import 'package:refuge4serverpod/src/features/notifications/data/calm_local_noti
 import 'package:refuge4serverpod/src/features/notifications/data/calm_local_notification_stub.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/notification_permissions_service.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/notification_sync_service.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/domain/calm_notification_preferences.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 
@@ -39,13 +39,13 @@ void main() {
         overrides: [
           appLauncherBadgeServiceProvider.overrideWithValue(fakeBadgeService),
           calmLocalNotificationServiceProvider.overrideWithValue(fakeLocalNotificationService),
-          belongNotificationsProvider.overrideWith(
-            () => BelongNotificationsNotifier(
+          refugeNotificationsProvider.overrideWith(
+            () => RefugeNotificationsNotifier(
               badgeService: fakeBadgeService,
               initialList: [
-                BelongNotification(
+                RefugeNotification(
                   id: 'initial-1',
-                  type: BelongNotificationType.mention,
+                  type: RefugeNotificationType.mention,
                   authorName: 'Initial Author',
                   postTitle: 'Initial Reflection',
                   timestamp: DateTime.now(),
@@ -67,10 +67,10 @@ void main() {
       container.dispose();
     });
 
-    test('BelongNotification toJson and fromJson round-trip perfectly', () {
-      final original = BelongNotification(
+    test('RefugeNotification toJson and fromJson round-trip perfectly', () {
+      final original = RefugeNotification(
         id: 'roundtrip-1',
-        type: BelongNotificationType.directMessage,
+        type: RefugeNotificationType.directMessage,
         authorName: 'Marty C.',
         postTitle: 'Direct Message',
         commentSnippet: 'Hello from sync test',
@@ -82,7 +82,7 @@ void main() {
       );
 
       final json = original.toJson();
-      final restored = BelongNotification.fromJson(json);
+      final restored = RefugeNotification.fromJson(json);
 
       expect(restored.id, original.id);
       expect(restored.type, original.type);
@@ -98,9 +98,9 @@ void main() {
     test('handleIncomingNotification adds to collection and updates launcher badge', () async {
       final syncService = container.read(notificationSyncServiceProvider);
 
-      final newNotification = BelongNotification(
+      final newNotification = RefugeNotification(
         id: 'incoming-cloud-1',
-        type: BelongNotificationType.reply,
+        type: RefugeNotificationType.reply,
         authorName: 'Pastor Thomas',
         postTitle: 'Psalm 23',
         timestamp: DateTime.now(),
@@ -109,7 +109,7 @@ void main() {
 
       await syncService.handleIncomingNotification(newNotification);
 
-      final list = container.read(belongNotificationsProvider);
+      final list = container.read(refugeNotificationsProvider);
       expect(list.any((n) => n.id == 'incoming-cloud-1'), isTrue);
       // Initial list had 1 unread + 1 new unread = 2
       expect(fakeBadgeService.recordedBadge, equals(2));
@@ -118,9 +118,9 @@ void main() {
     test('Silent OS notification shade only triggers when push digests enabled', () async {
       final syncService = container.read(notificationSyncServiceProvider);
 
-      final notif = BelongNotification(
+      final notif = RefugeNotification(
         id: 'cloud-test-shade',
-        type: BelongNotificationType.mention,
+        type: RefugeNotificationType.mention,
         authorName: 'Elena R.',
         postTitle: 'Quiet Waters',
         timestamp: DateTime.now(),
@@ -155,9 +155,9 @@ void main() {
 
       await syncService.handleIncomingCloudPayload(payload);
 
-      final list = container.read(belongNotificationsProvider);
+      final list = container.read(refugeNotificationsProvider);
       final found = list.firstWhere((n) => n.id == 'fcm-payload-123');
-      expect(found.type, equals(BelongNotificationType.directMessage));
+      expect(found.type, equals(RefugeNotificationType.directMessage));
       expect(found.authorName, equals('Caleb Stone'));
       expect(found.conversationId, equals('dm-caleb-1'));
     });
