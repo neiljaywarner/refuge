@@ -13,6 +13,7 @@ import 'src/core/config/app_flavor.dart';
 import 'src/core/config/feature_votes_backend_mode.dart';
 import 'src/core/config/saved_posts_backend_mode.dart';
 import 'src/core/config/posts_backend_mode.dart';
+import 'src/features/messages/data/powersync_direct_message_store.dart';
 import 'src/features/reflections/data/posts_sync_providers.dart';
 import 'src/core/sync/feature_votes_powersync_bootstrap.dart';
 import 'src/core/sync/feature_votes_sync_schema.dart';
@@ -109,8 +110,13 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
 
   final analytics = CommunityAnalyticsService(flavor: flavor);
   await FcmMessagingService.ensureInitialized(analytics: analytics);
-  final errorReporter = ErrorReporterService(flavor: flavor, analyticsService: analytics);
-  GroupCallTelemetry.bind(GroupCallTelemetry(analytics: analytics, errors: errorReporter));
+  final errorReporter = ErrorReporterService(
+    flavor: flavor,
+    analyticsService: analytics,
+  );
+  GroupCallTelemetry.bind(
+    GroupCallTelemetry(analytics: analytics, errors: errorReporter),
+  );
 
   // 2. Global Flutter framework error hook
   FlutterError.onError = (FlutterErrorDetails details) {
@@ -178,6 +184,7 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
   final featureVotesSync = await bootstrapFeatureVotesPowerSync(
     flavor: flavor,
     backendMode: openSyncDatabase ? .powersync : featureVotesBackendMode,
+    savedPostsBackendMode: savedPostsBackendMode,
   );
   // A failed or timed-out open must not leave Feature Votes on the in-memory
   // PowerSync repository, which looks saved and disappears on reload.
@@ -198,6 +205,9 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
     );
   }
 
+  if (featureVotesSync != null)
+    bindDirectMessagesDatabase(featureVotesSync.database);
+
   startClientSessionAudit();
   runApp(
     RefugeApp(
@@ -208,7 +218,9 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
         communityAnalyticsServiceProvider.overrideWithValue(analytics),
         errorReporterServiceProvider.overrideWithValue(errorReporter),
         if (featureVotesSync != null && featureVotesBackendMode == .powersync)
-          featureVotesSyncDatabaseProvider.overrideWithValue(featureVotesSync.database),
+          featureVotesSyncDatabaseProvider.overrideWithValue(
+            featureVotesSync.database,
+          ),
       ],
     ),
   );
