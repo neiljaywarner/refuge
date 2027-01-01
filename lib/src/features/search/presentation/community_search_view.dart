@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:refuge_search_ui/refuge_search_ui.dart' as search_ui;
 
 import '../../bema_weekly/bema_weekly_study.dart';
 import '../../branding/presentation/brand_config_provider.dart';
@@ -49,81 +49,30 @@ class CommunitySearchView extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final queryController = useTextEditingController();
-    final query = useValueListenable(queryController).text.trim().toLowerCase();
     final allPostsSnapshot = useFuture(useMemoized(_loadAllPosts, [repository]));
 
     final isBema = ref.watch(communityBrandConfigProvider).isBema;
 
     // On the BEMA brand, search shows only what the BEMA feed shows (#1020).
-    final posts = (allPostsSnapshot.data ?? const <Post>[]).where((p) {
-      if (isBema && !bemaKeepsFeedPost(p)) return false;
-      return communitySearchPostMatches(post: p, query: query);
-    }).toList();
+    final posts = (allPostsSnapshot.data ?? const <Post>[])
+        .where((post) => !isBema || bemaKeepsFeedPost(post))
+        .toList();
 
-    return Padding(
-      padding: const .all(12),
-      child: Column(
-        children: [
-          TextField(
-            key: const Key('community_search_text_field'),
-            controller: queryController,
-            decoration: InputDecoration(
-              hintText: isBema
-                  ? 'Search posts in this group...'
-                  : 'Search posts, Memes, Online Resources / Videos, or special interests...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: query.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded),
-                      onPressed: queryController.clear,
-                    )
-                  : null,
-              border: OutlineInputBorder(borderRadius: .circular(12)),
-              isDense: true,
-            ),
-          ),
-          const Gap(10),
-          Expanded(
-            child: posts.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No matching community posts found.',
-                      style: TextStyle(fontSize: 13),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: posts.length,
-                    itemBuilder: (context, index) {
-                      final p = posts[index];
-                      final matchedTag = communitySearchMatchedTagLabel(post: p, query: query);
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (matchedTag != null)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 4, bottom: 4),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Chip(
-                                  key: Key('search_matched_tag_${p.id}'),
-                                  visualDensity: VisualDensity.compact,
-                                  label: Text(matchedTag, style: const TextStyle(fontSize: 11)),
-                                ),
-                              ),
-                            ),
-                          ReflectionCard(
-                            post: p,
-                            isContrast: isContrast,
-                            onAddReaction: (reactionType) =>
-                                repository.addReaction(postId: p.id, reactionType: reactionType),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-        ],
+    return search_ui.CommunitySearchView<Post>(
+      items: posts,
+      itemId: (post) => post.id,
+      matchesQuery: (post, query) => communitySearchPostMatches(post: post, query: query),
+      matchedTagLabel: (post, query) => communitySearchMatchedTagLabel(post: post, query: query),
+      copy: search_ui.SearchUiCopy(
+        hintText: isBema
+            ? 'Search posts in this group...'
+            : 'Search posts, Memes, Online Resources / Videos, or special interests...',
+      ),
+      itemBuilder: (context, post) => ReflectionCard(
+        post: post,
+        isContrast: isContrast,
+        onAddReaction: (reactionType) =>
+            repository.addReaction(postId: post.id, reactionType: reactionType),
       ),
     );
   }

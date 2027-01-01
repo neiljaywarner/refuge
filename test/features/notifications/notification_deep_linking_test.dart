@@ -5,7 +5,7 @@ import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/calm_notifications_view.dart';
 import 'package:refuge4serverpod/src/features/navigation/presentation/belong_bottom_nav_bar.dart';
 import 'package:refuge4serverpod/src/features/notifications/data/app_launcher_badge_service.dart';
-import 'package:refuge4serverpod/src/features/notifications/domain/belong_notification.dart';
+import 'package:refuge4serverpod/src/features/notifications/domain/refuge_notification.dart';
 import 'package:refuge4serverpod/src/features/notifications/presentation/notifications_controller.dart';
 import 'package:refuge4serverpod/src/features/profile/domain/member_profile.dart';
 import 'package:refuge4serverpod/src/features/reflections/data/local_post_repository.dart';
@@ -35,9 +35,9 @@ void main() {
         (tester) async {
           NotificationNavigationTarget? capturedTarget;
 
-          final dmNotification = BelongNotification(
+          final dmNotification = RefugeNotification(
             id: 'test-dm-1',
-            type: BelongNotificationType.directMessage,
+            type: RefugeNotificationType.directMessage,
             authorName: 'Caleb Stone',
             postTitle: 'Direct Message',
             commentSnippet: 'Are you available to talk about sensory meetups?',
@@ -50,8 +50,8 @@ void main() {
             ProviderScope(
               overrides: [
                 appLauncherBadgeServiceProvider.overrideWithValue(badgeService),
-                belongNotificationsProvider.overrideWith(
-                  () => BelongNotificationsNotifier(
+                refugeNotificationsProvider.overrideWith(
+                  () => RefugeNotificationsNotifier(
                     badgeService: badgeService,
                     initialList: [dmNotification],
                   ),
@@ -81,9 +81,9 @@ void main() {
         (tester) async {
           NotificationNavigationTarget? capturedTarget;
 
-          final mentionNotification = BelongNotification(
+          final mentionNotification = RefugeNotification(
             id: 'test-mention-1',
-            type: BelongNotificationType.mention,
+            type: RefugeNotificationType.mention,
             authorName: 'Sarah Chen',
             postTitle: 'Autistic Theology',
             spaceKey: 'study',
@@ -97,8 +97,8 @@ void main() {
             ProviderScope(
               overrides: [
                 appLauncherBadgeServiceProvider.overrideWithValue(badgeService),
-                belongNotificationsProvider.overrideWith(
-                  () => BelongNotificationsNotifier(
+                refugeNotificationsProvider.overrideWith(
+                  () => RefugeNotificationsNotifier(
                     badgeService: badgeService,
                     initialList: [mentionNotification],
                   ),
@@ -130,9 +130,9 @@ void main() {
         (tester) async {
           NotificationNavigationTarget? capturedTarget;
 
-          final archivedNotification = BelongNotification(
+          final archivedNotification = RefugeNotification(
             id: 'test-archived-1',
-            type: BelongNotificationType.like,
+            type: RefugeNotificationType.like,
             authorName: 'Anonymous Member',
             postTitle: 'Deleted Reflection',
             timestamp: DateTime.now(),
@@ -143,8 +143,8 @@ void main() {
             ProviderScope(
               overrides: [
                 appLauncherBadgeServiceProvider.overrideWithValue(badgeService),
-                belongNotificationsProvider.overrideWith(
-                  () => BelongNotificationsNotifier(
+                refugeNotificationsProvider.overrideWith(
+                  () => RefugeNotificationsNotifier(
                     badgeService: badgeService,
                     initialList: [archivedNotification],
                   ),
@@ -187,13 +187,13 @@ void main() {
                 memberProfileProvider.overrideWith(_SignedInProfileNotifier.new),
                 postRepositoryProvider.overrideWithValue(LocalPostRepository(isDevMode: true)),
                 appLauncherBadgeServiceProvider.overrideWithValue(badgeService),
-                belongNotificationsProvider.overrideWith(
-                  () => BelongNotificationsNotifier(
+                refugeNotificationsProvider.overrideWith(
+                  () => RefugeNotificationsNotifier(
                     badgeService: badgeService,
                     initialList: [
-                      BelongNotification(
+                      RefugeNotification(
                         id: 'notif-dm-1',
-                        type: BelongNotificationType.directMessage,
+                        type: RefugeNotificationType.directMessage,
                         authorName: 'Marty',
                         postTitle: 'Direct Message',
                         commentSnippet: 'Welcome to Belong! Take your time exploring.',

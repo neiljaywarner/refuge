@@ -8,9 +8,9 @@ import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repos
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_mailbox.dart';
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_providers.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/message_thread.dart';
-import 'package:refuge4serverpod/src/features/messages/presentation/belong_messages_view.dart';
+import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 import 'package:refuge4serverpod/src/features/profile/data/member_directory_store.dart';
-import 'package:refuge4serverpod/src/features/profile/presentation/belong_members_directory_view.dart';
+import 'package:refuge4serverpod/src/features/profile/presentation/refuge_members_directory_view.dart';
 
 void main() {
   void useTallScreen(PatrolTester $) {
@@ -51,7 +51,7 @@ void main() {
               directMessageMailboxOverrideProvider.overrideWithValue(mailbox),
               messageRecipientIncludeSamplesProvider.overrideWithValue(false),
             ],
-            child: const MaterialApp(home: BelongMessagesView()),
+            child: const MaterialApp(home: RefugeMessagesView()),
           ),
         );
 
@@ -138,7 +138,7 @@ void main() {
 
       await $.pumpWidgetAndSettle(
         ProviderScope(
-          child: MaterialApp(home: BelongMessagesView(initialThreads: [groupThread])),
+          child: MaterialApp(home: RefugeMessagesView(initialThreads: [groupThread])),
         ),
       );
 
@@ -151,52 +151,51 @@ void main() {
       expect($('Sarah Chen'), findsOneWidget);
     });
 
-    patrolWidgetTest(
-      'BelongMembersDirectoryView in prod shows real directory and opens 1-tap DM',
-      ($) async {
-        useTallScreen($);
-        final mailbox = InMemoryDirectMessageMailbox(
-          seedUsers: {
-            'uid-hannah': {
-              'displayName': 'Hannah Morales',
-              'email': 'hannah+art@example.com',
-              'tagline': 'Botanical watercolor reflection',
-              'listedInDirectory': true,
-            },
+    patrolWidgetTest('RefugeMembersDirectoryView in prod shows real directory and opens 1-tap DM', (
+      $,
+    ) async {
+      useTallScreen($);
+      final mailbox = InMemoryDirectMessageMailbox(
+        seedUsers: {
+          'uid-hannah': {
+            'displayName': 'Hannah Morales',
+            'email': 'hannah+art@example.com',
+            'tagline': 'Botanical watercolor reflection',
+            'listedInDirectory': true,
           },
-        );
+        },
+      );
 
-        await $.pumpWidgetAndSettle(
-          ProviderScope(
-            overrides: [
-              appFlavorProvider.overrideWithValue(AppFlavor.prod),
-              authBackendTargetProvider.overrideWithValue(BackendTarget.inMemory),
-              directMessageMailboxOverrideProvider.overrideWithValue(mailbox),
-              directoryMembersProvider.overrideWith(
-                (ref) => Stream.value(const [
-                  DirectoryMember(
-                    uid: 'uid-hannah',
-                    displayName: 'Hannah Morales',
-                    handle: 'art',
-                    tagline: 'Botanical watercolor reflection',
-                  ),
-                ]),
-              ),
-            ],
-            child: const MaterialApp(home: Scaffold(body: BelongMembersDirectoryView())),
-          ),
-        );
+      await $.pumpWidgetAndSettle(
+        ProviderScope(
+          overrides: [
+            appFlavorProvider.overrideWithValue(AppFlavor.prod),
+            authBackendTargetProvider.overrideWithValue(BackendTarget.inMemory),
+            directMessageMailboxOverrideProvider.overrideWithValue(mailbox),
+            directoryMembersProvider.overrideWith(
+              (ref) => Stream.value(const [
+                DirectoryMember(
+                  uid: 'uid-hannah',
+                  displayName: 'Hannah Morales',
+                  handle: 'art',
+                  tagline: 'Botanical watercolor reflection',
+                ),
+              ]),
+            ),
+          ],
+          child: const MaterialApp(home: Scaffold(body: RefugeMembersDirectoryView())),
+        ),
+      );
 
-        // Real directory member is shown; sample dev members are hidden in prod
-        expect($('Hannah Morales'), findsOneWidget);
-        expect($('Marty (Organizer)'), findsNothing);
+      // Real directory member is shown; sample dev members are hidden in prod
+      expect($('Hannah Morales'), findsOneWidget);
+      expect($('Marty (Organizer)'), findsNothing);
 
-        // 1-tap Message button on member card opens Direct Messages with Hannah pre-selected
-        await $(const Key('message_member_button_uid-hannah')).tap();
-        await $.pumpAndSettle();
+      // 1-tap Message button on member card opens Direct Messages with Hannah pre-selected
+      await $(const Key('message_member_button_uid-hannah')).tap();
+      await $.pumpAndSettle();
 
-        expect($(const Key('selected_recipient_chip_Hannah Morales')), findsOneWidget);
-      },
-    );
+      expect($(const Key('selected_recipient_chip_Hannah Morales')), findsOneWidget);
+    });
   });
 }

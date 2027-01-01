@@ -214,7 +214,9 @@ Future<void> main(List<String> args) async {
     await _run(_bin('firebase'), [
       'deploy',
       '--only',
-      'hosting',
+      // firebase.json lists both Hosting sites. Target only the production
+      // site so a release never overwrites the Firebase pre-prod site.
+      'hosting:belongonthespectrum',
       '--project',
       _project,
       '--message',

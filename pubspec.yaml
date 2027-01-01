@@ -65,13 +65,27 @@ dependencies:
   stream_video_flutter: ^1.7.2
   refuge_feed_controls:
     path: packages/refuge_feed_controls
+  refuge_search_ui:
+    path: packages/refuge_search_ui
+  refuge_events_ui:
+    path: packages/refuge_events_ui
+  refuge_navigation_ui:
+    path: packages/refuge_navigation_ui
+  refuge_sensory_ui:
+    path: packages/refuge_sensory_ui
+  refuge_spaces_ui:
+    path: packages/refuge_spaces_ui
+  refuge_install_ui:
+    path: packages/refuge_install_ui
+  refuge_about_ui:
+    path: packages/refuge_about_ui
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  belong_lints:
-    path: packages/belong_lints
+  refuge_lints:
+    path: packages/refuge_lints
   pyramid_lint: ^3.0.0
   mocktail: ^1.0.4
   patrol_finders: ^3.6.0

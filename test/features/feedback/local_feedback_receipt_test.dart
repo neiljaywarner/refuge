@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/local_feedback_receipt.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -56,7 +56,9 @@ void main() {
       expect(loaded.first.message, equals('Could not see what I entered previously.'));
     });
 
-    patrolWidgetTest('Submitting feedback renders "Your Recent Submissions" receipt card', ($) async {
+    patrolWidgetTest('Submitting feedback renders "Your Recent Submissions" receipt card', (
+      $,
+    ) async {
       SharedPreferences.setMockInitialValues({});
       $.tester.view.devicePixelRatio = 1.0;
       $.tester.view.physicalSize = const Size(1200, 2400);
@@ -68,9 +70,7 @@ void main() {
       await $.pumpWidget(
         const ProviderScope(
           child: MaterialApp(
-            home: Scaffold(
-              body: BelongFeedbackAndVotingSheet(initialTabIndex: 1),
-            ),
+            home: Scaffold(body: RefugeFeedbackAndVotingSheet(initialTabIndex: 1)),
           ),
         ),
       );

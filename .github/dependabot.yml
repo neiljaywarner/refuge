@@ -12,7 +12,7 @@ updates:
           - minor
           - patch
   - package-ecosystem: pub
-    directory: "/packages/belong_lints"
+    directory: "/packages/refuge_lints"
     schedule:
       interval: weekly
       day: monday

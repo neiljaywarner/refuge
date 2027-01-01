@@ -10,6 +10,8 @@ import 'package:powersync/powersync.dart';
 import '../config/app_flavor.dart';
 import '../config/feature_votes_backend_mode.dart';
 import '../logging/app_logger.dart';
+import '../../features/auth/data/preprod_demo_token_client.dart';
+import '../../features/auth/domain/preprod_demo_account.dart';
 import 'feature_votes_sync_schema.dart';
 import 'gateway_powersync_connector.dart';
 import 'saved_posts_sync_schema.dart';
@@ -32,7 +34,8 @@ class FeatureVotesPowerSyncHandle {
     required this._getIdToken,
     this._httpClient,
     required this._sharedTabDrain,
-  });
+    String? Function()? demoToken,
+  }) : _demoToken = demoToken;
 
   /// Opened local PowerSync SQLite database.
   final PowerSyncDatabase database;
@@ -48,6 +51,7 @@ class FeatureVotesPowerSyncHandle {
   StreamSubscription<String?>? _authSubscription;
   Future<void> _pending = Future.value();
   GatewayPowerSyncConnector? _connector;
+  final String? Function()? _demoToken;
   String? _activeUid;
   Timer? _ownedQueueTimer;
   var _drainingOwnedQueue = false;
@@ -55,8 +59,14 @@ class FeatureVotesPowerSyncHandle {
   var _disposed = false;
   final _uploadFailures = StreamController<GatewayUploadFailure?>.broadcast();
 
-  void _listen(Stream<String?> authUids) =>
-      _authSubscription = authUids.listen((uid) => _pending = _pending.then((_) => _switchTo(uid)));
+  String? _lastAuthUid;
+  VoidCallback? _demoListener;
+
+  void _listen(Stream<String?> authUids) => _authSubscription = authUids.listen((uid) {
+    _lastAuthUid = uid;
+    if (preProdDemoSessionStore.isActive) return;
+    _pending = _pending.then((_) => _switchTo(uid));
+  });
 
   /// Uploads this tab's queued writes when this tab owns the shared queue.
   ///
@@ -101,6 +111,9 @@ class FeatureVotesPowerSyncHandle {
         gatewayBaseUrl: endpoints.gatewayBaseUrl,
         powerSyncUrl: endpoints.powerSyncUrl,
         getIdToken: () => _getIdToken(uid),
+        demoToken: uid == kPreProdDemoUserId ? _demoToken : null,
+        renewDemoToken: uid == kPreProdDemoUserId ? _renewDemoSession : null,
+        onDemoSessionExpired: uid == kPreProdDemoUserId ? preProdDemoSessionStore.clear : null,
         httpClient: _httpClient,
         onUploadRejected: (failure) => _recordUploadFailure(failure),
         onUploadConfirmed: () => _recordUploadFailure(null),
@@ -121,6 +134,32 @@ class FeatureVotesPowerSyncHandle {
     }
   }
 
+  /// Renews the in-memory demo session from `POST /api/auth/demo-token`.
+  ///
+  /// Returns the new token, or `null` when the gateway refuses or is unreachable.
+  /// Does not notify listeners, so a renewal does not reconnect PowerSync.
+  Future<String?> _renewDemoSession() async {
+    if (!preProdDemoSessionStore.isActive) return null;
+    final generation = preProdDemoSessionStore.generation;
+    final client = PreProdDemoTokenClient(
+      gatewayBaseUrl: endpoints.gatewayBaseUrl,
+      httpClient: _httpClient,
+    );
+    try {
+      final session = await client.fetchSession();
+      // The demo session ended or restarted while the request was in flight.
+      if (!preProdDemoSessionStore.isActive || preProdDemoSessionStore.generation != generation) {
+        return null;
+      }
+      preProdDemoSessionStore.replace(session);
+      return session.token;
+    } on Exception {
+      return null;
+    } finally {
+      if (_httpClient == null) client.close();
+    }
+  }
+
   /// Records [uid] as the queue owner, first dropping any other member's queue.
   ///
   /// This is one transaction because browser tabs share the database. A second
@@ -135,10 +174,30 @@ class FeatureVotesPowerSyncHandle {
     await tx.execute('INSERT INTO ${syncOwnerTable.name} (id, uid) VALUES (?, ?)', ['owner', uid]);
   });
 
+  /// Connects as [kPreProdDemoUserId] while a demo session is active, and
+  /// returns to the Firebase member (or signed out) when it ends.
+  void _listenDemoSessions() {
+    void onChange() {
+      final demo = preProdDemoSessionStore.isActive;
+      final uid = demo ? kPreProdDemoUserId : _lastAuthUid;
+      _pending = _pending.then((_) => _switchTo(uid));
+    }
+
+    _demoListener = onChange;
+    preProdDemoSessionStore.addListener(onChange);
+    // A demo session that started before this listener was attached would
+    // otherwise never connect, because auth events skip while it is active.
+    if (preProdDemoSessionStore.isActive) onChange();
+  }
+
   /// Cancels auth listeners and closes the local database and HTTP client.
   Future<void> dispose() async {
     _disposed = true;
     _ownedQueueTimer?.cancel();
+    final demoListener = _demoListener;
+    if (demoListener != null) {
+      preProdDemoSessionStore.removeListener(demoListener);
+    }
     await _authSubscription?.cancel();
     await _pending;
     // A pending sign-in may have started the timer after the first cancellation.
@@ -240,7 +299,9 @@ Future<FeatureVotesPowerSyncHandle?> bootstrapFeatureVotesPowerSync({
       getIdToken: getIdToken ?? _defaultGetIdToken,
       httpClient: httpClient,
       sharedTabDrain: sharedTabDrain,
+      demoToken: () => preProdDemoSessionStore.session?.token,
     );
+    handle._listenDemoSessions();
     final uids = authUids ?? _defaultAuthUids();
     if (uids != null) handle._listen(uids);
 

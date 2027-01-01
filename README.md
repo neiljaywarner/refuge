@@ -87,3 +87,15 @@ flutter test
 # 3. Deploy to Firebase Preview Channel + Live Production (https://belongonthespectrum.web.app)
 dart run tool/deploy_release.dart --version v0.8.0-alpha --channel v0-8-0-alpha --prod --github-release
 ```
+
+## Pre-push hooks
+
+Install the optional local checks once per clone:
+
+```sh
+brew install lefthook && lefthook install
+```
+
+Before pushing, Lefthook checks changes against `origin/develop`: 100-column Dart formatting, analysis of changed Dart files, related tests, Gitleaks on branch commits, and DCM. Missing tools and unavailable DCM licenses are skipped. Run `flutter pub get` (or `dart pub get`) in each touched package to enable analysis and tests. Dart analysis, tests, DCM, and changes to more than 15 files only produce warnings. Formatting errors and detected secrets block the push.
+
+To bypass the hooks for one push, use `LEFTHOOK=0 git push`.
