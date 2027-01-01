@@ -33,8 +33,8 @@ class FeatureVotesPowerSyncHandle {
     required this.endpoints,
     required this._getIdToken,
     this._httpClient,
-    String? Function()? demoToken,
-  }) : _demoToken = demoToken;
+    this._demoToken,
+  });
 
   /// Opened local PowerSync SQLite database.
   final PowerSyncDatabase database;
