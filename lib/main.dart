@@ -110,13 +110,8 @@ Future<void> runWithFlavor(AppFlavor flavor) async {
 
   final analytics = CommunityAnalyticsService(flavor: flavor);
   await FcmMessagingService.ensureInitialized(analytics: analytics);
-  final errorReporter = ErrorReporterService(
-    flavor: flavor,
-    analyticsService: analytics,
-  );
-  GroupCallTelemetry.bind(
-    GroupCallTelemetry(analytics: analytics, errors: errorReporter),
-  );
+  final errorReporter = ErrorReporterService(flavor: flavor, analyticsService: analytics);
+  GroupCallTelemetry.bind(GroupCallTelemetry(analytics: analytics, errors: errorReporter));
 
   // 2. Global Flutter framework error hook
   FlutterError.onError = (FlutterErrorDetails details) {
