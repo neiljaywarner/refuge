@@ -1,0 +1,17 @@
+name: refuge_drawing_canvas_ui
+description: Unchanged Belong 1.0 feedback drawing canvas, dialog, and screenshot framing helpers.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.13.5
+  flutter: ">=3.47.7"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

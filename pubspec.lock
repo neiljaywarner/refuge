@@ -1675,6 +1675,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  refuge_drawing_canvas_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_drawing_canvas_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
   refuge_events_ui:
     dependency: "direct main"
     description:
@@ -1686,6 +1693,13 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/refuge_feed_controls"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_image_crop_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_image_crop_ui"
       relative: true
     source: path
     version: "0.0.1"
