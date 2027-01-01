@@ -1731,6 +1731,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  refuge_notification_prefs_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_notification_prefs_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
   refuge_search_ui:
     dependency: "direct main"
     description:
