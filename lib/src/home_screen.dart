@@ -422,7 +422,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               // the post stream resolves so a loading or failed feed can still
               // open Spaces or another room.
               final navigationSlivers = <Widget>[
-                if (!flavor.isProduction)
+                if (!flavor.isProduction && kDebugMode)
                   const SliverToBoxAdapter(child: PreProdSampleContentPanel()),
                 if (!largeFont && remoteConfig.bannerEnabled)
                   SliverToBoxAdapter(
