@@ -2,8 +2,7 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: [release/belong-1.0]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -24,8 +23,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Production means a v* tag push, or a manual run with production=true.
-  # Dry runs never publish, so they skip the guard and the approval.
+  # Production means a manual run with production=true (or a tag on
+  # release/belong-1.0). Dry runs never publish, so they skip the guard and
+  # the approval.
   production-guard:
     name: production-guard
     if: >-
@@ -37,14 +37,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Require a commit on main
+      - name: Require a commit on release/belong-1.0
         run: |
           set -eu
-          git fetch --no-tags origin main
-          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "Commit $GITHUB_SHA is on main."
+          git fetch --no-tags origin release/belong-1.0
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/release/belong-1.0; then
+            echo "Commit $GITHUB_SHA is on release/belong-1.0."
           else
-            echo "Production deploys require a commit on main. $GITHUB_SHA is not on main."
+            echo "Production deploys require a commit on release/belong-1.0. $GITHUB_SHA is not on release/belong-1.0."
             exit 1
           fi
 
@@ -70,6 +70,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Require a commit on release/belong-1.0
+        if: "!(github.event_name == 'workflow_dispatch' && inputs.dry_run)"
+        run: |
+          set -eu
+          git fetch --no-tags origin release/belong-1.0
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/release/belong-1.0; then
+            echo "Commit $GITHUB_SHA is on release/belong-1.0."
+          else
+            echo "Belong 1.0 Firebase deploys require a commit on release/belong-1.0. $GITHUB_SHA is not on release/belong-1.0."
+            exit 1
+          fi
 
       - uses: subosito/flutter-action@v2
         with:
@@ -130,9 +142,11 @@ jobs:
         run: |
           set -eu
           short="${GITHUB_SHA::7}"
-          # Push to main deploys the dev site only. A v* tag publishes production
-          # Hosting and uploads the release APK to App Distribution. A manual
-          # release does the same when production and distribute_android are on.
+          # Push to release/belong-1.0 deploys the dev site only. A manual
+          # workflow_dispatch from release/belong-1.0 with production=true
+          # publishes production Hosting and uploads the release APK when
+          # distribute_android is on. Pushes to main never deploy either
+          # Belong 1.0 Firebase site.
           if [ "${{ steps.firebase_auth.outputs.mode }}" = "dry" ]; then
             flutter pub run tool/deploy_release.dart --version "ci-$short" --dry-run
           elif [ "${{ github.ref_type }}" = "tag" ]; then
@@ -152,7 +166,7 @@ jobs:
           fi
 
       - name: Upload dev APK artifact
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/release/belong-1.0'
         uses: actions/upload-artifact@v7
         with:
           name: refuge-dev-release-apk
