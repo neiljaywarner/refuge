@@ -11,18 +11,22 @@ import '../../about/presentation/about_refuge_dialog.dart';
 ///
 /// Provides:
 /// 1. Exact app version and semantic build number (e.g. `v0.9.9 (build 9990)`).
-/// 2. Active environment detection (Pre-Prod / Dev vs Production).
-/// 3. One-tap cross-environment navigation link to switch between Dev and Prod web apps.
-/// 4. Direct access to comprehensive About Refuge / Sensory & Feedback dialog.
+/// 2. Direct access to comprehensive About Refuge / Sensory & Feedback dialog.
+/// Debug builds may also show environment switching. User-facing release
+/// builds omit pre-prod labels and other deployments' domains.
 class AuthHelpAndAboutButton extends StatelessWidget {
   const AuthHelpAndAboutButton({
     super.key,
     this.flavor,
     this.loadVersion,
+    this.debugMode = kDebugMode,
   });
 
   final AppFlavor? flavor;
   final Future<AppVersionLabel> Function()? loadVersion;
+
+  /// Defaults to [kDebugMode]. Pass false to assert the user-facing copy.
+  final bool debugMode;
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -33,15 +37,17 @@ class AuthHelpAndAboutButton extends StatelessWidget {
       context,
       flavor: flavor,
       loadVersion: loadVersion,
+      debugMode: debugMode,
     ),
   );
 }
 
-/// Displays the auth-screen specific Help & About dialog with environment and version badges.
+/// Displays the auth-screen Help & About dialog with the app version.
 void showAuthHelpAndAboutDialog(
   BuildContext context, {
   AppFlavor? flavor,
   Future<AppVersionLabel> Function()? loadVersion,
+  bool debugMode = kDebugMode,
 }) {
   final activeFlavor = flavor ?? _detectRuntimeFlavor();
   final versionFuture = (loadVersion ?? loadPackageVersion)();
@@ -116,9 +122,7 @@ void showAuthHelpAndAboutDialog(
                           const Gap(6),
                           Expanded(
                             child: Text(
-                              activeFlavor.isProduction
-                                  ? 'Production Environment'
-                                  : 'Development / Pre-Prod Environment',
+                              'Belong on the Spectrum',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
@@ -138,10 +142,7 @@ void showAuthHelpAndAboutDialog(
                           return Text(
                             'Belong on the Spectrum ($versionLabel)',
                             key: const Key('auth_help_version_label'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                           );
                         },
                       ),
@@ -156,50 +157,50 @@ void showAuthHelpAndAboutDialog(
                     ],
                   ),
                 ),
-                const Gap(14),
-
-                // Cross-Environment Switch Notice
-                Text(
-                  activeFlavor.isProduction
-                      ? 'Looking for the latest preview features?'
-                      : 'Looking for the stable production community?',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                ),
-                const Gap(4),
-                Text(
-                  activeFlavor.isProduction
-                      ? 'You are currently on the stable public release. Pre-release testing and new features update continuously on the Development site.'
-                      : 'You are currently on the development preview. The stable public site receives curated milestone releases.',
-                  style: const TextStyle(fontSize: 11.5, height: 1.35),
-                ),
-                const Gap(8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    key: const Key('auth_help_switch_env_button'),
-                    onPressed: () async {
-                      final targetUrl = activeFlavor.isProduction
-                          ? 'https://dev-belongonthespectrum.web.app'
-                          : 'https://belongonthespectrum.web.app';
-                      final uri = Uri.parse(targetUrl);
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(uri, mode: LaunchMode.externalApplication);
-                      }
-                    },
-                    icon: Icon(
-                      activeFlavor.isProduction
-                          ? Icons.open_in_new_rounded
-                          : Icons.public_rounded,
-                      size: 16,
-                    ),
-                    label: Text(
-                      activeFlavor.isProduction
-                          ? 'Open Development Site (dev-belongonthespectrum.web.app)'
-                          : 'Open Public Community (belongonthespectrum.web.app)',
-                      style: const TextStyle(fontSize: 11.5),
+                if (debugMode) ...[
+                  const Gap(14),
+                  Text(
+                    activeFlavor.isProduction
+                        ? 'Looking for the latest features?'
+                        : 'Looking for the stable community?',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                  ),
+                  const Gap(4),
+                  Text(
+                    activeFlavor.isProduction
+                        ? 'You are on the stable public release. A separate development site updates more often.'
+                        : 'You are on a development build. The stable public site receives curated milestone releases.',
+                    style: const TextStyle(fontSize: 11.5, height: 1.35),
+                  ),
+                  const Gap(8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const Key('auth_help_switch_env_button'),
+                      onPressed: () async {
+                        final targetUrl = activeFlavor.isProduction
+                            ? AppFlavor.dev.firebaseHostingUrl
+                            : AppFlavor.prod.firebaseHostingUrl;
+                        final uri = Uri.parse(targetUrl);
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      },
+                      icon: Icon(
+                        activeFlavor.isProduction
+                            ? Icons.open_in_new_rounded
+                            : Icons.public_rounded,
+                        size: 16,
+                      ),
+                      label: Text(
+                        activeFlavor.isProduction
+                            ? 'Open development site'
+                            : 'Open public community',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
                     ),
                   ),
-                ),
+                ],
 
                 const Gap(14),
                 const Divider(),
