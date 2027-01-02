@@ -1,5 +1,6 @@
 import 'package:powersync/powersync.dart';
 
+import '../config/feature_votes_backend_mode.dart';
 import 'feature_votes_sync_schema.dart';
 
 /// Local `belong_saved_posts` table for private Save for Later bookmarks.
@@ -49,12 +50,13 @@ const preProdSampleTables = [
 /// One local schema for Feature Votes and Saved Posts.
 ///
 /// PowerSync uploads one shared queue in order, so a table the gateway refuses
-/// would block every later write. Until the gateway accepts
-/// `belong_saved_posts`, leave [savedPostsUploadsEnabled] false: bookmarks stay
-/// durable in a local-only SQLite table and never enter that queue.
+/// would block every later write. The pre-prod gateway `POST /batch` handler and the
+/// member_private sync stream now carry `belong_saved_posts`, so pre-prod builds
+/// that select `SAVED_POSTS_BACKEND=powersync` open it as a synced table (see
+/// [savedPostsUploadsEnabledFor]). Everywhere else [savedPostsUploadsEnabled]
+/// stays false: bookmarks stay in a local-only SQLite table and never enter the queue.
 ///
-/// Local-only rows are not carried over when the flag turns on. The server slice
-/// that enables it must copy them.
+/// Local-only rows written before the switch are not copied into the synced table.
 Schema refugeSyncSchemaFor({bool savedPostsUploadsEnabled = false}) => Schema([
   ...featureVotesSyncSchema.tables,
   savedPostsUploadsEnabled
@@ -83,3 +85,13 @@ Schema refugeSyncSchemaFor({bool savedPostsUploadsEnabled = false}) => Schema([
     Column.text('created_at'),
   ]),
 ]);
+
+/// Whether the startup database opens `belong_saved_posts` as a synced table.
+///
+/// True only outside production when Saved Posts itself runs on PowerSync
+/// (`SAVED_POSTS_BACKEND=powersync`), so a bookmark uploads through `/batch` and
+/// syncs back to the same member in another browser. Production stays on Firestore.
+bool savedPostsUploadsEnabledFor({
+  required bool isProduction,
+  required BackendMode savedPostsBackendMode,
+}) => !isProduction && savedPostsBackendMode == .powersync;
