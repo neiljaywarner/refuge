@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:refuge_messages_ui/refuge_messages_ui.dart';
 
+import '../../auth/domain/preprod_demo_account.dart';
 import '../../notifications/data/notification_permissions_service.dart';
 import '../../notifications/domain/direct_message_push_policy.dart';
 
@@ -65,7 +66,7 @@ class _DirectMessageArrivalHostState extends ConsumerState<DirectMessageArrivalH
         _messages?.cancel();
         _messages = null;
         _sawInitialSnapshot = false;
-        if (user == null) return;
+        if (user == null || preProdDemoSkipsFirestore) return;
         _messages = FirebaseFirestore.instance
             .collection('direct_messages')
             .where('participantIds', arrayContains: user.uid)

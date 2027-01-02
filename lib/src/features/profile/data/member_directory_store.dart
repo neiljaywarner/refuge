@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/domain/preprod_demo_account.dart';
+
 /// Public fellowship directory entry. The full email address is never stored.
 class DirectoryMember {
   const DirectoryMember({
@@ -85,6 +87,7 @@ class MemberDirectoryStore {
   final FirebaseFirestore? customFirestore;
 
   FirebaseFirestore? get firestore {
+    if (preProdDemoSkipsFirestore) return null;
     if (customFirestore != null) return customFirestore;
     try {
       if (Firebase.apps.isEmpty) return null;
@@ -128,11 +131,7 @@ class MemberDirectoryStore {
         for (final doc in snapshot.docs) {
           final data = doc.data();
           final uid = (data['uid'] as String?) ?? doc.id;
-          if (!isMemberEligibleForDirectory(
-            uid: uid,
-            userData: data,
-            excludedUids: excludedUids,
-          )) {
+          if (!isMemberEligibleForDirectory(uid: uid, userData: data, excludedUids: excludedUids)) {
             continue;
           }
           members.add(
@@ -159,6 +158,16 @@ final memberDirectoryStoreProvider = Provider<MemberDirectoryStore>(
   (ref) => MemberDirectoryStore(),
 );
 
-final directoryMembersProvider = StreamProvider<List<DirectoryMember>>(
-  (ref) => ref.watch(memberDirectoryStoreProvider).watchDirectoryMembers(),
-);
+/// Rebuilds directory readers when a demo session starts or ends.
+final preProdDemoActiveProvider = Provider<bool>((ref) {
+  void listener() => ref.invalidateSelf();
+  preProdDemoSessionStore.addListener(listener);
+  ref.onDispose(() => preProdDemoSessionStore.removeListener(listener));
+  return preProdDemoSessionStore.isActive;
+});
+
+final directoryMembersProvider = StreamProvider<List<DirectoryMember>>((ref) {
+  // Rebuild when a demo session starts or ends so the Firestore stream stops or resumes.
+  ref.watch(preProdDemoActiveProvider);
+  return ref.watch(memberDirectoryStoreProvider).watchDirectoryMembers();
+});
