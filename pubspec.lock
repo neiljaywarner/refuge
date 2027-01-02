@@ -1738,6 +1738,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  refuge_messages_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_messages_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
   refuge_moderation_ui:
     dependency: "direct main"
     description:
