@@ -198,6 +198,60 @@ void main() {
       });
     }
 
+    testWidgets('a failed send keeps the draft and can be retried', (tester) async {
+      var attempts = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => RefugeNewMessageSheet(
+                    initialRecipients: [
+                      RefugeMessageRecipient(
+                        id: 'uid-1',
+                        name: 'Sarah K.',
+                        initials: 'SK',
+                        subtitle: 'Community member',
+                        matches: (_) => true,
+                      ),
+                    ],
+                    onSendMessage: (_, _, content, _) async {
+                      attempts++;
+                      expect(content, 'Hello');
+                      return attempts == 1
+                          ? RefugeMessageSendOutcome.deviceOnly
+                          : RefugeMessageSendOutcome.delivered;
+                    },
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('new_message_content_input')), 'Hello');
+      await tester.ensureVisible(find.byKey(const Key('send_new_message_button')));
+      await tester.tap(find.byKey(const Key('send_new_message_button')));
+      await tester.pump();
+
+      expect(find.text('Not sent.'), findsOneWidget);
+      expect(find.text('Hello'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('send_new_message_button')));
+      await tester.pump();
+      expect(attempts, 2);
+      expect(find.text('OK, it worked'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(RefugeNewMessageSheet), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('inbox and thread lay out at 2.0x text scale', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;

@@ -329,7 +329,11 @@ class RefugeNewMessageSheet extends HookWidget {
                 sending.value ? 'Sending' : (sendResult.value ?? 'Send Message'),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              onPressed: sending.value || sendResult.value != null
+              // A failed send stays retryable; only a sent message locks the button.
+              onPressed:
+                  sending.value ||
+                      sendResult.value == 'OK, it worked' ||
+                      sendResult.value == 'Sent on this phone only.'
                   ? null
                   : () async {
                       sendError.value = null;
@@ -343,6 +347,7 @@ class RefugeNewMessageSheet extends HookWidget {
                       }
 
                       sending.value = true;
+                      sendResult.value = null;
                       try {
                         final rawGroupName = groupNameController.text.trim();
                         final outcome = await onSendMessage(
