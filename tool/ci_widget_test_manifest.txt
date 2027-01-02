@@ -246,6 +246,7 @@ test/features/reflections/save_for_later_bookmarks_test.dart
 test/features/reflections/saved_for_later_functional_audit_test.dart
 test/features/reflections/saved_posts_repository_slice_test.dart
 test/features/reflections/single_send_replies_test.dart
+test/features/reflections/space_reflections_counter_test.dart
 test/features/reflections/space_routing_and_isolation_test.dart
 test/features/reflections/threaded_comments_widget_test.dart
 test/features/search/community_search_tag_match_test.dart

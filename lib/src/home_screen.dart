@@ -88,6 +88,20 @@ List<Post> visibleHomeFeedPosts({
   return queried;
 }
 
+/// Room count for a Belong feed.
+///
+/// [visible] is the list the feed paints, so the count matches it (#1364).
+String belongVisibleRoomCountLine(List<Post> visible) {
+  if (visible.isEmpty) {
+    return 'A quiet, unhurried space awaiting the first community reflection.';
+  }
+  final affirmations = visible.fold<int>(
+    0,
+    (total, post) => total + post.reactions.values.fold<int>(0, (inner, value) => inner + value),
+  );
+  return 'Gathered in peace • ${visible.length} reflections shared with $affirmations care affirmations.';
+}
+
 /// Opens the current weekly thread and clears a leftover tone filter so
 /// [FeedQuery.apply] can still show the Question-tagged study post.
 void openBemaWeeklyDiscussion({
@@ -197,6 +211,34 @@ class RefugeHomeScreen extends HookConsumerWidget {
               ),
             ),
           )
+        : null;
+    // Belong counts the same rows the feed paints too (#1364). The repository
+    // digest counts every stored post, including demo posts a signed-in member
+    // does not see and test posts the feed hides, and it is read once, so it
+    // could be higher than the number of posts in the feed.
+    final belongRoomCountLine =
+        !brand.isBema && selectedSpace.value != 'saved_for_later' && postsSnapshot.hasData
+        ? belongVisibleRoomCountLine(
+            visibleHomeFeedPosts(
+              brand: brand,
+              selectedSpace: selectedSpace.value,
+              queried: FeedQuery.apply(
+                posts: postsSnapshot.data!,
+                toneFilter: activeFilter.value,
+                sort: activeSort.value,
+                signedIn: profile.isSignedIn,
+                latestActivityByPost: activityTimestampsAsync.valueOrNull,
+                commentCounts: commentCountsAsync.valueOrNull,
+                userInterests: FeedQuery.interestsFrom(
+                  comfortBadges: profile.comfortBadges,
+                  bio: profile.bio,
+                  tagline: profile.tagline,
+                ),
+              ),
+            ),
+          )
+        : selectedSpace.value == 'saved_for_later'
+        ? quietDigestSnapshot.data
         : null;
 
     final SensoryMode currentMode = themeNotifier?.mode ?? ref.watch(sensoryThemeModeProvider);
@@ -535,7 +577,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
                   SliverToBoxAdapter(
                     child: QuietDigestBanner(
                       primaryColor: primaryColor,
-                      legacyMessage: quietDigestSnapshot.data,
+                      legacyMessage: belongRoomCountLine,
                       isContrast: isContrast,
                     ),
                   ),
@@ -749,7 +791,7 @@ class RefugeHomeScreen extends HookConsumerWidget {
               showWelcome: remoteConfig.bannerEnabled,
               welcomeTitle: remoteConfig.welcomeTitle,
               welcomeMessage: remoteConfig.welcomeMessage,
-              gatheringSummary: brand.isBema ? bemaRoomCountLine : quietDigestSnapshot.data,
+              gatheringSummary: brand.isBema ? bemaRoomCountLine : belongRoomCountLine,
               showVote: brand.showFeedbackEntry,
               onSelectFeed: () {
                 activeBottomTab.value = BelongBottomTab.home;
