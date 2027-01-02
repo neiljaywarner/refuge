@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:refuge4serverpod/src/features/reflections/data/appwrite_post_repository.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/reflections_post_repository.dart';
 import 'package:refuge4serverpod/src/features/reflections/domain/post.dart';
 
 Post _post({
@@ -24,17 +24,7 @@ Post _post({
 );
 
 void main() {
-  group('Appwrite row id and space key', () {
-    test('rewrites empty, unsafe, and overlong ids', () {
-      expect(appwriteRowId('post-100'), 'post-100');
-      expect(appwriteRowId('-abc'), 'r-abc');
-      expect(appwriteRowId('[#]'), 'row');
-      expect(appwriteRowId(''), 'row');
-      final long = appwriteRowId('a' * 40);
-      expect(long.length, 36);
-      expect(long, 'a' * 36);
-    });
-
+  group('Space key and reaction columns', () {
     test('canonical space keys trim and fall back when blank', () {
       expect(canonicalSpaceKey(' Prayer '), 'prayer');
       expect(canonicalSpaceKey('   '), 'general_chat');
@@ -113,29 +103,6 @@ void main() {
       expect(post.toneTag, '[Support]');
       expect(post.content, 'Hello');
       expect(post.timestamp.isBefore(before.subtract(const Duration(days: 1))), isFalse);
-    });
-
-    test('Appwrite payloads accept nested data and reject empty rows', () {
-      final post = postFromAppwritePayload({
-        r'$id': 'post-9',
-        'data': {
-          'authorName': 'David M.',
-          'spaceKey': 'memes',
-          'content': 'A calm meme note.',
-          'encouragedCount': 5,
-          'createdAt': '2026-10-03T00:00:00.000Z',
-        },
-      });
-
-      expect(post, isNotNull);
-      expect(post!.id, 'post-9');
-      expect(post.authorName, 'David M.');
-      expect(post.spaceKey, 'memes');
-      expect(post.reactions['encouraged'], 5);
-      expect(post.reactions['relatable'], 5);
-      expect(postFromAppwritePayload({r'$id': 'x'}), isNull);
-      expect(postFromAppwritePayload({'content': 'no id'}), isNull);
-      expect(postFromAppwritePayload({r'$id': '', 'content': 'blank id'}), isNull);
     });
   });
 

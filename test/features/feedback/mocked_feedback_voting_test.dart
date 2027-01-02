@@ -12,7 +12,7 @@ import 'package:refuge4serverpod/src/features/feedback/data/vote_persist_failure
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/optional_feedback_contact.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 class MockFeatureVotingRepository extends Mock implements FeatureVotingRepository {}
 
@@ -33,7 +33,7 @@ void main() {
     registerFallbackValue((Transaction transaction) async {});
   });
 
-  group('BelongFeedbackAndVotingSheet mocked repository', () {
+  group('RefugeFeedbackAndVotingSheet mocked repository', () {
     late MockFeatureVotingRepository repo;
     late InMemoryFeatureVotingRepository memory;
     late StreamController<List<VotableFeatureItem>> updates;
@@ -81,7 +81,7 @@ void main() {
         ProviderScope(
           overrides: [featureVotingRepositoryProvider.overrideWithValue(repo)],
           child: MaterialApp(
-            home: Scaffold(body: BelongFeedbackAndVotingSheet(initialTabIndex: initialTabIndex)),
+            home: Scaffold(body: RefugeFeedbackAndVotingSheet(initialTabIndex: initialTabIndex)),
           ),
         ),
       );

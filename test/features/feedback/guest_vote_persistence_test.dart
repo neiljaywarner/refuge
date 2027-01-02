@@ -5,7 +5,7 @@ import 'package:patrol_finders/patrol_finders.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/feature_voting_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 void main() {
   setUp(() {
@@ -102,7 +102,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: const MaterialApp(
-            home: Scaffold(body: BelongFeedbackAndVotingSheet(initialTabIndex: 0)),
+            home: Scaffold(body: RefugeFeedbackAndVotingSheet(initialTabIndex: 0)),
           ),
         ),
       );

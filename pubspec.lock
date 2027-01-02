@@ -145,13 +145,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.1"
-  belong_lints:
-    dependency: "direct dev"
-    description:
-      path: "packages/belong_lints"
-      relative: true
-    source: path
-    version: "0.1.0"
   boolean_selector:
     dependency: transitive
     description:
@@ -1331,6 +1324,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.17.1"
+  native_toolchain_c:
+    dependency: transitive
+    description:
+      name: native_toolchain_c
+      sha256: f9c168717100ae6d9fee9ffb0be379bf1f8b26b0f6bcbd4fdddcd931993a6a72
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.19.2"
   nm:
     dependency: transitive
     description:
@@ -1412,7 +1413,7 @@ packages:
     source: hosted
     version: "1.1.0"
   path_provider:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: path_provider
       sha256: a7f4874f987173da295a61c181b8ee71dab59b332a486b391babf26a1b884825
@@ -1579,6 +1580,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.5.2"
+  powersync:
+    dependency: "direct main"
+    description:
+      name: powersync
+      sha256: "37dec8fea179cb06c2e64b02fec0f8192a549470767f1868b29e0402eae17295"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.6.5"
+  powersync_flutter_libs:
+    dependency: transitive
+    description:
+      name: powersync_flutter_libs
+      sha256: "24324947bffee25912abd3534203d7ab070b99d3186a8de658205ffb44902971"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.0+eol"
   process:
     dependency: transitive
     description:
@@ -1651,6 +1668,118 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.0"
+  refuge_about_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_about_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_account_deletion_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_account_deletion_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_drawing_canvas_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_drawing_canvas_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_events_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_events_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_feed_controls:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_feed_controls"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_feedback_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_feedback_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_image_crop_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_image_crop_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_install_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_install_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_lints:
+    dependency: "direct dev"
+    description:
+      path: "packages/refuge_lints"
+      relative: true
+    source: path
+    version: "0.1.0"
+  refuge_moderation_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_moderation_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_navigation_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_navigation_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_notification_prefs_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_notification_prefs_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_search_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_search_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_sensory_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_sensory_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_spaces_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_spaces_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  refuge_welcome_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/refuge_welcome_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
   riverpod:
     dependency: transitive
     description:
@@ -1880,6 +2009,54 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.3"
+  sqlcipher_flutter_libs:
+    dependency: transitive
+    description:
+      name: sqlcipher_flutter_libs
+      sha256: "38d62d659d2fb8739bf25a42c9a350d1fdd6c29a5a61f13a946778ec75d27929"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.7.0+eol"
+  sqlite3:
+    dependency: transitive
+    description:
+      name: sqlite3
+      sha256: "4c7fe79840389aaeaf05fd093f795b631b5a98e2bd28d54e555c100f4a9c7a1c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.5.2"
+  sqlite3_connection_pool:
+    dependency: transitive
+    description:
+      name: sqlite3_connection_pool
+      sha256: "0813880ccff75e3d1a91ff4b15be09b3d29f937acc29fae0a62cd1b3591dc97c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.17"
+  sqlite3_flutter_libs:
+    dependency: transitive
+    description:
+      name: sqlite3_flutter_libs
+      sha256: "3ed7553eee7bb368f8950f58ba29f634e06e813c029aff6a0d60862b96de8454"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.6.0+eol"
+  sqlite3_web:
+    dependency: transitive
+    description:
+      name: sqlite3_web
+      sha256: "549513a30085b5aa71b5fb68b4fcad91e597294a830c6501e8c4fdee92cbba3a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.9.7"
+  sqlite_async:
+    dependency: "direct main"
+    description:
+      name: sqlite_async
+      sha256: c91643c3332b79783c2f3a3b24f1a22c7f5a88f05c7a40ff2604c658b2fdb9b1
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.14.8"
   stack_trace:
     dependency: transitive
     description:

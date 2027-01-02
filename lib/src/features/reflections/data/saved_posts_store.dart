@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../auth/domain/preprod_demo_account.dart';
 import '../domain/post.dart';
 import '../domain/saved_posts_repository.dart';
 import 'firestore_saved_posts_repository.dart';
@@ -69,8 +70,10 @@ class SavedPostsStore {
 
   SavedPostsRepository get _repository =>
       savedPostsRepository ??
-      (_resolvedRepository ??= customFirestore != null
-          ? FirestoreSavedPostsRepository(customFirestore: customFirestore)
+      (customFirestore != null
+          ? (_resolvedRepository ??= FirestoreSavedPostsRepository(
+              customFirestore: customFirestore,
+            ))
           : resolveSavedPostsRepository(environment: environment));
 
   /// Points later local reads and writes at [accountId].
@@ -86,6 +89,7 @@ class SavedPostsStore {
   String get _scope => localAccountScope(environment: environment, accountId: _uid);
 
   String? get _uid {
+    if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;
     if (_adopted) return _accountId;
     final explicit = customUserId?.trim();
     if (explicit != null && explicit.isNotEmpty) return explicit;

@@ -2,14 +2,18 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/presentation/async_action_button.dart';
+import '../../../core/sync/powersync_upload_rejection.dart';
 import '../../../core/widgets/calm_media_image.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 import '../../branding/presentation/brand_config_provider.dart';
 import '../domain/post.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
 import '../../memes/domain/calm_meme.dart';
+import '../../auth/presentation/demo_read_only_notice.dart';
 import '../../memes/presentation/meme_gallery_modal.dart';
 
 /// Collapsed composer placeholder.
@@ -18,7 +22,16 @@ import '../../memes/presentation/meme_gallery_modal.dart';
 /// does not name a Belong space.
 String collapsedComposerHint({required bool bema, required String spaceSlug}) {
   if (bema) return 'Share an unhurried thought in this group...';
-  return 'Share an unhurried thought in the ${getBelongSpaceInfo(spaceSlug).title} space...';
+  return 'Share an unhurried thought in the ${getRefugeSpaceInfo(spaceSlug).title} space...';
+}
+
+String _composerAccountId() {
+  if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;
+  try {
+    return FirebaseAuth.instance.currentUser?.uid ?? '';
+  } on Object {
+    return '';
+  }
 }
 
 bool _composerIsBema(BuildContext context) {
@@ -85,6 +98,74 @@ class ReflectionComposer extends HookWidget {
     final imageUrlController = useTextEditingController();
     final altTextController = useTextEditingController();
     final customImageUrl = useState<String>('');
+
+    final submittedDrafts = useRef(<String>[]);
+
+    useEffect(() {
+      var cancelled = false;
+
+      void showNotice(String message) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (cancelled || !context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              key: const Key('reflection_publish_failed_snackbar'),
+              content: Text(message, style: const TextStyle(fontSize: 12)),
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        });
+      }
+
+      void handle(PowerSyncRejectedWrite write) {
+        if (cancelled || write.table != 'belong_posts' || !context.mounted) return;
+        if (write.spaceKey != null && write.spaceKey != selectedSpace) return;
+        final owner = write.authorId?.trim() ?? '';
+        if (owner.isNotEmpty && owner != _composerAccountId()) return;
+        final draft = write.content.trim();
+        final mine = submittedDrafts.value.contains(draft);
+        final remounted = submittedDrafts.value.isEmpty && contentController.text.trim().isEmpty;
+        if (draft.isEmpty || (!mine && !remounted)) return;
+        final current = contentController.text.trim();
+        // New typing stays. The rejected draft remains pending until the
+        // composer is empty enough to restore it.
+        if (current.isNotEmpty && current != draft) {
+          showNotice('This reflection was not saved. Your new words were left in place.');
+          return;
+        }
+        if (current.isEmpty) {
+          contentController.text = draft;
+          isExpanded.value = true;
+        }
+        submittedDrafts.value = [
+          for (final submitted in submittedDrafts.value)
+            if (submitted != draft) submitted,
+        ];
+        powerSyncUploadRejectionBus.consume(write);
+        showNotice('This reflection was not saved. Your words are still here.');
+      }
+
+      void retryPending() {
+        if (contentController.text.trim().isNotEmpty) return;
+        for (final write in powerSyncUploadRejectionBus.pending) {
+          handle(write);
+        }
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (cancelled) return;
+        for (final write in powerSyncUploadRejectionBus.pending) {
+          handle(write);
+        }
+      });
+      contentController.addListener(retryPending);
+      final subscription = powerSyncUploadRejectionBus.events.listen(handle);
+      return () {
+        cancelled = true;
+        contentController.removeListener(retryPending);
+        subscription.cancel();
+      };
+    }, [contentController, selectedSpace]);
 
     useEffect(() {
       void listener() {
@@ -159,6 +240,10 @@ class ReflectionComposer extends HookWidget {
         if (!context.mounted) return;
 
         if (status == PostPublishStatus.failed) {
+          submittedDrafts.value = [
+            for (final submitted in submittedDrafts.value)
+              if (submitted != text) submitted,
+          ];
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               key: Key('reflection_publish_failed_snackbar'),
@@ -178,7 +263,11 @@ class ReflectionComposer extends HookWidget {
         altTextController.clear();
         attachedMeme.value = null;
 
-        if (status == PostPublishStatus.pending) {
+        submittedDrafts.value = [...submittedDrafts.value, text];
+
+        if (demoReadOnlyNoticeVisible()) {
+          showDemoReadOnlyNotice(context);
+        } else if (status == PostPublishStatus.pending) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               key: Key('reflection_publish_pending_snackbar'),

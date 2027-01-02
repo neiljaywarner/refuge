@@ -13,7 +13,7 @@ import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_vo
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 void main() {
   group('Feature Votes provider isolation', () {
@@ -94,7 +94,7 @@ void main() {
             featureVotesMemberIdProvider.overrideWithValue(memberId ?? () => 'tester'),
             if (backendMode != null) backendModeProvider.overrideWithValue(backendMode),
           ],
-          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
+          child: const MaterialApp(home: Scaffold(body: RefugeFeedbackAndVotingSheet())),
         ),
       );
       await tester.pumpAndSettle();
@@ -454,6 +454,33 @@ void main() {
       expect(votesRepo.votes.last.voterId, 'member-a');
     });
 
+    testWidgets('accepted vote is not treated as a complete snapshot when hydration never lands', (
+      tester,
+    ) async {
+      var uid = 'member-a';
+      final votesRepo = _ListFailVoteOkFeatureVotesRepository(InMemoryFeatureVotesRepository());
+      await pumpSheet(
+        tester,
+        votesRepo: votesRepo,
+        votingRepo: _TalliedCatalogVotingRepository(),
+        memberId: () => uid,
+      );
+      await revealVoteButton(tester, 'planned-native-store-apps');
+      expect(voteCount('planned-native-store-apps', '4'), findsOneWidget);
+
+      await revealVoteButton(tester, 'planned-google-sign-in');
+      await tester.tap(find.byKey(const Key('vote_button_planned-google-sign-in')));
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-google-sign-in', '5'), findsOneWidget);
+
+      uid = 'member-b';
+      await revealVoteButton(tester, 'planned-native-store-apps');
+      await tester.tap(find.byKey(const Key('vote_button_planned-native-store-apps')));
+      await tester.pumpAndSettle();
+      expect(voteCount('planned-native-store-apps', '5'), findsOneWidget);
+      expect(voteCount('planned-native-store-apps', '1'), findsNothing);
+    });
+
     testWidgets('identity change clears previous member pending overlays and refreshes votes', (
       tester,
     ) async {
@@ -597,6 +624,28 @@ class _TalliedCatalogVotingRepository extends InMemoryFeatureVotingRepository {
   List<VotableFeatureItem> loadInitialFeatures() => [
     for (final item in super.loadInitialFeatures()) item.copyWith(votes: 4),
   ];
+}
+
+class _ListFailVoteOkFeatureVotesRepository implements FeatureVotesRepository {
+  _ListFailVoteOkFeatureVotesRepository(this._inner);
+
+  final FeatureVotesRepository _inner;
+
+  @override
+  Future<List<FeatureVoteRecord>> listVotes() async => throw StateError('hydrate failed');
+
+  @override
+  Future<FeatureVoteRecord?> readVote(String featureId) => _inner.readVote(featureId);
+
+  @override
+  Future<FeatureVoteRecord> vote({
+    required String featureId,
+    required String voterId,
+    required bool wantVoted,
+  }) => _inner.vote(featureId: featureId, voterId: voterId, wantVoted: wantVoted);
+
+  @override
+  Future<FeatureVotesChecksum> aggregateChecksum() async => throw StateError('hydrate failed');
 }
 
 class _HydrateAndWriteFailFeatureVotesRepository implements FeatureVotesRepository {

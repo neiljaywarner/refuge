@@ -13,7 +13,8 @@ import 'package:refuge4serverpod/src/features/feedback/data/powersync_feature_vo
 import 'package:refuge4serverpod/src/features/feedback/data/vote_storage_service.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feature_votes_repository.dart';
 import 'package:refuge4serverpod/src/features/feedback/domain/feedback_and_voting_models.dart';
-import 'package:refuge4serverpod/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart';
+import 'package:refuge4serverpod/src/features/reflections/data/posts_sync_providers.dart';
+import 'package:refuge4serverpod/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart';
 
 void main() {
   group('BackendMode feature flag', () {
@@ -30,7 +31,7 @@ void main() {
 
     test('compile-time define resolves through the same helper as runtime config', () {
       expect(
-        configuredFeatureVotesBackendMode,
+        configuredFeatureVotesBackendMode(isProduction: false),
         resolveFeatureVotesBackendMode(define: kFeatureVotesBackendDefine, isProduction: false),
       );
     });
@@ -301,6 +302,19 @@ void main() {
       );
     });
 
+    test('PowerSync startup failure falls back to Firestore', () {
+      refugePowerSyncStartupFailed = true;
+      addTearDown(() => refugePowerSyncStartupFailed = false);
+      final container = ProviderContainer(
+        overrides: [backendModeProvider.overrideWithValue(BackendMode.powersync)],
+      );
+      addTearDown(container.dispose);
+      expect(
+        container.read(featureVotesRepositoryProvider),
+        isA<FirestoreFeatureVotesRepository>(),
+      );
+    });
+
     test('production flavor keeps the Firestore adapter', () {
       final container = ProviderContainer(
         overrides: [appFlavorProvider.overrideWithValue(AppFlavor.prod)],
@@ -336,7 +350,7 @@ void main() {
             featureVotesRepositoryProvider.overrideWithValue(votesRepo),
             featureVotesMemberIdProvider.overrideWithValue(() => 'tester'),
           ],
-          child: const MaterialApp(home: Scaffold(body: BelongFeedbackAndVotingSheet())),
+          child: const MaterialApp(home: Scaffold(body: RefugeFeedbackAndVotingSheet())),
         ),
       );
       await tester.pumpAndSettle();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:refuge_moderation_ui/refuge_moderation_ui.dart';
 
 import '../../reflections/data/post_repository.dart';
 import '../../reflections/domain/comment.dart';
@@ -16,10 +17,10 @@ import '../../admin/domain/circle_ban.dart';
 import '../../admin/domain/soft_deleted_user.dart';
 import '../../messages/data/direct_message_providers.dart';
 import '../../messages/domain/message_recipient.dart';
-import '../../messages/presentation/belong_messages_view.dart';
+import '../../messages/presentation/refuge_messages_view.dart';
 import '../../reflections/data/comment_repository.dart';
 import '../../profile/domain/member_profile.dart';
-import 'belong_members_directory_view.dart';
+import 'refuge_members_directory_view.dart';
 
 /// Modal dialog/sheet displaying another member's profile, including:
 /// - Activity metrics: Posts Count & Comments Count
@@ -132,33 +133,7 @@ class OtherMemberProfileDialog extends HookConsumerWidget {
                         ),
                       ),
                     ),
-                    if (isAdmin) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        key: const Key('admin_mode_badge'),
-                        padding: const .symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.purple.withValues(alpha: 0.12),
-                          borderRadius: .circular(4),
-                          border: Border.all(color: Colors.purple.withValues(alpha: 0.3)),
-                        ),
-                        child: const Row(
-                          mainAxisSize: .min,
-                          children: [
-                            Icon(Icons.shield_rounded, size: 10, color: Colors.purple),
-                            SizedBox(width: 3),
-                            Text(
-                              'Admin View',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.purple,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    if (isAdmin) ...[const SizedBox(width: 6), const RefugeAdminModeBadge()],
                   ],
                 ),
                 Text(
@@ -188,34 +163,7 @@ class OtherMemberProfileDialog extends HookConsumerWidget {
             mainAxisSize: .min,
             crossAxisAlignment: .start,
             children: [
-              if (isBanned) ...[
-                Container(
-                  key: const Key('banned_member_banner'),
-                  padding: const .symmetric(horizontal: 10, vertical: 8),
-                  margin: const .only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.1),
-                    borderRadius: .circular(8),
-                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.block_rounded, size: 16, color: Colors.redAccent),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          "This member is banned. Their posts, comments, and messages were removed, and this account can't sign in.",
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.red[800] ?? Colors.redAccent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              if (isBanned) ...[const RefugeBannedMemberBanner()],
               // Bio
               Text(effectiveMember.bio, style: const TextStyle(fontSize: 12.5, height: 1.4)),
               const SizedBox(height: 6),
@@ -494,30 +442,11 @@ class OtherMemberProfileDialog extends HookConsumerWidget {
       actions: [
         if (isAdmin) ...[
           if (!isBanned)
-            TextButton.icon(
-              key: const Key('admin_ban_member_button'),
-              icon: const Icon(Icons.block_rounded, size: 16, color: Colors.redAccent),
-              label: const Text(
-                'Ban Member',
-                style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
-              ),
-              onPressed: () => _confirmBanMember(context, ref, effectiveMember),
-            )
+            RefugeBanMemberButton(onPressed: () => _confirmBanMember(context, ref, effectiveMember))
           else ...[
-            const Padding(
-              padding: .only(right: 8),
-              child: Text(
-                'Ban stays. Deleted writing is not restored.',
-                key: Key('admin_ban_permanent_note'),
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
+            const RefugeBanPermanentNote(),
             if (erasePending)
-              TextButton(
-                key: const Key('admin_retry_erase_button'),
-                onPressed: () => _retryErase(context, ref, effectiveMember),
-                child: const Text('Retry removing their posts and messages'),
-              ),
+              RefugeRetryEraseButton(onPressed: () => _retryErase(context, ref, effectiveMember)),
           ],
         ],
         if (!isBanned)
@@ -530,7 +459,7 @@ class OtherMemberProfileDialog extends HookConsumerWidget {
               Navigator.of(context).pop();
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (ctx) => BelongMessagesView(
+                  builder: (ctx) => RefugeMessagesView(
                     onBackToHome: () => Navigator.of(ctx).pop(),
                     initialComposeRecipients: [recipient],
                   ),
@@ -587,47 +516,7 @@ class OtherMemberProfileDialog extends HookConsumerWidget {
     WidgetRef ref,
     DevFellowshipMember member,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.gavel_rounded, color: Colors.redAccent, size: 22),
-            SizedBox(width: 8),
-            Text('Ban Member', style: TextStyle(fontSize: 16)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .start,
-          children: [
-            Text(
-              'Ban ${member.name}?\n\n'
-              'Their posts, comments, and messages are removed. '
-              "This account can't sign in. "
-              'This does not block an IP address, and it cannot be undone from the app.',
-              style: const TextStyle(fontSize: 13, height: 1.4),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            key: const Key('cancel_ban_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('confirm_ban_button'),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Confirm Ban'),
-          ),
-        ],
-      ),
-    );
+    final confirmed = await showRefugeBanMemberDialog(context, memberName: member.name);
 
     if (confirmed == true && context.mounted) {
       final currentProfile = ref.read(memberProfileProvider);

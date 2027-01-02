@@ -19,13 +19,13 @@ Selah introduced an admirable **"Private Feedback, Public Praise"** philosophy u
 | :--- | :--- | :--- |
 | **Cognitive & Sensory Load** | Combined emotional faces (`😊/😐/😞`) **plus** numeric star ratings (`1–5 stars`) **plus** screenshot drawing modals. Numeric star ratings feel arbitrary and ambiguous to many autistic users (*"What is the difference between 3 stars and 4 stars?"*). | **Literal 3-Intent Cards (Zero Star-Rating Guesswork)**:<br>• 💚 **Works Great** (*Public Praise — What should we protect?*)<br>• 💡 **Idea / Tweak** (*Private Suggestion — What would make Belong clearer/calmer?*)<br>• 🛠️ **Bug / Confusing** (*Private Triage — What felt broken or overwhelming?*) |
 | **Zero-Typing Participation** | Required navigating to a separate roadmap view or typing feedback. | **1-Tap Feature Voting Tab First**: Opens directly to **Vote on Features (WIP)** pre-seeded with active `WIP · Shipping Before Oct 31` items so members who don't have energy to type can participate with a single tap. |
-| **Engineering Stack** | 5 overlapping telemetry/feedback packages (`aptabase_flutter`, `posthog_flutter`, `better_feedback`, `doorbell`, `cloud_firestore`), creating dependency bloat and configuration churn. | **Single Clean `HookConsumerWidget` + Riverpod `Notifier` (`BelongFeedbackAndVotingSheet`)** + Firebase Analytics + 1-tap private organizer/GitHub issue triage relay. Zero third-party SDK bloat! |
+| **Engineering Stack** | 5 overlapping telemetry/feedback packages (`aptabase_flutter`, `posthog_flutter`, `better_feedback`, `doorbell`, `cloud_firestore`), creating dependency bloat and configuration churn. | **Single Clean `HookConsumerWidget` + Riverpod `Notifier` (`RefugeFeedbackAndVotingSheet`)** + Firebase Analytics + 1-tap private organizer/GitHub issue triage relay. Zero third-party SDK bloat! |
 
 ### 3. 🔄 Backport Guide: How `selah_prototype_audio_13sep2026` Can Switch to Belong's System
 When updating **Selah** (`selah_prototype_audio_13sep2026`), engineers can replace Selah's multi-SDK feedback plumbing with Belong's clean 2-file module in under 15 minutes:
 1. **Copy the 2 pure-Flutter files**:
    - `lib/src/features/feedback/domain/feedback_and_voting_models.dart`
-   - `lib/src/features/feedback/presentation/belong_feedback_and_voting_sheet.dart`
+   - `lib/src/features/feedback/presentation/refuge_feedback_and_voting_sheet.dart`
 2. **Replace `kDefaultBelongVotableFeatures`** with Selah's audio meditation roadmap items (e.g., *ESV Audio Support*, *Sleep Timer Fade-Out*, *Offline Chapter Downloads*).
 3. **Remove redundant dependencies** (`doorbell`, `aptabase_flutter`, `posthog_flutter`) and route private submissions (`isPrivateTriage == true`) through a single lightweight webhook or router targeting private sibling repo `neiljaywarner/belong_feedback` (similar to Selah's private `selah_feedback` repo).
 

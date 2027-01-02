@@ -24,7 +24,7 @@ final giphySdkLauncherProvider = Provider<GiphySdkLauncher>((ref) => launchBelon
 /// PG-13, so this function always sets the rating explicitly.
 ///
 /// Tabs come from [kNativeGiphyFeatures], in that order.
-GiphySettings belongGiphySettings(String rating) => GiphySettings(
+GiphySettings refugeGiphySettings(String rating) => GiphySettings(
   rating: giphySdkRating(rating),
   mediaTypeConfig: [
     for (final feature in kNativeGiphyFeatures) GiphyContentTypeExtension.fromStringValue(feature),
@@ -84,14 +84,14 @@ void launchBelongGiphyDialog({
   required void Function(CalmMeme meme) onSelected,
 }) {
   GiphyFlutterSDK.configure(apiKey: apiKey);
-  final listener = _BelongGiphyListener(onSelected);
+  final listener = _RefugeGiphyListener(onSelected);
   GiphyDialog.instance.addListener(listener);
-  GiphyDialog.instance.configure(settings: belongGiphySettings(rating));
+  GiphyDialog.instance.configure(settings: refugeGiphySettings(rating));
   GiphyDialog.instance.show();
 }
 
-class _BelongGiphyListener implements GiphyMediaSelectionListener {
-  _BelongGiphyListener(this._onSelected);
+class _RefugeGiphyListener implements GiphyMediaSelectionListener {
+  _RefugeGiphyListener(this._onSelected);
 
   final void Function(CalmMeme meme) _onSelected;
 

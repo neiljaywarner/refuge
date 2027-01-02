@@ -8,7 +8,7 @@ tags:
 ---
 # Circle-style: a signed-out person sees only the sign-in wall.
 # They do not see the feed, Demo Mode, or Vote & Feedback (#574, #601).
-# Dev package title: [DEV] Sign in to Belong on the Spectrum PREVIEW (#717).
+# A dev build shows a small DEV badge next to the title (#717).
 
 - launchApp:
     clearState: true

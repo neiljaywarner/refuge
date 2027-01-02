@@ -1,18 +1,17 @@
 import '../../../core/config/app_flavor.dart';
-import 'appwrite_post_repository.dart';
+import 'reflections_post_repository.dart';
 import 'local_post_repository.dart';
 import 'post_repository.dart';
+import 'posts_sync_providers.dart';
+import 'powersync_post_repository.dart';
 
 /// Backend selected with `--dart-define=BACKEND=...`.
 ///
-/// The default is [BackendMode.appwrite]. That class reads and writes Cloud
-/// Firestore (`reflections` in production, `reflections_dev` on the dev
-/// site) and keeps the on-device list. It does not call the Appwrite table
-/// `reflection_posts`. That table stays disabled (ADR-0011). Firebase Auth
-/// is unchanged.
+/// The default is [BackendMode.appwrite], a legacy name for the Firestore
+/// reflections repository ([ReflectionsPostRepository]). That class reads and
+/// writes Cloud Firestore (`reflections` in production, `reflections_dev` on
+/// the dev site) and keeps the on-device list. Sign-in stays on Firebase Auth.
 ///
-/// Firestore (`reflections` in prod, `reflections_dev` in dev) stays the live
-/// community store. There is no second cloud socket.
 enum BackendMode { local, sqlite, appwrite }
 
 BackendMode get configuredBackendMode {
@@ -27,9 +26,17 @@ BackendMode get configuredBackendMode {
 class PostRepositoryFactory {
   static PostRepository create({AppFlavor flavor = AppFlavor.dev}) {
     final isDevMode = !flavor.isProduction;
-    return switch (configuredBackendMode) {
-      BackendMode.appwrite => AppwritePostRepository(isDevMode: isDevMode),
+    final PostRepository fallback = switch (configuredBackendMode) {
+      BackendMode.appwrite => ReflectionsPostRepository(isDevMode: isDevMode),
       BackendMode.sqlite || BackendMode.local => LocalPostRepository(isDevMode: isDevMode),
     };
+    final database = postsDatabaseOrFirestore(isProduction: flavor.isProduction);
+    if (database == null) return fallback;
+    // PowerSync is the feed store. A local fallback keeps bookmarks and the
+    // in-memory list without opening Firestore on the pre-prod stack.
+    return PowerSyncPostRepository(
+      database: database,
+      fallback: LocalPostRepository(isDevMode: isDevMode),
+    );
   }
 }

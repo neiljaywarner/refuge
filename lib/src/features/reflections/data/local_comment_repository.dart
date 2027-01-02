@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+
+import '../../auth/domain/preprod_demo_account.dart';
+
 import 'package:firebase_core/firebase_core.dart';
 
 import '../../../core/logging/app_logger.dart';
@@ -60,6 +63,7 @@ class LocalCommentRepository implements CommentRepository {
   static const Duration defaultFirestoreTimeout = Duration(seconds: 2);
 
   String? get _authorUid {
+    if (preProdDemoSessionStore.isActive) return kPreProdDemoUserId;
     final override = currentUid;
     if (override != null) return override();
     try {
@@ -71,6 +75,8 @@ class LocalCommentRepository implements CommentRepository {
   }
 
   FirebaseFirestore? get firestore {
+    // A pre-prod demo session has no Firebase user. Keep comments local.
+    if (preProdDemoSessionStore.isActive) return null;
     if (customFirestore != null) return customFirestore;
     try {
       if (Firebase.apps.isNotEmpty) {
@@ -181,6 +187,25 @@ class LocalCommentRepository implements CommentRepository {
   Query<Map<String, dynamic>> _threadQuery(FirebaseFirestore fs, String postId) =>
       fs.collection(collectionName).where('postId', isEqualTo: postId);
 
+  /// Copies synced comments into the in-memory thread so reactions can find them.
+  void absorbSyncedComments(Iterable<Comment> comments) => _mergeRemote(comments);
+
+  /// Comment currently held in the in-memory thread, if any.
+  Comment? cachedComment(String id) {
+    final index = _store.indexWhere((comment) => comment.id == id);
+    return index == -1 ? null : _store[index];
+  }
+
+  /// Removes synced comments copied into this thread so sign-out hides them.
+  void dropCommentsById(Set<String> ids) {
+    if (ids.isEmpty) return;
+    final before = _store.length;
+    _store.removeWhere((comment) => ids.contains(comment.id));
+    if (_store.length != before && !_controller.isClosed) {
+      _controller.add(List.unmodifiable(_store));
+    }
+  }
+
   /// Merges remote comments into [_store] by id and notifies listeners when
   /// anything changed. Remote copies replace local ones so other members'
   /// reactions show up.
@@ -279,6 +304,9 @@ class LocalCommentRepository implements CommentRepository {
     if (_writeSettlements.isClosed) return;
     _writeSettlements.add(settlement);
   }
+
+  /// Drops a comment that never reached durable storage.
+  void dropUnsavedComment(String id) => _removeLocalComment(id);
 
   void _removeLocalComment(String id) {
     _store.removeWhere((c) => c.id == id);

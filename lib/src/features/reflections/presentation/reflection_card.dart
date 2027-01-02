@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/firebase/community_analytics_service.dart';
 import '../../../core/presentation/async_action_button.dart';
 import '../../../core/presentation/unbroken_body_text.dart';
-import '../../../core/theme/belong_text_styles.dart';
+import '../../../core/theme/refuge_text_styles.dart';
 
 import '../../bema_weekly/bema_weekly_post_body.dart';
 import '../../branding/presentation/brand_config_provider.dart';
@@ -21,6 +21,7 @@ import 'reaction_details_sheet.dart';
 import 'reflection_post_media.dart';
 import 'reflections_providers.dart';
 import 'threaded_discussion_sheet.dart';
+import '../../auth/presentation/demo_read_only_notice.dart';
 
 /// Card widget presenting an unhurried reflection and qualitative care reaction affirmations.
 class ReflectionCard extends ConsumerWidget {
@@ -50,7 +51,7 @@ class ReflectionCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = ref.watch(communityBrandConfigProvider);
     final isMeme = post.toneTag.contains('Meme');
-    final text = BelongTextStyles.of(context);
+    final text = RefugeTextStyles.of(context);
 
     String? currentUserId;
     try {
@@ -226,6 +227,10 @@ class ReflectionCard extends ConsumerWidget {
                           final messenger = ScaffoldMessenger.maybeOf(context);
                           if (messenger == null) return;
                           messenger.hideCurrentSnackBar();
+                          if (demoReadOnlyNoticeVisible()) {
+                            showDemoReadOnlyNotice(context);
+                            return;
+                          }
                           messenger.showSnackBar(
                             SnackBar(
                               key: Key('save_for_later_snackbar_${post.id}'),
@@ -298,7 +303,7 @@ class ReflectionCard extends ConsumerWidget {
             const SizedBox(height: 6),
             Builder(
               builder: (context) {
-                final spaceInfo = getBelongSpaceInfo(post.spaceKey);
+                final spaceInfo = getRefugeSpaceInfo(post.spaceKey);
                 return Container(
                   key: Key('saved_post_origin_space_${post.id}'),
                   padding: const .symmetric(horizontal: 8.0, vertical: 2.5),
