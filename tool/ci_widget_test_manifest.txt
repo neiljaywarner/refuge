@@ -5,7 +5,6 @@
 # not to every Dart line in the repository.
 # Headless patrolWidgetTest files in this list contribute to that lcov report.
 # Device `patrol test` and Maestro smoke stay outside it.
-
 test/bdd_features_test.dart
 test/core/appwrite/appwrite_config_test.dart
 test/core/appwrite/client_session_audit_admission_test.dart
@@ -296,3 +295,4 @@ test/widget_test.dart
 test/features/storage/gateway_session_token_test.dart
 test/features/storage/gateway_media_token_type_test.dart
 test/core/sync/saved_posts_cross_browser_test.dart
+test/features/reflections/powersync_feed_and_demo_firestore_test.dart

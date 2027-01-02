@@ -93,6 +93,9 @@ dependencies:
     path: packages/refuge_install_ui
   refuge_about_ui:
     path: packages/refuge_about_ui
+  refuge_directory_ui:
+    path: packages/refuge_directory_ui
+
 
 dev_dependencies:
   flutter_test:
