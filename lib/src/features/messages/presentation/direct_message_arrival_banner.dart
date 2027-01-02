@@ -41,6 +41,22 @@ void showDirectMessageBanner(String body) {
   );
 }
 
+/// The direct-message thread the member is looking at, or null.
+///
+/// The arrival banner reads this so a message for the open thread does not
+/// drop a banner over that thread (#1362).
+final openDirectMessageThreadIdProvider = StateProvider<String?>((ref) => null);
+
+/// True when an arriving message belongs to the thread on screen.
+bool isDirectMessageForOpenThread({
+  required String? messageThreadId,
+  required String? openThreadId,
+}) {
+  final incoming = messageThreadId?.trim() ?? '';
+  final open = openThreadId?.trim() ?? '';
+  return incoming.isNotEmpty && incoming == open;
+}
+
 /// Listens for a new direct message while Belong is open and shows a
 /// [MaterialBanner]. The first snapshot is the inbox the member already has,
 /// so it does not announce those. A message this member sent is skipped.
@@ -112,6 +128,14 @@ class _DirectMessageArrivalHostState extends ConsumerState<DirectMessageArrivalH
       if (change.type != DocumentChangeType.added) continue;
       final data = change.doc.data();
       if (data == null || data['senderId'] == uid) continue;
+      // The member is already reading this thread, so the message shows
+      // there and no banner is needed (#1362).
+      if (isDirectMessageForOpenThread(
+        messageThreadId: data['threadId']?.toString(),
+        openThreadId: ref.read(openDirectMessageThreadIdProvider),
+      )) {
+        continue;
+      }
       final sender = data['senderName']?.toString();
       final content = data['content']?.toString() ?? '';
       showDirectMessageBanner(
