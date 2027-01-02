@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:flutter/material.dart';
@@ -65,10 +67,12 @@ class RefugeMessagesView extends HookConsumerWidget {
       }
     }
 
+    final viewerId = ref.watch(directMessageViewerIdProvider);
+
     useEffect(() {
       if (initialThreads != null) return null;
-      final user = currentUser();
-      if (user == null) {
+      final uid = viewerId;
+      if (uid == null) {
         if (!allowSamples) {
           threads.value = const <MessageThread>[];
         }
@@ -84,20 +88,33 @@ class RefugeMessagesView extends HookConsumerWidget {
       }
       var cancelled = false;
       Future.microtask(() async {
-        final remote = await mailbox.loadThreads(user.uid);
-        if (cancelled) return;
-        if (remote.isNotEmpty) {
-          threads.value = remote;
-        } else if (!allowSamples) {
-          threads.value = const <MessageThread>[];
-        }
         final restored = await withStoredSampleReplies(threads.value);
         if (!cancelled) threads.value = restored;
       });
+      // Live updates (#1361): the stream emits the current threads first and
+      // again when a message arrives, so an open thread does not need a reload.
+      final subscription = mailbox
+          .watchThreads(uid)
+          .listen(
+            (remote) async {
+              if (cancelled) return;
+              final base = remote.isNotEmpty
+                  ? remote
+                  : allowSamples
+                  ? threads.value.where((thread) => thread.isSample).toList()
+                  : const <MessageThread>[];
+              final restored = await withStoredSampleReplies(base);
+              if (!cancelled) threads.value = restored;
+            },
+            onError: (Object _) {
+              // Keep the threads already shown.
+            },
+          );
       return () {
         cancelled = true;
+        unawaited(subscription.cancel());
       };
-    }, [mailbox, allowSamples]);
+    }, [mailbox, allowSamples, viewerId]);
 
     useEffect(() {
       final user = currentUser();
@@ -130,9 +147,17 @@ class RefugeMessagesView extends HookConsumerWidget {
     useEffect(() {
       final current = activeThread.value;
       if (current == null) return null;
-      if (eligibleThreadForBrand(threads: threads.value, id: current.id, bema: brand.isBema) ==
-          null) {
+      final latest = eligibleThreadForBrand(
+        threads: threads.value,
+        id: current.id,
+        bema: brand.isBema,
+      );
+      if (latest == null) {
         activeThread.value = null;
+      } else if (!identical(latest, current)) {
+        // Follow the stored thread so a new incoming message shows (#1361),
+        // keeping a reply this member sent that the store has not echoed yet.
+        activeThread.value = threadWithUnstoredOwnReplies(latest: latest, shown: current);
       }
       return null;
     }, [threads.value, brand.isBema]);
@@ -1105,4 +1130,42 @@ class _NewMessageModalSheet extends HookConsumerWidget {
       ),
     );
   }
+}
+
+/// The stored [latest] thread, plus replies from [shown] that this member sent
+/// and the store has not returned yet (#1361).
+///
+/// A reply is drawn right away with a local id, and the stored copy gets its
+/// own id, so a local reply counts as stored when a stored reply from this
+/// member has the same text. Each stored copy accounts for one local reply.
+MessageThread threadWithUnstoredOwnReplies({
+  required MessageThread latest,
+  required MessageThread shown,
+}) {
+  final latestIds = {for (final message in latest.messages) message.id};
+  final unmatchedStored = <String, int>{};
+  for (final message in latest.messages) {
+    if (message.isFromMe) {
+      unmatchedStored[message.content] = (unmatchedStored[message.content] ?? 0) + 1;
+    }
+  }
+  for (final message in shown.messages) {
+    if (message.isFromMe && latestIds.contains(message.id)) {
+      final count = unmatchedStored[message.content] ?? 0;
+      if (count > 0) unmatchedStored[message.content] = count - 1;
+    }
+  }
+  final pending = <DirectMessage>[];
+  for (final message in shown.messages) {
+    if (!message.isFromMe || latestIds.contains(message.id)) continue;
+    final count = unmatchedStored[message.content] ?? 0;
+    if (count > 0) {
+      unmatchedStored[message.content] = count - 1;
+      continue;
+    }
+    pending.add(message);
+  }
+  if (pending.isEmpty) return latest;
+  final messages = [...latest.messages, ...pending]..sort((a, b) => a.sentAt.compareTo(b.sentAt));
+  return latest.copyWith(messages: messages);
 }

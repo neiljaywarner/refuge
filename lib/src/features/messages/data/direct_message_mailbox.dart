@@ -56,6 +56,13 @@ abstract class DirectMessageMailbox {
 
   Future<List<MessageThread>> loadThreads(String currentUserId);
 
+  /// Live threads for [currentUserId] (#1361).
+  ///
+  /// Emits the current threads first, then again whenever a message this member
+  /// takes part in is added, changed, or removed, so an open thread shows an
+  /// incoming message without a reload.
+  Stream<List<MessageThread>> watchThreads(String currentUserId);
+
   Future<DirectMessageSendResult> sendMessage({
     required String senderId,
     required String senderName,
@@ -88,6 +95,17 @@ class InMemoryDirectMessageMailbox implements DirectMessageMailbox {
   final Map<String, StoredDirectMessage> _messages;
   final Map<String, Map<String, dynamic>> _users;
   final Set<String> _excludedUids;
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  void _notifyChanged() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  @override
+  Stream<List<MessageThread>> watchThreads(String currentUserId) async* {
+    yield await loadThreads(currentUserId);
+    yield* _changes.stream.asyncMap((_) => loadThreads(currentUserId));
+  }
 
   void seedUser(String uid, Map<String, dynamic> data) {
     _users[uid] = data;
@@ -103,6 +121,7 @@ class InMemoryDirectMessageMailbox implements DirectMessageMailbox {
 
   void cacheMessage(StoredDirectMessage message) {
     _messages[message.id] = message;
+    _notifyChanged();
   }
 
   @override
@@ -173,6 +192,7 @@ class InMemoryDirectMessageMailbox implements DirectMessageMailbox {
     );
     if (!allSample) {
       _messages[id] = message;
+      _notifyChanged();
     }
     final thread = _threadForMessage(
       message,
@@ -223,7 +243,9 @@ class InMemoryDirectMessageMailbox implements DirectMessageMailbox {
           (id.isNotEmpty && message.senderId == id) ||
           (name.isNotEmpty && message.senderName.trim().toLowerCase() == name),
     );
-    return before - _messages.length;
+    final removed = before - _messages.length;
+    if (removed > 0) _notifyChanged();
+    return removed;
   }
 }
 
@@ -311,6 +333,24 @@ class FirestoreDirectMessageMailbox implements DirectMessageMailbox {
     } catch (_) {
       return _offline.loadThreads(currentUserId);
     }
+  }
+
+  @override
+  Stream<List<MessageThread>> watchThreads(String currentUserId) {
+    final db = _db;
+    if (db == null) {
+      return _offline.watchThreads(currentUserId);
+    }
+    return db
+        .collection(collection)
+        .where('participantIds', arrayContains: currentUserId)
+        .snapshots()
+        .map((snap) {
+          final messages = snap.docs
+              .map((d) => StoredDirectMessage.fromMap(d.id, d.data()))
+              .toList();
+          return _threadsFromMessages(messages, currentUserId);
+        });
   }
 
   @override
