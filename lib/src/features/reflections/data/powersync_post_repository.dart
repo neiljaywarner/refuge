@@ -12,13 +12,15 @@ import 'local_account_scope.dart';
 import 'local_post_repository.dart';
 import 'pending_post_outbox.dart';
 import 'post_repository.dart';
+import 'powersync_local_reactions.dart';
 import 'powersync_queue_owner.dart';
 import 'reflections_post_repository.dart';
 
 /// PowerSync adapter for Belong reflections.
 ///
 /// Reads merge the local fallback with rows in `belong_posts`. Creates are
-/// written to `belong_posts`. Care reactions stay on the in-memory fallback.
+/// written to `belong_posts`. Care reactions are stored in a local-only table
+/// so they survive reload. This adapter never rewrites another member's post.
 class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   PowerSyncPostRepository({
     required this.database,
@@ -190,8 +192,10 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   }
 
   @override
-  Future<void> addReaction({required String postId, required String reactionType}) =>
-      fallback.addReaction(postId: postId, reactionType: reactionType);
+  Future<void> addReaction({required String postId, required String reactionType}) async {
+    await _ensurePost(postId);
+    await fallback.addReaction(postId: postId, reactionType: reactionType);
+  }
 
   @override
   Future<void> toggleReaction({
@@ -200,13 +204,28 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     required String userId,
     required String displayName,
     String? avatarUrl,
-  }) => fallback.toggleReaction(
-    postId: postId,
-    reactionType: reactionType,
-    userId: userId,
-    displayName: displayName,
-    avatarUrl: avatarUrl,
-  );
+  }) async {
+    await _ensurePost(postId);
+    await fallback.toggleReaction(
+      postId: postId,
+      reactionType: reactionType,
+      userId: userId,
+      displayName: displayName,
+      avatarUrl: avatarUrl,
+    );
+    final localFallback = fallback;
+    final post = localFallback is LocalPostRepository ? localFallback.cachedPost(postId) : null;
+    final uid = _viewerUid;
+    if (post == null || uid.isEmpty) return;
+    await saveLocalReactions(
+      database: database,
+      table: localPostReactionsTable,
+      userId: uid,
+      targetId: postId,
+      reactions: post.reactions,
+      reactionMembers: post.reactionMembers,
+    );
+  }
 
   @override
   Stream<List<Post>> watchPosts({required String spaceKey}) {
@@ -340,7 +359,21 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
         );
         continue;
       }
-      incoming.add(post);
+      final stored = await readLocalReactions(
+        database: database,
+        table: localPostReactionsTable,
+        userId: uid,
+        targetId: post.id,
+      );
+      incoming.add(
+        stored == null
+            ? post
+            : post.copyWith(
+                reactions: stored.reactions,
+                reactionMembers: stored.reactionMembers,
+                isSaved: post.isSaved,
+              ),
+      );
     }
     // An account change during the reaction reads must not restore the previous cache.
     if (generation != _sessionGeneration || !_signedIn || _viewerUid != uid) return;
@@ -362,6 +395,25 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     if (missing.isEmpty) return;
     if (localFallback is LocalPostRepository) localFallback.dropPostsById(missing);
     _absorbedIds.removeAll(missing);
+  }
+
+  Future<void> _ensurePost(String postId) async {
+    if (!_signedIn) return;
+    // Capture the session before the read. _absorb records the session only
+    // after this read returns, so an account change during the read could
+    // otherwise restore the previous member's post into the new cache.
+    final generation = _sessionGeneration;
+    final uid = _viewerUid;
+    try {
+      final row = await database.getOptional('SELECT data FROM belong_posts WHERE id = ?', [
+        postId,
+      ]);
+      if (generation != _sessionGeneration || !_signedIn || _viewerUid != uid) return;
+      final post = row == null ? null : _postFromData(row['data']);
+      if (post != null) await _absorb([post]);
+    } on Object {
+      return;
+    }
   }
 
   Future<List<Post>> _allLocalPosts() async {

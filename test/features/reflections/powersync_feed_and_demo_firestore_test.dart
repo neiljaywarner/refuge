@@ -86,6 +86,53 @@ void main() {
     expect(preProdDemoSkipsFirestore, isTrue);
   });
 
+  test('synced directory lists sample authors and skips the demo uid', () async {
+    final tempDir = await Directory.systemTemp.createTemp('directory-sync-');
+    final database = PowerSyncDatabase(
+      schema: Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]),
+      path: '${tempDir.path}/directory.db',
+    );
+    await database.initialize();
+    addTearDown(() async {
+      await database.close();
+      await tempDir.delete(recursive: true);
+    });
+
+    await database.execute(
+      'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+      [
+        'belong-sample-post-01',
+        'belong-sample-author-a',
+        'notes',
+        '{"id":"belong-sample-post-01","authorId":"belong-sample-author-a","authorName":"Community member","content":"Quiet morning.","spaceKey":"notes","timestamp":"2026-12-20T14:00:00.000Z"}',
+        '2026-12-20T14:00:00.000Z',
+      ],
+    );
+    await database.execute(
+      'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+      [
+        'demo-post',
+        kPreProdDemoUserId,
+        'notes',
+        '{"id":"demo-post","authorId":"demo-preprod-member","authorName":"Demo member","content":"Local only.","spaceKey":"notes","timestamp":"2026-12-20T14:00:00.000Z"}',
+        '2026-12-20T14:00:00.000Z',
+      ],
+    );
+
+    await database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', [
+      'owner',
+      kPreProdDemoUserId,
+    ]);
+    preProdDemoSessionStore.start(const PreProdDemoSession(token: 'demo-token'));
+    final members = await watchSyncedDirectoryMembers(database).first;
+    expect(members.map((member) => member.uid), contains('belong-sample-author-a'));
+    expect(members.map((member) => member.uid), isNot(contains(kPreProdDemoUserId)));
+    expect(
+      members.singleWhere((member) => member.uid == 'belong-sample-author-a').displayName,
+      'Community member',
+    );
+  });
+
   test('PowerSync comment repository does not expose Firestore', () async {
     final tempDir = await Directory.systemTemp.createTemp('comments-sync-');
     final database = PowerSyncDatabase(
@@ -156,6 +203,15 @@ void main() {
     );
     final reacted = await reopened.getPosts(spaceKey: 'notes');
     expect(reacted.singleWhere((post) => post.id == 'post-reload').reactions['Support'], 1);
+
+    final reloadedReactions = PowerSyncPostRepository(
+      database: database,
+      fallback: LocalPostRepository(isDevMode: false, initialPosts: []),
+      currentUid: () => 'member-a',
+    );
+    await reloadedReactions.adoptAccount('member-a');
+    final persisted = await reloadedReactions.getPosts(spaceKey: 'notes');
+    expect(persisted.singleWhere((post) => post.id == 'post-reload').reactions['Support'], 1);
 
     await database.execute('DELETE FROM belong_posts WHERE id = ?', ['post-reload']);
     final afterDelete = await reopened.getPosts(spaceKey: 'notes');
@@ -256,5 +312,127 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     final memberComments = await repo.getComments(postId: 'post-1');
     expect(memberComments.map((comment) => comment.id), contains('member-comment'));
+  });
+
+  test('demo directory lists nobody until the demo member owns the queue', () async {
+    final tempDir = await Directory.systemTemp.createTemp('directory-demo-owner-');
+    final database = PowerSyncDatabase(
+      schema: Schema([...refugeSyncSchemaFor().tables, syncOwnerTable]),
+      path: '${tempDir.path}/directory.db',
+    );
+    await database.initialize();
+    addTearDown(() async {
+      preProdDemoSessionStore.clear();
+      await database.close();
+      await tempDir.delete(recursive: true);
+    });
+    await database.execute(
+      'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+      [
+        'previous-post',
+        'member-previous',
+        'notes',
+        '{"id":"previous-post","authorId":"member-previous","authorName":"Previous member","content":"Hello.","spaceKey":"notes","timestamp":"2026-12-20T14:00:00.000Z"}',
+        '2026-12-20T14:00:00.000Z',
+      ],
+    );
+    await database.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', [
+      'owner',
+      'member-previous',
+    ]);
+
+    preProdDemoSessionStore.start(const PreProdDemoSession(token: 'demo-token'));
+    final beforeClaim = await watchSyncedDirectoryMembers(
+      database,
+      eligibilityRefresh: Duration.zero,
+    ).first;
+    expect(beforeClaim, isEmpty);
+
+    // Claiming the queue for the demo member clears the previous member's rows.
+    await database.writeTransaction((tx) async {
+      await tx.execute('SELECT powersync_clear(0)');
+      await tx.execute('DELETE FROM sync_owner');
+      await tx.execute('INSERT INTO sync_owner (id, uid) VALUES (?, ?)', [
+        'owner',
+        kPreProdDemoUserId,
+      ]);
+    });
+    await database.execute(
+      'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+      [
+        'sample-post',
+        'belong-sample-author-a',
+        'notes',
+        '{"id":"sample-post","authorId":"belong-sample-author-a","authorName":"Community member","content":"Quiet morning.","spaceKey":"notes","timestamp":"2026-12-20T14:00:00.000Z"}',
+        '2026-12-20T14:00:00.000Z',
+      ],
+    );
+    final afterClaim = await watchSyncedDirectoryMembers(
+      database,
+      eligibilityRefresh: Duration.zero,
+    ).first;
+    expect(afterClaim.map((member) => member.uid), ['belong-sample-author-a']);
+  });
+
+  test('synced directory drops opted-out and banned members and fails closed', () async {
+    final tempDir = await Directory.systemTemp.createTemp('directory-eligibility-');
+    final database = PowerSyncDatabase(
+      schema: refugeSyncSchemaFor(),
+      path: '${tempDir.path}/directory.db',
+    );
+    await database.initialize();
+    addTearDown(() async {
+      await database.close();
+      await tempDir.delete(recursive: true);
+    });
+    await database.execute(
+      'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+      [
+        'post-listed',
+        'member-listed',
+        'notes',
+        '{"id":"post-listed","authorId":"member-listed","authorName":"Listed member","content":"Hello.","spaceKey":"notes","timestamp":"2026-12-20T14:00:00.000Z"}',
+        '2026-12-20T14:00:00.000Z',
+      ],
+    );
+    await database.execute(
+      'INSERT INTO belong_posts (id, author_id, space_key, data, created_at) VALUES (?, ?, ?, ?, ?)',
+      [
+        'post-opted',
+        'member-opted',
+        'notes',
+        '{"id":"post-opted","authorId":"member-opted","authorName":"Opted member","content":"Hello.","spaceKey":"notes","timestamp":"2026-12-20T14:00:00.000Z"}',
+        '2026-12-20T14:00:00.000Z',
+      ],
+    );
+
+    final firestore = FakeFirebaseFirestore();
+    await firestore.collection('users').doc('member-listed').set({'listedInDirectory': true});
+    await firestore.collection('users').doc('member-opted').set({'listedInDirectory': false});
+    await firestore.collection('soft_deleted_users').doc('member-listed').set({
+      'userId': 'member-banned',
+      'softDeleted': true,
+    });
+
+    final members = await watchSyncedDirectoryMembers(
+      database,
+      firestore: firestore,
+      eligibilityRefresh: Duration.zero,
+    ).first;
+    expect(members.map((member) => member.uid), ['member-listed']);
+
+    await firestore.collection('users').doc('member-listed').set({'listedInDirectory': false});
+    final afterOptOut = await watchSyncedDirectoryMembers(
+      database,
+      firestore: firestore,
+      eligibilityRefresh: Duration.zero,
+    ).first;
+    expect(afterOptOut, isEmpty);
+
+    final closed = await watchSyncedDirectoryMembers(
+      database,
+      eligibilityRefresh: Duration.zero,
+    ).first;
+    expect(closed, isEmpty);
   });
 }

@@ -75,6 +75,18 @@ Schema refugeSyncSchemaFor({bool savedPostsUploadsEnabled = false}) => Schema([
     Column.text('data'),
     Column.text('created_at'),
   ]),
+  // Care reactions stay on this device. A PATCH of another member's post would
+  // be refused, and a refused PATCH must not delete the synced row.
+  const Table.localOnly('belong_local_post_reactions', [
+    Column.text('user_id'),
+    Column.text('target_id'),
+    Column.text('data'),
+  ]),
+  const Table.localOnly('belong_local_comment_reactions', [
+    Column.text('user_id'),
+    Column.text('target_id'),
+    Column.text('data'),
+  ]),
   ...preProdSampleTables,
   // Replies in sample threads are stored here so they survive reload (#1344).
   const Table('direct_messages', [
