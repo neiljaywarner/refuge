@@ -689,13 +689,17 @@ class _VoteTallyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final label = item.userVoted ? 'Remove vote for ${item.title}' : 'Vote for ${item.title}';
+    // The tooltip sits right above the card title. Repeating the title there
+    // made it look duplicated and overlapping for a moment on upvote (#1363).
+    // Screen readers still get the full label from Semantics.
+    final tooltip = item.userVoted ? 'Remove vote' : 'Upvote';
     return Semantics(
       label: label,
       identifier: 'vote_${item.id}',
       button: true,
       container: true,
       child: Tooltip(
-        message: label,
+        message: tooltip,
         child: OutlinedButton.icon(
           key: Key('vote_button_${item.id}'),
           style: OutlinedButton.styleFrom(
