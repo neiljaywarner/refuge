@@ -58,6 +58,7 @@ import 'features/reflections/presentation/preprod_sample_content_panel.dart';
 import 'features/reflections/presentation/quiet_digest_banner.dart';
 import 'features/reflections/presentation/reflection_card.dart';
 import 'features/reflections/presentation/reflection_composer.dart';
+import 'features/storage/data/inline_post_photo_upload.dart';
 import 'features/reflections/presentation/reflections_providers.dart';
 import 'features/reflections/presentation/space_navigation_bar.dart';
 import 'features/reflections/presentation/threaded_discussion_sheet.dart';
@@ -260,6 +261,12 @@ class RefugeHomeScreen extends HookConsumerWidget {
     }) async {
       if (selectedSpace.value == 'saved_for_later') {
         // Saved for later is a private bookmarks sanctuary; public reflections cannot be posted here.
+        return PostPublishStatus.failed;
+      }
+      final photoDestination = uploadedPhotoDestination;
+      if (photoDestination != null && photoDestination != selectedSpace.value) {
+        // Navigation changed the destination during the upload. Keep the draft
+        // instead of publishing the photo's reflection in a different space.
         return PostPublishStatus.failed;
       }
       final targetSpace = selectedSpace.value;

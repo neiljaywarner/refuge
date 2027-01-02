@@ -1,7 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'storage_repository.dart';
+
+final Object _photoDestinationKey = Object();
+
+/// The space that received the current uploaded photo, available while the
+/// composer hands that photo to its publish callback.
+String? get uploadedPhotoDestination => Zone.current[_photoDestinationKey] as String?;
+
+/// Publishes an uploaded photo with the space captured before the upload.
+Future<T> withUploadedPhotoDestination<T>(String space, Future<T> Function() submit) =>
+    runZoned(submit, zoneValues: {_photoDestinationKey: space});
 
 /// Raised when an inline photo cannot be uploaded to the media gateway.
 ///

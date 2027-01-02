@@ -124,7 +124,11 @@ void main() {
   group('ReflectionComposer photo publish', () {
     late List<String?> published;
 
-    Future<void> pumpComposer(WidgetTester tester, StorageRepository storage) async {
+    Future<void> pumpComposer(
+      WidgetTester tester,
+      StorageRepository storage, {
+      VoidCallback? onPublished,
+    }) async {
       published = [];
       await tester.pumpWidget(
         ProviderScope(
@@ -146,6 +150,7 @@ void main() {
                         String? imageUrl,
                       }) async {
                         published.add(imageUrl);
+                        onPublished?.call();
                         return PostPublishStatus.confirmed;
                       },
                 ),
@@ -221,6 +226,42 @@ void main() {
       await pumpComposer(tester, InMemoryStorageRepository());
       await publish(tester);
       expect(published, [_dataUrl]);
+    });
+
+    testWidgets('demo sessions publish the photo locally without uploading it', (tester) async {
+      preProdDemoSessionStore.start(PreProdDemoSession(token: _syncJwt()));
+      addTearDown(preProdDemoSessionStore.clear);
+      var requests = 0;
+      final storage = GatewayStorageRepository(
+        gatewayBaseUrl: _gateway,
+        getAuthToken: () async => _syncJwt(),
+        httpClient: MockClient((_) async {
+          requests++;
+          return http.Response(jsonEncode({'url': _hosted}), 200);
+        }),
+      );
+      await pumpComposer(tester, storage);
+      await publish(tester);
+      expect(requests, 0);
+      expect(published, [_dataUrl]);
+    });
+
+    testWidgets('publishes an uploaded photo with its original destination space', (tester) async {
+      final destinations = <String?>[];
+      final storage = GatewayStorageRepository(
+        gatewayBaseUrl: _gateway,
+        getAuthToken: () async => _syncJwt(),
+        httpClient: MockClient((_) async => http.Response(jsonEncode({'url': _hosted}), 200)),
+      );
+      await pumpComposer(
+        tester,
+        storage,
+        onPublished: () => destinations.add(uploadedPhotoDestination),
+      );
+      await publish(tester);
+      expect(published, [_hosted]);
+      expect(destinations, ['general_chat']);
+      expect(uploadedPhotoDestination, isNull);
     });
   });
 }

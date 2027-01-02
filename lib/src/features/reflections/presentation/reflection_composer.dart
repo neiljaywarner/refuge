@@ -11,6 +11,7 @@ import '../domain/post.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
 import '../../memes/domain/calm_meme.dart';
 import '../../auth/presentation/demo_read_only_notice.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 import '../../memes/presentation/meme_gallery_modal.dart';
 import '../../storage/data/inline_post_photo_upload.dart';
 import '../../storage/data/gateway_storage_repository.dart';
@@ -158,17 +159,24 @@ class ReflectionComposer extends HookWidget {
           ? specialInterestController.text.trim()
           : (selectedTone.value.contains('Meme') ? 'Faith & Neurodiversity' : null);
 
+      final toneTag = selectedTone.value;
+      final publishSpace = selectedSpace;
       isPublishing.value = true;
       try {
         var imageUrlToPublish = effectiveImageUrl;
+        var uploadedPhoto = false;
         final storage = _storageOrNull(context);
-        if (storage is GatewayStorageRepository && isInlineImageDataUrl(effectiveImageUrl)) {
+        // Demo posts stay on this device, including their attached photos.
+        if (!preProdDemoSessionStore.isActive &&
+            storage is GatewayStorageRepository &&
+            isInlineImageDataUrl(effectiveImageUrl)) {
           try {
             imageUrlToPublish = await uploadInlinePostPhoto(
               storage: storage,
               imageUrl: effectiveImageUrl,
-              spaceSlug: selectedSpace,
+              spaceSlug: publishSpace,
             );
+            uploadedPhoto = true;
           } on InlinePostPhotoUploadException catch (error) {
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
@@ -184,12 +192,15 @@ class ReflectionComposer extends HookWidget {
           if (!context.mounted) return;
         }
 
-        final status = await onSubmit(
+        Future<PostPublishStatus> submit() => onSubmit(
           content: text,
-          toneTag: selectedTone.value,
+          toneTag: toneTag,
           specialInterestTag: specialInterest,
           imageUrl: imageUrlToPublish,
         );
+        final status = uploadedPhoto
+            ? await withUploadedPhotoDestination(publishSpace, submit)
+            : await submit();
         if (!context.mounted) return;
 
         if (status == PostPublishStatus.failed) {
