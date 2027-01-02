@@ -70,7 +70,8 @@ void main() {
       fallback: _SwitchingPostRepository(() => claim('member-b')),
       currentUid: () => 'member-a',
     );
-    await late.createPost(_post('post-late', 'member-a'));
+    final refused = await late.createPost(_post('post-late', 'member-a'));
+    expect(refused.publishStatus, PostPublishStatus.failed);
     expect(await ids('belong_posts'), isNot(contains('post-late')));
   });
 
@@ -83,16 +84,20 @@ void main() {
       initialComments: [],
       currentUid: () => 'member-a',
     );
-    await comments.addComment(
-      Comment(
-        id: 'comment-late',
-        postId: 'post-1',
-        authorName: 'Community member',
-        content: 'Late comment',
-        timestamp: DateTime.utc(2026, 12, 27, 19),
+    await expectLater(
+      comments.addComment(
+        Comment(
+          id: 'comment-late',
+          postId: 'post-1',
+          authorName: 'Community member',
+          content: 'Late comment',
+          timestamp: DateTime.utc(2026, 12, 27, 19),
+        ),
       ),
+      throwsStateError,
     );
     expect(await ids('belong_comments'), isNot(contains('comment-late')));
+    expect(await comments.getComments(postId: 'post-1'), isEmpty);
   });
 
   test('a 403 on one queued delete does not block later uploads', () async {
