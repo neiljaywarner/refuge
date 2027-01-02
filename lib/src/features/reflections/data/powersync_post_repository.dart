@@ -44,6 +44,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   final _rejectedPostIds = <String>{};
   StreamSubscription<PowerSyncRejectedWrite>? _rejectionSub;
   Future<void>? _outboxReplay;
+  var _outboxReplayGeneration = 0;
 
   /// Stops listening for gateway refusals.
   Future<void> disposeRejections() async => _rejectionSub?.cancel();
@@ -111,7 +112,9 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   }
 
   @override
-  Future<Post> createPost(Post post) async {
+  Future<Post> createPost(Post post) => _createPost(post);
+
+  Future<Post> _createPost(Post post, {bool Function()? isCurrent}) async {
     final uid = (post.authorId ?? _viewerUid).trim();
     final authored = uid.isEmpty ? post : post.copyWith(authorId: uid);
     final saved = await fallback.createPost(authored);
@@ -122,6 +125,11 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     }
     // A failed fallback result was not saved anywhere; never queue it for upload.
     if (saved.publishStatus == PostPublishStatus.failed) return saved;
+    if (isCurrent != null && !isCurrent()) {
+      final localFallback = fallback;
+      if (localFallback is LocalPostRepository) localFallback.dropPostsById({saved.id});
+      return saved.copyWith(publishStatus: .failed);
+    }
     _rejectedPostIds.remove(saved.id);
     // Local durability is the PowerSync row. Mark confirmed so the composer
     // does not report a failed publish after the SQLite write.
@@ -149,6 +157,10 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
       final localFallback = fallback;
       if (localFallback is LocalPostRepository) localFallback.dropPostsById({stored.id});
       return stored.copyWith(publishStatus: .failed);
+    }
+    if (isCurrent != null && !isCurrent()) {
+      final localFallback = fallback;
+      if (localFallback is LocalPostRepository) localFallback.dropPostsById({stored.id});
     }
     return stored;
   }
@@ -425,14 +437,21 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
 
   /// Copies Firestore-era pending reflections into PowerSync after this
   /// adapter replaces [ReflectionsPostRepository] as the feed store.
-  Future<void> _replayPendingOutbox() {
-    final inFlight = _outboxReplay;
-    if (inFlight != null) return inFlight;
+  Future<void> _replayPendingOutbox() async {
+    while (_outboxReplay != null) {
+      final inFlight = _outboxReplay!;
+      final generation = _outboxReplayGeneration;
+      await inFlight;
+      if (generation == _sessionGeneration || !_signedIn) return;
+    }
     final replay = _replayPendingOutboxBody();
     _outboxReplay = replay;
-    return replay.whenComplete(() {
+    _outboxReplayGeneration = _sessionGeneration;
+    try {
+      await replay;
+    } finally {
       if (identical(_outboxReplay, replay)) _outboxReplay = null;
-    });
+    }
   }
 
   Future<void> _replayPendingOutboxBody() async {
@@ -461,8 +480,14 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
       } on Object {
         // A failed lookup must not drop the durable outbox item.
       }
+      // The member may have signed out or switched while the lookup ran.
+      // Keep the durable entry for the original account's next session.
+      if (generation != _sessionGeneration || !_signedIn || _viewerUid != uid) return;
       final authored = (post.authorId ?? '').trim().isEmpty ? post.copyWith(authorId: uid) : post;
-      final saved = await createPost(authored);
+      final saved = await _createPost(
+        authored,
+        isCurrent: () => generation == _sessionGeneration && _signedIn && _viewerUid == uid,
+      );
       if (saved.publishStatus != PostPublishStatus.failed) {
         await outbox.remove(post.id);
       }

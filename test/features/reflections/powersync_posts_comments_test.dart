@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -409,6 +410,65 @@ void main() {
       expect(await ids('belong_posts'), contains('post-outbox'));
       expect(await outbox.ids(), isNot(contains('post-outbox')));
     });
+
+    for (final nextAccount in <String?>[null, 'member-b']) {
+      test(
+        'outbox replay keeps the draft when session changes to ${nextAccount ?? 'signed out'} during lookup',
+        () async {
+          SharedPreferences.setMockInitialValues({});
+          final pending = Post(
+            id: 'post-outbox',
+            authorName: 'Community member',
+            spaceKey: 'general_chat',
+            toneTag: 'Support',
+            content: 'Queued before PowerSync opened.',
+            timestamp: DateTime.utc(2026, 12, 27, 18),
+            reactions: const {},
+            authorId: 'member-a',
+            publishStatus: PostPublishStatus.pending,
+          );
+          final outbox = PendingPostOutbox(environment: 'prod', accountId: 'member-a');
+          final fallback = LocalPostRepository(isDevMode: false, initialPosts: []);
+          expect(await outbox.enqueue(pending), isTrue);
+          late PowerSyncPostRepository repo;
+          var checks = 0;
+          Future<void>? switching;
+          repo = PowerSyncPostRepository(
+            database: database,
+            fallback: fallback,
+            currentUid: () {
+              checks++;
+              // The sixth identity check immediately precedes the database lookup.
+              if (checks == 6) {
+                scheduleMicrotask(() {
+                  switching = repo.adoptAccount(nextAccount);
+                });
+              }
+              return 'member-a';
+            },
+          );
+          addTearDown(repo.disposeRejections);
+          await repo.getPosts(spaceKey: 'general_chat');
+          expect(switching, isNotNull);
+          await switching;
+
+          expect(await outbox.ids(), contains('post-outbox'));
+          expect(await ids('belong_posts'), isNot(contains('post-outbox')));
+          expect(
+            (await fallback.getPosts(spaceKey: 'general_chat')).map((post) => post.id),
+            isNot(contains('post-outbox')),
+          );
+          expect(
+            (await repo.getPosts(spaceKey: 'general_chat')).map((post) => post.id),
+            isNot(contains('post-outbox')),
+          );
+
+          await repo.adoptAccount('member-a');
+          expect(await outbox.ids(), isNot(contains('post-outbox')));
+          expect(await ids('belong_posts'), contains('post-outbox'));
+        },
+      );
+    }
 
     test('a rejected post stays out of later feed reads', () async {
       final fallback = LocalPostRepository(isDevMode: false, initialPosts: []);
