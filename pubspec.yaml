@@ -75,6 +75,8 @@ dependencies:
     path: packages/refuge_moderation_ui
   refuge_drawing_canvas_ui:
     path: packages/refuge_drawing_canvas_ui
+  refuge_feedback_ui:
+    path: packages/refuge_feedback_ui
   refuge_image_crop_ui:
     path: packages/refuge_image_crop_ui
   refuge_search_ui:
