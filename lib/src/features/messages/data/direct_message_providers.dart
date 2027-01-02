@@ -36,10 +36,6 @@ final messageRecipientDirectoryProvider = FutureProvider<List<MessageRecipient>>
   return mailbox.loadDirectory(includeSamples: allowSamples, isProduction: flavor.isProduction);
 });
 
-/// The signed-in member whose direct messages the Messages view shows.
-///
-/// Null when nobody is signed in with Firebase (guest or pre-prod demo).
-/// Widget tests override this to stand in for a signed-in member.
 String? _viewerId(String? uid) {
   final trimmed = uid?.trim();
   return trimmed == null || trimmed.isEmpty ? null : trimmed;

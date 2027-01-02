@@ -68,10 +68,16 @@ class RefugeMessagesView extends HookConsumerWidget {
     }
 
     final viewerId = ref.watch(directMessageViewerIdProvider);
+    final shownViewer = useRef<String?>(viewerId);
 
     useEffect(() {
       if (initialThreads != null) return null;
       final uid = viewerId;
+      // Never carry one member's private messages over to another account.
+      if (shownViewer.value != uid) {
+        shownViewer.value = uid;
+        threads.value = baseThreads;
+      }
       if (uid == null) {
         if (!allowSamples) {
           threads.value = const <MessageThread>[];
@@ -87,9 +93,10 @@ class RefugeMessagesView extends HookConsumerWidget {
         };
       }
       var cancelled = false;
+      var sequence = 0;
       Future.microtask(() async {
         final restored = await withStoredSampleReplies(threads.value);
-        if (!cancelled) threads.value = restored;
+        if (!cancelled && sequence == 0) threads.value = restored;
       });
       // Live updates (#1361): the stream emits the current threads first and
       // again when a message arrives, so an open thread does not need a reload.
@@ -98,13 +105,15 @@ class RefugeMessagesView extends HookConsumerWidget {
           .listen(
             (remote) async {
               if (cancelled) return;
+              final current = ++sequence;
               final base = remote.isNotEmpty
                   ? remote
                   : allowSamples
                   ? threads.value.where((thread) => thread.isSample).toList()
                   : const <MessageThread>[];
               final restored = await withStoredSampleReplies(base);
-              if (cancelled) return;
+              // A newer snapshot already arrived; do not overwrite it.
+              if (cancelled || current != sequence) return;
               // Keep replies this member sent that the store has not echoed yet,
               // so going back to the list and reopening the thread still shows them.
               final shown = {for (final thread in threads.value) thread.id: thread};

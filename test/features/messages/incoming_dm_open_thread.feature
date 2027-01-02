@@ -22,3 +22,13 @@ Feature: Incoming direct messages appear in an open thread (#1361)
     And the other member sends "See you at the quiet table."
     Then "Thank you, see you there." appears once in the open thread
     And "See you at the quiet table." appears in the open thread without a reload
+
+  Scenario: Signing out clears the private thread that was open
+    Given a signed-in member has a direct message thread open
+    When the member signs out
+    Then the private conversation is no longer shown
+
+  Scenario: Switching accounts shows only the new account's conversations
+    Given a signed-in member has a direct message thread open
+    When a different member who is not in that conversation signs in
+    Then the private conversation is no longer shown

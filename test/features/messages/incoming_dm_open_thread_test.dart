@@ -145,4 +145,47 @@ void main() {
       expect(find.text('See you at the quiet table.'), findsOneWidget);
     },
   );
+
+  for (final nextViewer in <String?>[null, 'member-c']) {
+    final scenario = nextViewer == null
+        ? 'Signing out clears the private thread that was open'
+        : "Switching accounts shows only the new account's conversations";
+    testWidgets('Scenario: $scenario', (tester) async {
+      final mailbox = InMemoryDirectMessageMailbox();
+      mailbox.cacheMessage(
+        _stored(
+          id: 'first-message',
+          senderId: _other,
+          senderName: 'Member A',
+          content: 'Hello from the study group.',
+          sentAt: DateTime(2026, 12, 30, 9),
+        ),
+      );
+      final viewer = StateProvider<String?>((ref) => _viewer);
+      final container = ProviderContainer(
+        overrides: [
+          directMessageMailboxOverrideProvider.overrideWithValue(mailbox),
+          directMessageViewerIdProvider.overrideWith((ref) => ref.watch(viewer)),
+          messageRecipientIncludeSamplesProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: RefugeMessagesView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('thread-$_threadId')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hello from the study group.'), findsOneWidget);
+
+      container.read(viewer.notifier).state = nextViewer;
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hello from the study group.'), findsNothing);
+      expect(find.byKey(const Key('reply-message-field')), findsNothing);
+    });
+  }
 }
