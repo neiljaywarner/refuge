@@ -64,5 +64,7 @@ final commentRepositoryProvider = Provider<CommentRepository>((ref) {
   final isDevMode = !flavor.isProduction;
   final database = commentsDatabaseOrFirestore(isProduction: flavor.isProduction);
   if (database == null) return LocalCommentRepository(isDevMode: isDevMode);
-  return PowerSyncCommentRepository(database: database, isDevMode: isDevMode);
+  final repository = PowerSyncCommentRepository(database: database, isDevMode: isDevMode);
+  ref.onDispose(repository.disposeSync);
+  return repository;
 });
