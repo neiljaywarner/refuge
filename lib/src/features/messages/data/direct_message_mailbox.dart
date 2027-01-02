@@ -102,9 +102,39 @@ class InMemoryDirectMessageMailbox implements DirectMessageMailbox {
   }
 
   @override
-  Stream<List<MessageThread>> watchThreads(String currentUserId) async* {
-    yield await loadThreads(currentUserId);
-    yield* _changes.stream.asyncMap((_) => loadThreads(currentUserId));
+  Stream<List<MessageThread>> watchThreads(String currentUserId) {
+    late final StreamController<List<MessageThread>> controller;
+    StreamSubscription<void>? changes;
+    var loading = false;
+    var reloadQueued = false;
+
+    // Reload one at a time so an older load never lands after a newer one.
+    Future<void> reload() async {
+      if (loading) {
+        reloadQueued = true;
+        return;
+      }
+      loading = true;
+      try {
+        do {
+          reloadQueued = false;
+          final threads = await loadThreads(currentUserId);
+          if (!controller.isClosed) controller.add(threads);
+        } while (reloadQueued && !controller.isClosed);
+      } finally {
+        loading = false;
+      }
+    }
+
+    controller = StreamController<List<MessageThread>>(
+      onListen: () {
+        // Listen before the first load so a change during it is not lost.
+        changes = _changes.stream.listen((_) => unawaited(reload()));
+        unawaited(reload());
+      },
+      onCancel: () => changes?.cancel(),
+    );
+    return controller.stream;
   }
 
   void seedUser(String uid, Map<String, dynamic> data) {

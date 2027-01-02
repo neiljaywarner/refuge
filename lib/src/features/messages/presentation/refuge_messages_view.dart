@@ -104,7 +104,17 @@ class RefugeMessagesView extends HookConsumerWidget {
                   ? threads.value.where((thread) => thread.isSample).toList()
                   : const <MessageThread>[];
               final restored = await withStoredSampleReplies(base);
-              if (!cancelled) threads.value = restored;
+              if (cancelled) return;
+              // Keep replies this member sent that the store has not echoed yet,
+              // so going back to the list and reopening the thread still shows them.
+              final shown = {for (final thread in threads.value) thread.id: thread};
+              threads.value = [
+                for (final thread in restored)
+                  if (shown[thread.id] case final previous?)
+                    threadWithUnstoredOwnReplies(latest: thread, shown: previous)
+                  else
+                    thread,
+              ];
             },
             onError: (Object _) {
               // Keep the threads already shown.

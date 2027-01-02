@@ -18,6 +18,7 @@ Feature: Incoming direct messages appear in an open thread (#1361)
   Scenario: A reply sent from the open thread is not shown twice when the thread updates
     Given a signed-in member has a direct message thread open
     When I reply "Thank you, see you there."
+    And the store echoes my reply under its stored id
     And the other member sends "See you at the quiet table."
     Then "Thank you, see you there." appears once in the open thread
     And "See you at the quiet table." appears in the open thread without a reload

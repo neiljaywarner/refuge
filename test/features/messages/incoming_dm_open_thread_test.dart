@@ -127,6 +127,17 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('send-reply-button')));
       await tester.pumpAndSettle();
+      // The store echoes the reply under its own stored id.
+      thread.mailbox.cacheMessage(
+        _stored(
+          id: 'stored-own-reply',
+          senderId: _viewer,
+          senderName: 'Member B',
+          content: 'Thank you, see you there.',
+          sentAt: DateTime.now().add(const Duration(seconds: 1)),
+        ),
+      );
+      await tester.pumpAndSettle();
       thread.receiveFromOther('See you at the quiet table.');
       await tester.pumpAndSettle();
 
