@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:flutter/material.dart';
@@ -10,6 +12,7 @@ import '../../../core/presentation/system_insets.dart';
 import '../../notifications/presentation/notifications_controller.dart';
 import '../data/direct_message_mailbox.dart';
 import '../data/direct_message_providers.dart';
+import 'direct_message_arrival_banner.dart';
 import '../data/powersync_direct_message_store.dart';
 import '../domain/message_recipient.dart';
 import '../domain/message_thread.dart';
@@ -136,6 +139,22 @@ class RefugeMessagesView extends HookConsumerWidget {
       }
       return null;
     }, [threads.value, brand.isBema]);
+    // Tell the arrival banner which thread is on screen (#1362). Leaving the
+    // Messages tab disposes this view, which clears the open thread.
+    final openThreadId = activeThread.value?.id;
+    useEffect(() {
+      final notifier = ref.read(openDirectMessageThreadIdProvider.notifier);
+      // Riverpod forbids changing a provider while the tree builds or disposes.
+      Future.microtask(() {
+        if (context.mounted) notifier.state = openThreadId;
+      });
+      return () {
+        Future.microtask(() {
+          if (notifier.mounted && notifier.state == openThreadId) notifier.state = null;
+        });
+      };
+    }, [openThreadId]);
+
     final searchQuery = useState('');
     final searchController = useTextEditingController();
     final replyController = useTextEditingController();
