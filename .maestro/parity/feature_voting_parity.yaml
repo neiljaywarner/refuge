@@ -1,0 +1,36 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box Feature Voting parity (Belong 1.0 -> 1.1 RackNerd + PowerSync).
+# Parameterized: pass -e TARGET_URL=<url> and -e PARITY_MODE=<v1_firebase|v1_1_powersync>.
+# Requires BELONG_DEV_E2E_EMAIL and MAESTRO_TEST_PASSWORD — see ../subflows/dev_saved_account_home.yaml.
+name: "Feature Voting parity (open roadmap, verify cards & feedback sheet)"
+tags:
+  - parity
+  - feature-voting
+  - black-box
+---
+- launchApp:
+    clearState: false
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible: ".*Vote & Feedback.*"
+    timeout: 45000
+
+- assertVisible:
+    id: "feed_tab"
+- tapOn: ".*Vote & Feedback.*"
+
+- extendedWaitUntil:
+    visible: ".*Belong Roadmap & Feedback.*"
+    timeout: 15000
+- assertVisible: ".*Native iOS App Store and Google Play Apps.*"
+
+# Open Share Feedback sheet and assert 3 literal intents without mutating shared data.
+- tapOn: ".*Share Feedback.*"
+- assertVisible: ".*Works Great.*"
+- assertVisible: ".*Idea / Tweak.*"
+- assertVisible: ".*Bug / Confusing.*"
+- tapOn: ".*Idea / Tweak.*"
+- assertVisible: ".*What would make Belong clearer or calmer for you.*"
