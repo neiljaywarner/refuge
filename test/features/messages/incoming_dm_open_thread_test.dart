@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_mailbox.dart';
 import 'package:refuge4serverpod/src/features/messages/data/direct_message_providers.dart';
-import 'package:refuge4serverpod/src/features/messages/domain/message_recipient.dart';
 import 'package:refuge4serverpod/src/features/messages/domain/stored_direct_message.dart';
 import 'package:refuge4serverpod/src/features/messages/presentation/refuge_messages_view.dart';
 
