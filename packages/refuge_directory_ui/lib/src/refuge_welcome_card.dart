@@ -35,11 +35,18 @@ class RefugeWelcomeCard extends HookWidget {
     final busy = useState(false);
     final options = [...affiliation.options, affiliation.nonMemberOption];
 
-    void skip() {
+    void finish(VoidCallback action) {
       if (busy.value) return;
       busy.value = true;
-      onSkip();
+      try {
+        action();
+      } finally {
+        // A host that stays on this card, including after a failed save, can try again.
+        if (context.mounted) busy.value = false;
+      }
     }
+
+    void skip() => finish(onSkip);
 
     void save() {
       if (busy.value) return;
@@ -53,8 +60,7 @@ class RefugeWelcomeCard extends HookWidget {
         validationError.value = affiliation.requiredError;
         return;
       }
-      busy.value = true;
-      onSave(name, chosen.isEmpty ? null : chosen);
+      finish(() => onSave(name, chosen.isEmpty ? null : chosen));
     }
 
     return Scaffold(

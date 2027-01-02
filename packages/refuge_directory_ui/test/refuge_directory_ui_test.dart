@@ -318,9 +318,33 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_key('first_visit_save_button'));
       await tester.pump();
-      await tester.tap(_key('first_visit_save_button'), warnIfMissed: false);
 
       expect(saved, [('Sarah', 'Visitor')]);
+      expect(tester.widget<FilledButton>(_key('first_visit_save_button')).onPressed, isNotNull);
+    });
+
+    testWidgets('a failed save leaves Save and Skip available', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefugeWelcomeCard(
+            affiliation: _affiliation,
+            onSave: (_, _) => throw StateError('save failed'),
+            onSkip: () {},
+          ),
+        ),
+      );
+
+      await tester.enterText(_key('first_visit_display_name_field'), 'Sarah');
+      await tester.tap(_key('first_visit_church_affiliation_field'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Visitor'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('first_visit_save_button'));
+      await tester.pump();
+
+      expect(tester.takeException(), isStateError);
+      expect(tester.widget<FilledButton>(_key('first_visit_save_button')).onPressed, isNotNull);
+      expect(tester.widget<OutlinedButton>(_key('first_visit_skip_button')).onPressed, isNotNull);
     });
 
     testWidgets('skip needs no fields', (tester) async {
