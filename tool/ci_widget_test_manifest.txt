@@ -233,6 +233,7 @@ test/features/reflections/post_creation_menu_test.dart
 test/features/reflections/post_repository_factory_test.dart
 test/features/reflections/powersync_posts_comments_owner_test.dart
 test/features/reflections/powersync_posts_comments_test.dart
+test/features/reflections/powersync_upload_rejection_test.dart
 test/features/reflections/powersync_saved_posts_live_wiring_test.dart
 test/features/reflections/preprod_sample_content_panel_test.dart
 test/features/reflections/presentation/ux_wave1_tone_and_digest_test.dart

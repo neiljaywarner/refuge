@@ -187,6 +187,25 @@ class LocalCommentRepository implements CommentRepository {
   Query<Map<String, dynamic>> _threadQuery(FirebaseFirestore fs, String postId) =>
       fs.collection(collectionName).where('postId', isEqualTo: postId);
 
+  /// Copies synced comments into the in-memory thread so reactions can find them.
+  void absorbSyncedComments(Iterable<Comment> comments) => _mergeRemote(comments);
+
+  /// Comment currently held in the in-memory thread, if any.
+  Comment? cachedComment(String id) {
+    final index = _store.indexWhere((comment) => comment.id == id);
+    return index == -1 ? null : _store[index];
+  }
+
+  /// Removes synced comments copied into this thread so sign-out hides them.
+  void dropCommentsById(Set<String> ids) {
+    if (ids.isEmpty) return;
+    final before = _store.length;
+    _store.removeWhere((comment) => ids.contains(comment.id));
+    if (_store.length != before && !_controller.isClosed) {
+      _controller.add(List.unmodifiable(_store));
+    }
+  }
+
   /// Merges remote comments into [_store] by id and notifies listeners when
   /// anything changed. Remote copies replace local ones so other members'
   /// reactions show up.
@@ -285,6 +304,9 @@ class LocalCommentRepository implements CommentRepository {
     if (_writeSettlements.isClosed) return;
     _writeSettlements.add(settlement);
   }
+
+  /// Drops a comment that never reached durable storage.
+  void dropUnsavedComment(String id) => _removeLocalComment(id);
 
   void _removeLocalComment(String id) {
     _store.removeWhere((c) => c.id == id);
