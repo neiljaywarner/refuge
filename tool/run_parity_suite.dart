@@ -7,6 +7,14 @@ import 'dart:io';
 /// Usage:
 ///   dart run tool/run_parity_suite.dart --target <url> [--mode v1_firebase]
 ///   dart run tool/run_parity_suite.dart --compare <v1.json> <v1_1.json>
+///
+/// The flows come from `--parity-dir` (default `.maestro/parity`) in the checkout
+/// where the runner executes. Run each build against that branch's own flows:
+/// develop changed some flows on purpose. For example, after #1270 develop's
+/// `events_bema_parity.yaml` expects the Coming Soon placeholder for Actually
+/// Autistic Events, while main's copy expects the sample event cards. Running
+/// main's flows against a develop build reports that design difference as a
+/// failure (see #1323).
 Future<void> main(List<String> args) async {
   final compareIdx = args.indexOf('--compare');
   if (compareIdx >= 0 && compareIdx + 2 < args.length) {
