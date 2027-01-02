@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_flavor.dart';
@@ -35,15 +36,22 @@ class OtherSiteNotice {
 }
 
 /// Small info icon. Opens a dialog with this site and the other site's URL.
+///
+/// User-facing release builds hide this control so Belong never shows another
+/// deployment's domain. Debug builds keep it for developers.
 class OtherSiteInfoButton extends StatelessWidget {
-  const OtherSiteInfoButton({super.key, this.flavor});
+  const OtherSiteInfoButton({super.key, this.flavor, this.debugMode = kDebugMode});
 
   /// Defaults to the compile-time `FLAVOR` dart-define, which is `dev`
   /// when the define is absent.
   final AppFlavor? flavor;
 
+  /// Defaults to [kDebugMode]. Pass false to assert the user-facing hide path.
+  final bool debugMode;
+
   @override
   Widget build(BuildContext context) {
+    if (!debugMode) return const SizedBox.shrink();
     final notice = OtherSiteNotice.forFlavor(flavor ?? _compileTimeFlavor);
     return IconButton(
       key: const Key('other_site_info_button'),
