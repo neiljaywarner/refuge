@@ -24,6 +24,7 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     required this.database,
     required this.fallback,
     String? Function()? currentUid,
+    this.existingPostLookup,
   }) : _currentUid = currentUid ?? _firebaseUid {
     _rejectionSub = powerSyncUploadRejectionBus.events.listen(_onRejectedWrite);
   }
@@ -31,6 +32,12 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
   final PowerSyncDatabase database;
   final PostRepository fallback;
   final String? Function() _currentUid;
+
+  /// Optional `belong_posts` existence check used while replaying the outbox.
+  ///
+  /// Production leaves this null and queries [database]. Tests inject a
+  /// wrapper that pauses so a sign-out can land while the lookup is in flight.
+  final Future<bool> Function(String postId)? existingPostLookup;
 
   /// Session set by [adoptAccount]. Until the auth gate adopts an account, the
   /// signed-in Firebase user decides whether cached rows are readable.
@@ -418,10 +425,16 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
     for (final post in pending) {
       if (generation != _sessionGeneration || !_signedIn || _viewerUid != uid) return;
       try {
-        final existing = await database.getOptional('SELECT id FROM belong_posts WHERE id = ?', [
-          post.id,
-        ]);
-        if (existing != null) {
+        final lookup = existingPostLookup;
+        final exists = lookup != null
+            ? await lookup(post.id)
+            : (await database.getOptional('SELECT id FROM belong_posts WHERE id = ?', [post.id])) !=
+                  null;
+        if (exists) {
+          // A sign-out during the lookup must not drop the durable outbox item.
+          if (generation != _sessionGeneration || !_signedIn || _viewerUid != uid) {
+            return;
+          }
           await outbox.remove(post.id);
           continue;
         }
@@ -436,6 +449,14 @@ class PowerSyncPostRepository implements PostRepository, AccountScopedCache {
         authored,
         isCurrent: () => generation == _sessionGeneration && _signedIn && _viewerUid == uid,
       );
+      // Recheck after createPost. A session change during the write must keep
+      // the outbox item and must not leave the draft in the fallback.
+      if (generation != _sessionGeneration || !_signedIn || _viewerUid != uid) {
+        if (localFallback is LocalPostRepository) {
+          localFallback.dropPostsById({saved.id, post.id});
+        }
+        return;
+      }
       if (saved.publishStatus != PostPublishStatus.failed) {
         await outbox.remove(post.id);
       }
