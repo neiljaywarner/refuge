@@ -30,7 +30,10 @@ test/core/preview_mode_test.dart
 test/core/sync/feature_votes_powersync_bootstrap_test.dart
 test/core/sync/preprod_demo_connector_test.dart
 test/core/sync/preprod_demo_expiry_test.dart
+test/core/sync/redbot_1218_findings_test.dart
 test/core/sync/secure_origin_test.dart
+test/core/sync/shutdown_drain_1223_test.dart
+test/core/sync/upload_lock_1223_test.dart
 test/core/theme/refuge_text_styles_test.dart
 test/features/about/about_build_stamp_test.dart
 test/features/accessibility/large_font_feed_viewport_test.dart
@@ -150,6 +153,7 @@ test/features/install/phone_install_guide_test.dart
 test/features/memes/attach_media_turns_test.dart
 test/features/memes/calm_meme_and_gif_test.dart
 test/features/memes/giphy_search_test.dart
+test/features/messages/powersync_direct_message_store_test.dart
 test/features/messages/refuge_messages_search_and_compose_test.dart
 test/features/messages/direct_message_banner_test.dart
 test/features/messages/direct_message_directory_filtering_test.dart
@@ -162,6 +166,7 @@ test/features/messages/member_notification_store_test.dart
 test/features/messages/message_recipient_test.dart
 test/features/messages/mocked_direct_messages_test.dart
 test/features/messages/notification_home_redirect_test.dart
+test/features/messages/sample_thread_reply_reload_test.dart
 test/features/mux/belong_qa_mux_screen_test.dart
 test/features/mux/mux_video_service_test.dart
 test/features/navigation/belong_bottom_nav_bar_test.dart
@@ -227,6 +232,7 @@ test/features/reflections/post_creation_menu_test.dart
 test/features/reflections/post_repository_factory_test.dart
 test/features/reflections/powersync_posts_comments_owner_test.dart
 test/features/reflections/powersync_posts_comments_test.dart
+test/features/reflections/powersync_upload_rejection_test.dart
 test/features/reflections/powersync_saved_posts_live_wiring_test.dart
 test/features/reflections/preprod_sample_content_panel_test.dart
 test/features/reflections/presentation/ux_wave1_tone_and_digest_test.dart
@@ -286,3 +292,5 @@ test/tool/session_audit_wiki_test.dart
 test/tool/verify_preprod_health_test.dart
 test/tool/web_pwa_smoke_guard_test.dart
 test/widget_test.dart
+test/features/storage/gateway_session_token_test.dart
+test/features/storage/gateway_media_token_type_test.dart
