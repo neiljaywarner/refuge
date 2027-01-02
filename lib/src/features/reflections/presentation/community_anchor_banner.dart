@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../core/config/app_flavor.dart';
 import '../../../core/firebase/organizer_remote_config_service.dart';
 import '../../about/presentation/about_refuge_dialog.dart';
 import '../../branding/presentation/brand_config_provider.dart';
@@ -23,7 +22,6 @@ class CommunityAnchorBanner extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final remoteConfig = ref.watch(organizerRemoteConfigProvider);
-    final flavor = ref.watch(appFlavorProvider);
     if (!remoteConfig.bannerEnabled) {
       return const SizedBox.shrink();
     }
@@ -44,7 +42,6 @@ class CommunityAnchorBanner extends HookConsumerWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final showDomainInline = !largeText && constraints.maxWidth >= 460;
           final titleLines = largeText ? 2 : 1;
           final brand = ref.watch(communityBrandConfigProvider);
           final aboutButton = _BannerAboutButton(
@@ -105,36 +102,7 @@ class CommunityAnchorBanner extends HookConsumerWidget {
                 child: Column(
                   crossAxisAlignment: .start,
                   mainAxisSize: .min,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(child: title),
-                        if (showDomainInline &&
-                            !ref.watch(communityBrandConfigProvider).isBema) ...[
-                          const Gap(4),
-                          // A second Flexible would take half this row. The
-                          // domain keeps only the width it needs, up to a cap.
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.32),
-                            child: Text(
-                              '• ${flavor.shortDomainLabel}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isContrast
-                                    ? Colors.white70
-                                    : Theme.of(context).textTheme.bodySmall?.color
-                                          ?.withValues(alpha: 0.7),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const Gap(1),
-                    message,
-                  ],
+                  children: [title, const Gap(1), message],
                 ),
               ),
               const Gap(6),

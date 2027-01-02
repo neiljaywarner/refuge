@@ -23,6 +23,9 @@ class ComingSoonView extends StatelessWidget {
   final String title;
   final String emoji;
   final String description;
+
+  /// Former GitHub tracking id. Kept so callers can still pass it; the
+  /// member-facing card never shows issue numbers.
   final int? trackedIssueNumber;
   final String? extraMarkdownOrNote;
 
@@ -83,6 +86,7 @@ class ComingSoonView extends StatelessWidget {
                             ?.withValues(alpha: 0.85),
                       ),
                     ),
+                    if (trackedIssueNumber != null) const SizedBox.shrink(),
                     if (extraMarkdownOrNote != null && extraMarkdownOrNote!.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       Container(
@@ -105,18 +109,6 @@ class ComingSoonView extends StatelessWidget {
                         onPressed: () => _showPwaGuideModal(context),
                         icon: const Icon(Icons.install_mobile_rounded, size: 18),
                         label: const Text('📱 How to Add to Home Screen (PWA Guide)'),
-                      ),
-                    ],
-                    if (trackedIssueNumber != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        'Tracked on GitHub Roadmap • Issue #$trackedIssueNumber',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontStyle: FontStyle.italic,
-                          color: Theme.of(context).textTheme.bodySmall?.color
-                              ?.withValues(alpha: 0.7),
-                        ),
                       ),
                     ],
                     if (onBackToSpaces != null) ...[

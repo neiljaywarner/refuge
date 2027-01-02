@@ -76,8 +76,9 @@ void main() {
         of: find.byType(ComingSoonView),
         matching: find.text('Tracked on GitHub Roadmap • Issue #28'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
+    expect(find.textContaining('Issue #'), findsNothing);
     expect(
       find.descendant(of: find.byType(ComingSoonView), matching: find.text('Back to spaces')),
       findsOneWidget,

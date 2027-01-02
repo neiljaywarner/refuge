@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge4serverpod/src/features/reflections/presentation/community_anchor_banner.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/text_scale.dart';
 import 'large_text_surfaces.dart';
@@ -73,7 +74,7 @@ void main() {
     }
   });
 
-  testWidgets('inline domain does not take half the banner title', (tester) async {
+  testWidgets('welcome banner does not show another deployment domain', (tester) async {
     final session = await pumpWithTextScale(
       tester,
       const CommunityAnchorBanner(primaryColor: Color(0xFF2E6B56), isContrast: false),
@@ -82,11 +83,28 @@ void main() {
       shell: (child) => ProviderScope(child: child),
     );
 
-    final domain = tester.getSize(find.textContaining('belongonthespectrum.web.app'));
-    final titleSize = tester.getSize(find.text('Welcome to Belong on the Spectrum'));
-    // Two Flexible children would split this row. The title then keeps more
-    // width than the capped domain.
-    expect(titleSize.width, greaterThan(domain.width + 40));
+    expect(find.text('Welcome to Belong on the Spectrum'), findsOneWidget);
+    expect(find.textContaining('belongonthespectrum.web.app'), findsNothing);
+    expect(find.textContaining('dev-belongonthespectrum.web.app'), findsNothing);
+    expect(find.textContaining('refugesite.com'), findsNothing);
+    session.check();
+  });
+
+  testWidgets('saved-post notice dismisses instead of staying on screen', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final session = await pumpHomeAtScale(tester, 1, surface: const Size(1200, 2400));
+    final bookmark = find.byKey(const Key('save_post_button_1'));
+    expect(bookmark, findsOneWidget);
+    await tester.ensureVisible(bookmark);
+    await tester.tap(bookmark);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('🔖 Saved to your private Saved for Later space.'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('🔖 Saved to your private Saved for Later space.'), findsNothing);
     session.check();
   });
 }
