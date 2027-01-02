@@ -101,6 +101,7 @@ test/features/feedback/feature_votes_queue_hardening_test.dart
 test/features/feedback/feature_votes_repository_slice_test.dart
 test/features/feedback/feature_voting_unit_test.dart
 test/features/feedback/feature_voting_widget_test.dart
+test/features/feedback/vote_card_title_steady_test.dart
 test/features/feedback/feedback_drawing_test.dart
 test/features/feedback/feedback_sheet_safe_area_test.dart
 test/features/feedback/feedback_source_stamp_test.dart
