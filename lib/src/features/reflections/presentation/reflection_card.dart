@@ -235,6 +235,7 @@ class ReflectionCard extends ConsumerWidget {
                             SnackBar(
                               key: Key('save_for_later_snackbar_${post.id}'),
                               duration: const Duration(seconds: 4),
+                              persist: false,
                               behavior: SnackBarBehavior.floating,
                               content: Row(
                                 children: [
