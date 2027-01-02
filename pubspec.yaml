@@ -95,6 +95,8 @@ dependencies:
     path: packages/refuge_about_ui
   refuge_directory_ui:
     path: packages/refuge_directory_ui
+  refuge_messages_ui:
+    path: packages/refuge_messages_ui
 
 
 dev_dependencies:
