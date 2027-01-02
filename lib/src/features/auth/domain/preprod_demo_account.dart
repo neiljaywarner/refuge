@@ -90,3 +90,7 @@ class PreProdDemoSessionStore extends ChangeNotifier {
 
 /// Process-wide demo session state.
 final preProdDemoSessionStore = PreProdDemoSessionStore();
+
+/// True while a pre-prod demo session is active. Demo traffic must not open
+/// Cloud Firestore: the session has no Firebase user, and rules deny it.
+bool get preProdDemoSkipsFirestore => preProdDemoSessionStore.isActive;

@@ -5,6 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../auth/domain/preprod_demo_account.dart';
+import '../../profile/data/member_directory_store.dart';
 import '../../profile/domain/member_profile.dart';
 import '../domain/ban_standing.dart';
 import '../domain/soft_deleted_user.dart';
@@ -211,6 +213,7 @@ class FirestoreAdminBanningRepository implements AdminBanningRepository {
   static const String bannedUidCollection = 'banned_uids';
 
   FirebaseFirestore? get firestore {
+    if (preProdDemoSkipsFirestore) return null;
     if (customFirestore != null) return customFirestore;
     try {
       if (Firebase.apps.isNotEmpty) {
@@ -445,6 +448,8 @@ final adminBanningRepositoryProvider = Provider<AdminBanningRepository>((ref) {
 
 /// Reactive stream provider for all currently soft-deleted / banned users.
 final bannedUsersStreamProvider = StreamProvider<List<SoftDeletedUser>>((ref) {
+  final demo = ref.watch(preProdDemoActiveProvider);
+  if (demo) return Stream.value(const []);
   final repo = ref.watch(adminBanningRepositoryProvider);
   return repo.watchBannedUsers();
 });
@@ -452,7 +457,7 @@ final bannedUsersStreamProvider = StreamProvider<List<SoftDeletedUser>>((ref) {
 /// Evaluates if a given member display name, email, or user ID is soft-deleted.
 final isMemberBannedProvider = Provider.family<bool, String>((ref, memberNameOrId) {
   final listAsync = ref.watch(bannedUsersStreamProvider);
-  final list = listAsync.value ?? const <SoftDeletedUser>[];
+  final list = listAsync.valueOrNull ?? const <SoftDeletedUser>[];
   return isIdentityBanned(
     bans: list,
     userId: memberNameOrId,
@@ -469,7 +474,7 @@ final banRefusalVisibleProvider = StateProvider<bool>((ref) => false);
 final isCurrentMemberBannedProvider = Provider<bool>((ref) {
   final profile = ref.watch(memberProfileProvider);
   if (!profile.isSignedIn) return false;
-  final list = ref.watch(bannedUsersStreamProvider).value ?? const <SoftDeletedUser>[];
+  final list = ref.watch(bannedUsersStreamProvider).valueOrNull ?? const <SoftDeletedUser>[];
   return isIdentityBanned(
     bans: list,
     userId: profile.userId,
