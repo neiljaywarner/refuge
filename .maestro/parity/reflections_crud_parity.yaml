@@ -1,0 +1,42 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box Reflections composer parity (Belong 1.0 -> 1.1 RackNerd + PowerSync).
+# Verifies spaces -> General Chat -> composer sheet -> Publish button (read-only guard;
+# full create/edit/delete runs against dedicated test accounts).
+# Parameterized: pass -e TARGET_URL=<url> and -e PARITY_MODE=<v1_firebase|v1_1_powersync>.
+name: "Reflections CRUD parity (General Chat composer entry & publish control)"
+tags:
+  - parity
+  - reflections
+  - black-box
+---
+- launchApp:
+    clearState: false
+
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+
+- extendedWaitUntil:
+    visible:
+      id: "spaces_tab"
+    timeout: 45000
+- tapOn:
+    id: "spaces_tab"
+
+- extendedWaitUntil:
+    visible: ".*General Chat.*"
+    timeout: 20000
+- tapOn:
+    text: ".*General Chat.*"
+    index: 0
+
+- extendedWaitUntil:
+    visible: ".*Share an unhurried thought.*"
+    timeout: 20000
+- tapOn: ".*Share an unhurried thought.*"
+
+- extendedWaitUntil:
+    visible: "Publish Reflection"
+    timeout: 10000
+- assertVisible:
+    id: "reflection_composer"
+- assertVisible: "Publish Reflection"
