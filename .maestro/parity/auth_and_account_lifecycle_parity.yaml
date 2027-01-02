@@ -1,0 +1,34 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box Auth & Account Lifecycle parity (Belong 1.0 -> 1.1 RackNerd + PowerSync).
+# Read-only navigation on sign-in wall — does NOT create accounts or send reset emails.
+# Parameterized: pass -e TARGET_URL=<url> and -e PARITY_MODE=<v1_firebase|v1_1_powersync>.
+name: "Auth lifecycle parity (sign-in wall, reset screen, register screen)"
+tags:
+  - parity
+  - auth
+  - black-box
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: ".*Sign in to Belong on the Spectrum.*"
+    timeout: 45000
+- assertVisible: ".*Don't have an account\\?.*"
+- assertVisible: ".*Register.*"
+- assertVisible: ".*Forgotten password\\?.*"
+
+- tapOn: ".*Forgotten password\\?.*"
+- extendedWaitUntil:
+    visible: ".*Reset your password.*"
+    timeout: 15000
+- assertVisible: ".*Reset password.*"
+- back
+- assertVisible: ".*Sign in to Belong on the Spectrum.*"
+
+- tapOn: ".*Register.*"
+- extendedWaitUntil:
+    visible: ".*Register.*"
+    timeout: 15000
+- assertVisible: ".*Already have an account\\?.*"
+- back
+- assertVisible: ".*Sign in to Belong on the Spectrum.*"
