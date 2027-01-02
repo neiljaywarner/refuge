@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:refuge_messages_ui/refuge_messages_ui.dart';
 
 import '../../auth/domain/preprod_demo_account.dart';
 import '../../notifications/data/notification_permissions_service.dart';
@@ -11,36 +12,12 @@ import '../../notifications/domain/direct_message_push_policy.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-/// Messenger for the root [MaterialApp]. A banner needs this because the
-/// arrival listener is not under a particular screen's [BuildContext].
+/// Messenger for the root [MaterialApp].
 final GlobalKey<ScaffoldMessengerState> rootScaffoldMessengerKey =
-    GlobalKey<ScaffoldMessengerState>();
-
-/// Recent banner bodies, so a Firestore snapshot and a foreground push for
-/// the same message do not stack two banners.
-final Set<String> _shownBannerBodies = <String>{};
+    RefugeMessageArrivalBanner.messengerKey;
 
 /// Shows the ordinary in-app banner. Used only while the app is open.
-/// A closed app uses the system notification instead.
-void showDirectMessageBanner(String body) {
-  final trimmed = body.trim();
-  if (trimmed.isEmpty || !_shownBannerBodies.add(trimmed)) return;
-  final messenger = rootScaffoldMessengerKey.currentState;
-  if (messenger == null) {
-    _shownBannerBodies.remove(trimmed);
-    return;
-  }
-  messenger.clearMaterialBanners();
-  messenger.showMaterialBanner(
-    MaterialBanner(
-      content: Text(trimmed),
-      leading: const Icon(Icons.message_outlined),
-      actions: [
-        TextButton(onPressed: messenger.hideCurrentMaterialBanner, child: const Text('Dismiss')),
-      ],
-    ),
-  );
-}
+void showDirectMessageBanner(String body) => RefugeMessageArrivalBanner.show(body);
 
 /// Listens for a new direct message while Belong is open and shows a
 /// [MaterialBanner]. The first snapshot is the inbox the member already has,

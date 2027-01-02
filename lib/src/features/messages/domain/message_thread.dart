@@ -1,79 +1,31 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../core/formatting/relative_date.dart';
+import 'package:refuge_messages_ui/refuge_messages_ui.dart';
 
-/// Represents a single message exchange in a direct message thread.
-@immutable
-class DirectMessage {
-  const DirectMessage({
-    required this.id,
-    required this.senderName,
-    required this.isFromMe,
-    required this.content,
-    required this.sentAt,
-  });
-
-  final String id;
-  final String senderName;
-  final bool isFromMe;
-  final String content;
-  final DateTime sentAt;
-
-  /// Same relative or calendar label as [MessageThread.formattedDate],
-  /// using this message's [sentAt].
-  String formattedDate([DateTime? clockNow]) => formatRelativeDate(sentAt, clockNow);
-}
+typedef DirectMessage = RefugeDirectMessage;
 
 /// A conversation thread between members in the Belong community.
 @immutable
-class MessageThread {
+class MessageThread extends RefugeMessageThread {
   const MessageThread({
-    required this.id,
-    required this.participantName,
-    required this.avatarInitials,
-    required this.previewSnippet,
-    required this.lastActivity,
-    this.subject,
-    this.messageType = 'Direct',
-    this.groupName,
-    this.recipientNames = const [],
-    this.participantIds = const [],
-    this.recipientIds = const [],
-    this.isSample = false,
-    this.unreadCount = 0,
-    this.isBatchedDigest = true,
-    this.messages = const [],
+    required super.id,
+    required super.participantName,
+    required super.avatarInitials,
+    required super.previewSnippet,
+    required super.lastActivity,
+    super.subject,
+    super.messageType,
+    super.groupName,
+    super.recipientNames,
+    super.participantIds,
+    super.recipientIds,
+    super.isSample,
+    super.unreadCount,
+    super.isBatchedDigest,
+    super.messages,
   });
 
-  final String id;
-  final String participantName;
-  final String avatarInitials;
-  final String previewSnippet;
-  final DateTime lastActivity;
-  final String? subject;
-  final String? messageType;
-  final String? groupName;
-  final List<String> recipientNames;
-  final List<String> participantIds;
-  final List<String> recipientIds;
-  final bool isSample;
-  final int unreadCount;
-  final bool isBatchedDigest;
-  final List<DirectMessage> messages;
-
-  bool get isGroup =>
-      messageType == 'Group' ||
-      participantIds.length > 2 ||
-      recipientNames.length > 1 ||
-      (groupName != null && groupName!.trim().isNotEmpty);
-
-  String get displayTitle =>
-      (groupName != null && groupName!.trim().isNotEmpty) ? groupName!.trim() : participantName;
-
-  /// Returns friendly relative date formatting:
-  /// e.g. "Just now", "15m ago", "2 hrs ago", "3 days ago", "Sep 7".
-  String formattedDate([DateTime? clockNow]) => formatRelativeDate(lastActivity, clockNow);
-
+  @override
   MessageThread copyWith({
     String? id,
     String? participantName,
@@ -205,7 +157,6 @@ List<MessageThread> threadsForBrand({required List<MessageThread> threads, requi
       if (!isBelongSeedThread(thread)) thread,
   ];
 }
-
 
 /// Sample chats and sample recipients stay available on Belong in non-prod.
 /// BEMA and production omit them.
