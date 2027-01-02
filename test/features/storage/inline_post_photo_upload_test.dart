@@ -184,6 +184,7 @@ void main() {
       final source = RefugeGatewaySessionTokenSource(
         gatewayBaseUrl: _gateway,
         getIdToken: () async => 'firebase-id-token',
+        currentMemberSession: () => 'member-1',
         demoSessions: PreProdDemoSessionStore(),
         httpClient: client,
       );
