@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../../auth/domain/preprod_demo_account.dart';
+
 /// Church and preview fields stored on `users/{uid}`.
 ///
 /// Dev and prod share this collection. Flavor isolation does not apply here.
@@ -68,7 +70,7 @@ class FirestoreMemberProfileCloudStore implements MemberProfileCloudStore {
   @override
   Future<void> merge(String uid, MemberProfileCloudFields fields) async {
     try {
-      if (Firebase.apps.isEmpty) return;
+      if (preProdDemoSkipsFirestore || Firebase.apps.isEmpty) return;
       final map = fields.toMergeMap();
       if (map.isEmpty) return;
       map['updatedAt'] = FieldValue.serverTimestamp();
@@ -82,7 +84,7 @@ class FirestoreMemberProfileCloudStore implements MemberProfileCloudStore {
   @override
   Future<MemberProfileCloudFields?> load(String uid) async {
     try {
-      if (Firebase.apps.isEmpty) return null;
+      if (preProdDemoSkipsFirestore || Firebase.apps.isEmpty) return null;
       final snap = await FirebaseFirestore.instance.collection(collectionPath).doc(uid).get();
       if (!snap.exists) return null;
       final data = snap.data();
