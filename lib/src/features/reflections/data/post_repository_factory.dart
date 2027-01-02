@@ -32,6 +32,11 @@ class PostRepositoryFactory {
     };
     final database = postsDatabaseOrFirestore(isProduction: flavor.isProduction);
     if (database == null) return fallback;
-    return PowerSyncPostRepository(database: database, fallback: fallback);
+    // PowerSync is the feed store. A local fallback keeps bookmarks and the
+    // in-memory list without opening Firestore on the pre-prod stack.
+    return PowerSyncPostRepository(
+      database: database,
+      fallback: LocalPostRepository(isDevMode: isDevMode),
+    );
   }
 }

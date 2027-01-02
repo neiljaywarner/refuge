@@ -216,12 +216,57 @@ class GatewayStorageRepository implements StorageRepository {
     return url;
   }
 
+  /// Returns a bearer the media gateway can verify.
+  ///
+  /// `/api/media` verifies an HS256 PowerSync JWT (`aud: powersync`), the same
+  /// token `/batch` checks. A Firebase ID token is RS256, so sending one is a
+  /// token-type mismatch and always answers 401. When a caller supplies a
+  /// Firebase ID token, exchange it at `POST /api/auth/token` for the sync JWT.
   Future<String> _requireToken() async {
     final token = (await getAuthToken())?.trim();
     if (token == null || token.isEmpty) {
       throw const GatewayStorageException('Sign in is required to upload media.', statusCode: 401);
     }
-    return token;
+    if (!_isFirebaseIdToken(token)) return token;
+    return _exchangeFirebaseIdToken(token);
+  }
+
+  static bool _isFirebaseIdToken(String token) {
+    final parts = token.split('.');
+    if (parts.length != 3) return false;
+    try {
+      final header = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[0]))));
+      if (header is Map && header['alg'] == 'RS256') return true;
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+      final issuer = payload is Map ? payload['iss'] : null;
+      return issuer is String && issuer.startsWith('https://securetoken.google.com/');
+    } on FormatException {
+      return false;
+    }
+  }
+
+  Future<String> _exchangeFirebaseIdToken(String idToken) async {
+    final response = await _httpClient
+        .post(
+          _baseUri.resolve('/api/auth/token'),
+          headers: const {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: jsonEncode({'firebaseIdToken': idToken}),
+        )
+        .timeout(requestTimeout);
+    if (response.statusCode != 200) {
+      throw GatewayStorageException(
+        'Could not exchange the sign-in token for a media upload token.',
+        statusCode: response.statusCode,
+      );
+    }
+    final exchanged = _tryDecodeJson(response.body)?['token'];
+    if (exchanged is! String || exchanged.trim().isEmpty) {
+      throw const GatewayStorageException(
+        'Token exchange returned no media upload token.',
+        statusCode: 502,
+      );
+    }
+    return exchanged.trim();
   }
 
   Map<String, Object?>? _tryDecodeJson(String body) {

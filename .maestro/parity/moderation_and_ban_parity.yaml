@@ -1,0 +1,43 @@
+appId: com.belongonthespectrum.refuge.dev
+# Black-box Moderation & Ban parity (Belong 1.0 -> 1.1 RackNerd + PowerSync).
+# Read-only safety check: verifies regular member session does NOT see Ban/Restore controls.
+# Parameterized: pass -e TARGET_URL=<url> and -e PARITY_MODE=<v1_firebase|v1_1_powersync>.
+# TARGET_URL and PARITY_MODE are recorded by tool/run_parity_suite.dart in the report.
+# They do not switch the app: this flow drives the installed app named by appId above.
+# Prerequisite: install the build for the target deployment (Belong 1.0 or 1.1) under that
+# appId before running the suite, or the results describe whichever build is installed.
+name: "Moderation & Ban parity (non-admin cannot see admin Ban/Restore controls)"
+tags:
+  - parity
+  - moderation
+  - black-box
+---
+- launchApp:
+    clearState: false
+
+# Signs in with the saved dev account when an earlier flow (for example the
+# sensory flow, which clears state) left the app on the sign-in wall.
+- runFlow:
+    file: ../subflows/dev_saved_account_home.yaml
+- tapOn: ".*Spaces.*"
+- extendedWaitUntil:
+    visible: ".*COMMUNITY.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: ".*Members Section & Directory.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: ".*Members Section & Directory.*"
+# Caleb Stone is no longer listed in the dev directory. Open the first listed
+# member instead. Match the card (starts with its initials), not its Message button.
+- extendedWaitUntil:
+    visible: "BT.*Bema Demo Tester.*"
+    timeout: 20000
+- tapOn: "BT.*Bema Demo Tester.*"
+# The directory shows the same name, so wait for a control that only the
+# member profile dialog has before the negative checks.
+- extendedWaitUntil:
+    visible: "Close Profile"
+    timeout: 15000
+- assertNotVisible: "Ban Member"
+- assertNotVisible: "Restore Member"
