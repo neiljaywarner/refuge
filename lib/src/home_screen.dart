@@ -19,6 +19,7 @@ import 'features/admin/presentation/account_paused_banner.dart';
 import 'features/about/presentation/about_refuge_dialog.dart';
 import 'features/auth/presentation/simple_auth.dart';
 import 'features/bema_weekly/bema_this_week_card.dart';
+import 'features/bema_weekly/bema_weekly_calendar.dart';
 import 'features/bema_weekly/bema_weekly_study.dart';
 import 'features/group_call/presentation/group_call_flow.dart';
 import 'features/auth/presentation/unverified_email_banner.dart';
@@ -460,6 +461,12 @@ class RefugeHomeScreen extends HookConsumerWidget {
                       primaryColor: primaryColor,
                       isContrast: isContrast,
                       showCalendarDate: brand.isBema,
+                      weeklyPostAppUrl: brand.isBema
+                          ? bemaWeeklyDiscussionAppLink(
+                              websiteUrl: brand.websiteUrlForFlavor(flavor),
+                              study: currentBemaWeeklyStudy,
+                            )
+                          : null,
                       onJoinCall: () => openGroupCallLobby(
                         context: context,
                         displayName: profile.displayName,
@@ -1202,9 +1209,16 @@ class RefugeHomeScreen extends HookConsumerWidget {
             Padding(
               padding: const .only(right: 8),
               child: Semantics(
+                container: true,
                 button: true,
                 identifier: 'profile_avatar_button',
+                // Keep the web semantics node to one short label. Merging the
+                // label, tooltip, and initials creates transparent DOM text
+                // that overflows the 28dp avatar and intercepts taps on the
+                // search clear button below it (#1346).
                 label: 'Member Profile',
+                excludeSemantics: true,
+                onTap: () => MemberProfileDialog.show(context),
                 child: InkWell(
                   key: const Key('belong_profile_avatar_button'),
                   borderRadius: .circular(999),

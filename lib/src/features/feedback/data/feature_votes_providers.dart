@@ -3,12 +3,14 @@ import 'package:powersync/powersync.dart';
 
 import '../../../core/config/app_flavor.dart';
 import '../../../core/config/feature_votes_backend_mode.dart';
+import '../../../core/sync/feature_votes_powersync_bootstrap.dart';
 import '../../../core/sync/gateway_powersync_connector.dart';
 import '../domain/feature_votes_repository.dart';
 import 'feature_voting_repository.dart';
 import 'firestore_feature_votes_repository.dart';
 import 'member_feedback_bridge.dart';
 import 'powersync_feature_votes_repository.dart';
+import '../../reflections/data/posts_sync_providers.dart';
 
 /// Feature-votes backend flag. Defaults to [BackendMode.firestore].
 ///
@@ -18,6 +20,7 @@ final backendModeProvider = Provider<BackendMode>(
   (ref) => resolveFeatureVotesBackendMode(
     define: kFeatureVotesBackendDefine,
     isProduction: ref.watch(appFlavorProvider).isProduction,
+    powerSyncAvailable: refugePowerSyncBackendConfigured,
   ),
 );
 
@@ -33,7 +36,22 @@ final featureVotesSyncDatabaseProvider = Provider<PowerSyncDatabase?>((ref) => n
 /// this provider when `/batch` returns a terminal 4xx, and `onUploadConfirmed`
 /// to clear it after a later 2xx delivery. Vote-sheet banner wiring stays out
 /// of this slice so no presentation file changes.
-final featureVotesUploadFailureProvider = StateProvider<GatewayUploadFailure?>((ref) => null);
+final featureVotesUploadFailureProvider =
+    NotifierProvider<FeatureVotesUploadFailureNotifier, GatewayUploadFailure?>(
+      FeatureVotesUploadFailureNotifier.new,
+    );
+
+/// Follows the live connector's terminal upload outcomes from startup.
+class FeatureVotesUploadFailureNotifier extends Notifier<GatewayUploadFailure?> {
+  @override
+  GatewayUploadFailure? build() {
+    final subscription = featureVotesUploadFailureChanges.stream.listen(
+      (failure) => state = failure,
+    );
+    ref.onDispose(subscription.cancel);
+    return latestFeatureVotesUploadFailure;
+  }
+}
 
 /// Active [FeatureVotesRepository]. Firestore unless PowerSync is selected.
 ///
@@ -58,7 +76,11 @@ final featureVotesRepositoryProvider = Provider<FeatureVotesRepository>((ref) {
         database: database,
         requireSyncOwner: true,
       ),
-      null => PowerSyncFeatureVotesRepository(),
+      // Without a startup failure, offline builds and tests keep the local adapter.
+      null =>
+        refugePowerSyncStartupFailed
+            ? FirestoreFeatureVotesRepository()
+            : PowerSyncFeatureVotesRepository(),
     },
   };
 });

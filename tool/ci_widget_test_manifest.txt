@@ -30,7 +30,10 @@ test/core/preview_mode_test.dart
 test/core/sync/feature_votes_powersync_bootstrap_test.dart
 test/core/sync/preprod_demo_connector_test.dart
 test/core/sync/preprod_demo_expiry_test.dart
+test/core/sync/redbot_1218_findings_test.dart
 test/core/sync/secure_origin_test.dart
+test/core/sync/shutdown_drain_1223_test.dart
+test/core/sync/upload_lock_1223_test.dart
 test/core/theme/refuge_text_styles_test.dart
 test/features/about/about_build_stamp_test.dart
 test/features/accessibility/large_font_feed_viewport_test.dart
@@ -63,6 +66,7 @@ test/features/auth/auth_gate_verify_email_feedback_test.dart
 test/features/auth/auth_help_and_about_sheet_test.dart
 test/features/auth/refuge_auth_sheet_widget_test.dart
 test/features/auth/bema_sign_in_reset_test.dart
+test/features/auth/demo_read_only_notice_test.dart
 test/features/auth/demo_mode_vs_real_data_test.dart
 test/features/auth/firebase_auth_repository_mocktail_test.dart
 test/features/auth/firebase_auth_repository_test.dart
@@ -74,12 +78,14 @@ test/features/auth/simple_auth_test.dart
 test/features/auth/soft_verify_banner_widget_test.dart
 test/features/auth/stage_1_auth_test.dart
 test/features/belong_icons_and_manifest_test.dart
+test/features/bema_weekly/bema_add_to_calendar_widget_test.dart
 test/features/bema_weekly/bema_brand_test.dart
 test/features/bema_weekly/bema_demo_quickfixes_test.dart
 test/features/bema_weekly/bema_demo_red_flags_test.dart
 test/features/bema_weekly/bema_search_test.dart
 test/features/bema_weekly/bema_spaces_chrome_test.dart
 test/features/bema_weekly/bema_weekly_library_smoke_test.dart
+test/features/bema_weekly/bema_weekly_calendar_test.dart
 test/features/bema_weekly/bema_weekly_study_test.dart
 test/features/circle_home_navigation_test.dart
 test/features/circle_parity_release_readiness_bdd_test.dart
@@ -147,6 +153,7 @@ test/features/install/phone_install_guide_test.dart
 test/features/memes/attach_media_turns_test.dart
 test/features/memes/calm_meme_and_gif_test.dart
 test/features/memes/giphy_search_test.dart
+test/features/messages/powersync_direct_message_store_test.dart
 test/features/messages/refuge_messages_search_and_compose_test.dart
 test/features/messages/direct_message_banner_test.dart
 test/features/messages/direct_message_directory_filtering_test.dart
@@ -159,6 +166,7 @@ test/features/messages/member_notification_store_test.dart
 test/features/messages/message_recipient_test.dart
 test/features/messages/mocked_direct_messages_test.dart
 test/features/messages/notification_home_redirect_test.dart
+test/features/messages/sample_thread_reply_reload_test.dart
 test/features/mux/belong_qa_mux_screen_test.dart
 test/features/mux/mux_video_service_test.dart
 test/features/navigation/belong_bottom_nav_bar_test.dart
@@ -241,6 +249,7 @@ test/features/reflections/single_send_replies_test.dart
 test/features/reflections/space_routing_and_isolation_test.dart
 test/features/reflections/threaded_comments_widget_test.dart
 test/features/search/community_search_tag_match_test.dart
+test/features/search/search_clear_phone_test.dart
 test/features/sensory/calm_soundscape_sheet_test.dart
 test/features/sensory/monastic_dark_contrast_test.dart
 test/features/sensory/sensory_soundscape_test.dart
@@ -281,3 +290,4 @@ test/tool/session_audit_wiki_test.dart
 test/tool/verify_preprod_health_test.dart
 test/tool/web_pwa_smoke_guard_test.dart
 test/widget_test.dart
+test/features/storage/gateway_session_token_test.dart

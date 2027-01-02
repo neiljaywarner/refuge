@@ -3,9 +3,13 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_flavor.dart';
+import '../../../core/logging/app_logger.dart';
 import '../../../core/config/storage_backend_mode.dart';
+import '../../../core/sync/feature_votes_powersync_bootstrap.dart'
+    show resolveFeatureVotesSyncEndpointConfig;
 import '../../feedback/application/feedback_attachment_ref.dart';
 import '../../feedback/data/feature_voting_repository.dart';
+import 'gateway_session_token.dart';
 import 'gateway_storage_repository.dart';
 
 /// Pluggable storage repository seam supporting:
@@ -172,10 +176,21 @@ final storageBackendModeProvider = Provider<StorageBackendMode>(
 
 final mediaGatewayUrlProvider = Provider<String>((ref) => kMediaGatewayUrlDefine);
 
-final storageAuthTokenProvider = Provider<Future<String?> Function()>(
-  (ref) =>
-      () async => null,
-);
+/// Supplies the bearer token for gateway media uploads.
+///
+/// Returns the gateway session JWT (the PowerSync sync JWT) that the rest of the
+/// pre-prod app already uses, never a Firebase ID token (#1306). Override it in
+/// tests to inject a fixed token.
+final storageAuthTokenProvider = Provider<Future<String?> Function()>((ref) {
+  final gatewayUrl = ref.watch(mediaGatewayUrlProvider).trim();
+  final syncGatewayUrl = resolveFeatureVotesSyncEndpointConfig(flavor: ref.watch(appFlavorProvider))
+      ?.gatewayBaseUrl;
+  final source = RefugeGatewaySessionTokenSource(
+    gatewayBaseUrl: gatewayUrl.isNotEmpty ? gatewayUrl : (syncGatewayUrl ?? ''),
+  );
+  ref.onDispose(source.close);
+  return source.call;
+});
 
 final storageRepositoryProvider = Provider<StorageRepository>((ref) {
   final mode = ref.watch(storageBackendModeProvider);
@@ -187,6 +202,12 @@ final storageRepositoryProvider = Provider<StorageRepository>((ref) {
     );
     ref.onDispose(repo.close);
     return repo;
+  }
+  if (mode == StorageBackendMode.gateway) {
+    AppLogger.warning(
+      '[Media] STORAGE_BACKEND=gateway but MEDIA_GATEWAY_URL is empty; '
+      'falling back to Firebase Storage, so uploads will not reach /api/media.',
+    );
   }
   final target = ref.watch(storageBackendTargetProvider);
   return switch (target) {
