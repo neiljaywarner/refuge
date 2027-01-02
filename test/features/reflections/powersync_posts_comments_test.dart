@@ -379,6 +379,53 @@ void main() {
       expect(await comments.getComments(postId: 'post-1'), isEmpty);
     });
 
+    test('outbox replay keeps the draft after sign-out during the lookup', () async {
+      SharedPreferences.setMockInitialValues({});
+      final pending = Post(
+        id: 'post-outbox-race',
+        authorName: 'Community member',
+        spaceKey: 'general_chat',
+        toneTag: 'Support',
+        content: 'Queued before the lookup finished.',
+        timestamp: DateTime.utc(2026, 12, 27, 18),
+        reactions: const {},
+        authorId: 'member-a',
+        publishStatus: PostPublishStatus.pending,
+      );
+      final outbox = PendingPostOutbox(environment: 'prod', accountId: 'member-a');
+      expect(await outbox.enqueue(pending), isTrue);
+
+      final lookupStarted = Completer<void>();
+      final releaseLookup = Completer<void>();
+      final fallback = LocalPostRepository(isDevMode: false, initialPosts: []);
+      final repo = PowerSyncPostRepository(
+        database: database,
+        fallback: fallback,
+        currentUid: () => 'member-a',
+        existingPostLookup: (id) async {
+          if (!lookupStarted.isCompleted) lookupStarted.complete();
+          await releaseLookup.future;
+          final row = await database.getOptional('SELECT id FROM belong_posts WHERE id = ?', [id]);
+          return row != null;
+        },
+      );
+      addTearDown(repo.disposeRejections);
+
+      final replay = repo.adoptAccount('member-a');
+      await lookupStarted.future;
+      final signedOut = repo.adoptAccount(null);
+      releaseLookup.complete();
+      await replay;
+      await signedOut;
+
+      expect(fallback.cachedPost('post-outbox-race'), isNull);
+      expect(
+        (await repo.getPosts(spaceKey: 'general_chat')).map((post) => post.id),
+        isNot(contains('post-outbox-race')),
+      );
+      expect(await outbox.ids(), contains('post-outbox-race'));
+    });
+
     test('a persisted outbox reflection is uploaded when PowerSync becomes available', () async {
       SharedPreferences.setMockInitialValues({});
       final pending = Post(
