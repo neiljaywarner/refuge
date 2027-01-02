@@ -14,7 +14,11 @@ import '../domain/post.dart';
 import '../../fellowship_spaces/domain/fellowship_space.dart';
 import '../../memes/domain/calm_meme.dart';
 import '../../auth/presentation/demo_read_only_notice.dart';
+import '../../auth/domain/preprod_demo_account.dart';
 import '../../memes/presentation/meme_gallery_modal.dart';
+import '../../storage/data/inline_post_photo_upload.dart';
+import '../../storage/data/gateway_storage_repository.dart';
+import '../../storage/data/storage_repository.dart';
 
 /// Collapsed composer placeholder.
 ///
@@ -57,6 +61,12 @@ const kToneOptions = [
   '[Praise Report]',
   '[Other]',
 ];
+
+/// Storage repository from the nearest [ProviderScope], or `null` in hosts without one.
+StorageRepository? _storageOrNull(BuildContext context) {
+  final scope = context.getInheritedWidgetOfExactType<UncontrolledProviderScope>();
+  return scope?.container.read(storageRepositoryProvider);
+}
 
 /// Composes unhurried reflections using declarative Flutter Hooks for text editing controllers.
 class ReflectionComposer extends HookWidget {
@@ -229,14 +239,48 @@ class ReflectionComposer extends HookWidget {
           ? specialInterestController.text.trim()
           : (selectedTone.value.contains('Meme') ? 'Faith & Neurodiversity' : null);
 
+      final toneTag = selectedTone.value;
+      final publishSpace = selectedSpace;
       isPublishing.value = true;
       try {
-        final status = await onSubmit(
+        var imageUrlToPublish = effectiveImageUrl;
+        var uploadedPhoto = false;
+        final storage = _storageOrNull(context);
+        // Demo posts stay on this device, including their attached photos.
+        if (!preProdDemoSessionStore.isActive &&
+            storage is GatewayStorageRepository &&
+            isInlineImageDataUrl(effectiveImageUrl)) {
+          try {
+            imageUrlToPublish = await uploadInlinePostPhoto(
+              storage: storage,
+              imageUrl: effectiveImageUrl,
+              spaceSlug: publishSpace,
+            );
+            uploadedPhoto = true;
+          } on InlinePostPhotoUploadException catch (error) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                key: const Key('reflection_photo_upload_failed_snackbar'),
+                content: Text(error.message, style: const TextStyle(fontSize: 12)),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                duration: const Duration(seconds: 4),
+              ),
+            );
+            return;
+          }
+          if (!context.mounted) return;
+        }
+
+        Future<PostPublishStatus> submit() => onSubmit(
           content: text,
-          toneTag: selectedTone.value,
+          toneTag: toneTag,
           specialInterestTag: specialInterest,
-          imageUrl: effectiveImageUrl,
+          imageUrl: imageUrlToPublish,
         );
+        final status = uploadedPhoto
+            ? await withUploadedPhotoDestination(publishSpace, submit)
+            : await submit();
         if (!context.mounted) return;
 
         if (status == PostPublishStatus.failed) {

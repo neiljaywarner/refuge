@@ -295,3 +295,4 @@ test/features/storage/gateway_session_token_test.dart
 test/features/storage/gateway_media_token_type_test.dart
 test/core/sync/saved_posts_cross_browser_test.dart
 test/features/reflections/powersync_feed_and_demo_firestore_test.dart
+test/features/storage/inline_post_photo_upload_test.dart
